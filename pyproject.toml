@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bili-music"
+version = "0.10"
+description = "Online Bilibili music player with LLM/ASR-assisted lyric alignment, screensaver and desktop live wallpaper"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+
+[tool.setuptools.packages.find]
+include = ["bili_music*"]

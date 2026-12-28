@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+### 2026-12-28 补充：首页极简入口修复 + 图文指南 + 打包
+- 修复首页 W78 极简规则被旧高优先级样式覆盖的问题，封面卡真实只显示「屏保听歌 / 桌面背景」两个按钮；备份 `player.html.bak_before_w78_fix_20261228`。
+- 用干净无登录浏览器截取生产端首页、歌词内容生成、外观面板截图，新增 `docs/FEATURES.md` 图文功能指南并在 README 展示。
+- 增加 `pyproject.toml` 包元数据，生成源码归档随 Release v0.10 上传。
+
 ### 结构重整（第一阶段）
 - 新增 `bili_music/` 核心包目录，按 `lyrics / asr / media / platform / server` 分域迁移 31 个安全模块（不依赖 `__file__`、动态导入或 CLI 直接执行）。
 - 根目录保留同名兼容 shim，旧 `import xxx` 与生产入口完全兼容；已通过编译、自检与主要模块导入测试，并同步应用到生产目录（备份见工作区 `refactor_backup_20261228`）。
