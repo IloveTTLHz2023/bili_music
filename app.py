@@ -60,7 +60,7 @@ PORT_FILE = os.path.join(paths.dir('config'), 'port.txt')
 LOCAL_PLAYLISTS_PATH = os.path.join(paths.dir('config'), 'local_playlists.json')
 LOGIN_PROFILE_DIR = paths.dir('login_profile')
 DEFAULT_PORT = 8766
-APP_VERSION = '0.2.0-beta14'
+APP_VERSION = '0.10'
 _RTC_BOX = {'wall': [], 'main': []}
 _RTC_BOX_LOCK = threading.Lock()
 
@@ -6575,7 +6575,7 @@ def main():
     if paths.IS_FROZEN or env_port:
         try:
             print('==================================================', flush=True)
-            print('  弹幕唱K社播放器已启动（测试版 v%s）' % APP_VERSION, flush=True)
+            print('  弹幕唱K社播放器已启动（v%s）' % APP_VERSION, flush=True)
             print('  浏览器访问: http://127.0.0.1:%d/' % port, flush=True)
             if lan_enabled:
                 for _u in share_info().get('urls') or []:

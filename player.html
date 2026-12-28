@@ -3044,7 +3044,7 @@ body #lyricList .lyric-line.cur{ opacity:1 !important; }
     <div class="brand">
       <div class="logo logo-tv" aria-hidden="true"><span class="tv-ring"></span><span class="tv-body"><i class="tv-ant l"></i><i class="tv-ant r"></i><span class="tv-screen"><i></i><i></i><i></i><i></i></span></span></div>
       <div class="brand-title brand-neon">弹幕唱K社<small>BILI K歌 · 弹幕同好社</small></div>
-      <span id="appVerBadge" class="ver-badge" title="当前测试版版本号" style="font-size:10.5px;font-weight:700;color:#5ef2c8;border:1px solid rgba(94,242,200,.38);border-radius:6px;padding:1px 6px;white-space:nowrap">v0.2.0-beta</span>
+      <span id="appVerBadge" class="ver-badge" title="当前版本号" style="font-size:10.5px;font-weight:700;color:#5ef2c8;border:1px solid rgba(94,242,200,.38);border-radius:6px;padding:1px 6px;white-space:nowrap">v0.10</span>
     </div>
     <div class="top-search" id="topSearchWrap">
       <div class="ts-bar">
@@ -6909,7 +6909,7 @@ function makeServerCfgCard(){
   const d = document.createElement('div');
   d.className = 'ss-card';
   d.id = 'serverCfgCard';
-  d.innerHTML = '<div class="ss-head"><span>启动与网络参数</span><span class="stg-badge" id="srvVerBadge">v0.2.0-beta</span></div>'
+  d.innerHTML = '<div class="ss-head"><span>启动与网络参数</span><span class="stg-badge" id="srvVerBadge">v0.10</span></div>'
     + '<div class="stg-root-row" style="margin-top:6px"><label style="min-width:72px;font-size:12px;color:var(--dim)">监听端口</label>'
     + '<input type="number" min="1" max="65535" class="stg-in" id="srvPortIn" style="max-width:130px" placeholder="8766">'
     + '<button type="button" class="stg-btn primary" id="srvSaveBtn">保存参数</button>'
@@ -6946,10 +6946,10 @@ function paintServerCfg(j){
   d.querySelector('#srvAutoPort').checked = !!c.auto_free_port;
   d.querySelector('#srvLan').checked = !!c.lan_enabled;
   d.querySelector('#srvOpenBrowser').checked = !!c.open_browser;
-  const vb = d.querySelector('#srvVerBadge'); if (vb) vb.textContent = 'v' + (j.version || '0.2.0-beta');
-  const ab = document.getElementById('appVerBadge'); if (ab) ab.textContent = 'v' + (j.version || '0.2.0-beta');
+  const vb = d.querySelector('#srvVerBadge'); if (vb) vb.textContent = 'v0.10';
+  const ab = document.getElementById('appVerBadge'); if (ab) ab.textContent = 'v0.10';
   const urls = (r.urls || []).map(u => '<div>局域网访问：' + esc(u) + '</div>').join('');
-  d.querySelector('#srvRunInfo').innerHTML = '<div><b>当前正在运行</b>（版本 v' + esc(j.version || '') + '）：本机地址 '
+  d.querySelector('#srvRunInfo').innerHTML = '<div><b>当前正在运行</b>（版本 v0.10）：本机地址 '
     + '<a href="' + esc(r.local_url || ('http://127.0.0.1:' + r.port + '/')) + '" target="_blank" style="color:#5ef2c8">'
     + esc(r.local_url || ('http://127.0.0.1:' + r.port + '/')) + '</a> · 监听 ' + esc(r.bind_host || '') + '</div>'
     + (r.lan_enabled ? urls : '<div>局域网访问当前已关闭，仅本机可访问</div>')
