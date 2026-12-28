@@ -147926,8 +147926,7 @@ html body #mvWin:not(.bm24-on) #ktvLayer:not(.hidden) .bm-w5-ktv-tr{
 <style id="w78MinHomeCss">
 html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > *{ display:none !important; }
 html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #btnBigFxStage#btnBigFxStage,
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #w78DeskBtn#w78DeskBtn,
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #btnMv#btnMv#btnMv{
+html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #w78DeskBtn#w78DeskBtn{
   display:inline-flex !important; align-items:center; justify-content:center; gap:6px;
   visibility:visible !important; opacity:1 !important; pointer-events:auto !important;
   grid-column:span 1 !important; min-width:0 !important; height:44px !important; padding:0 12px !important;
@@ -147940,7 +147939,7 @@ html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#st
 }
 html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #btnBigFxStage#btnBigFxStage{ order:1 !important; }
 html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #w78DeskBtn#w78DeskBtn{ order:2 !important; }
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #btnMv#btnMv#btnMv{ order:3 !important; grid-column:span 2 !important; }
+html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #btnMv#btnMv#btnMv{ display:none !important; }
 html body.w78-min-home #btnKtv, html body.w78-min-home #btnMv, html body.w78-min-home #btnInst, html body.w78-min-home #btnAccomp{ display:none !important; }
 </style>
 <script id="w78MinHomeJs">
@@ -147956,15 +147955,8 @@ html body.w78-min-home #btnKtv, html body.w78-min-home #btnMv, html body.w78-min
       var sp = bf.querySelector('span'); if (sp) sp.textContent = '屏保听歌';
       bf.title = '打开全屏屏保听歌（封面 + 律动 + 歌词）';
     }
-
     var mv = document.getElementById('btnMv');
-    if (mv){
-      var spM = mv.querySelector('span') || mv;
-      spM.textContent = '视频设置';
-      mv.title = '视频画面、画质、选集与多P播放设置';
-      mv.classList.remove('hidden');
-      mv.style.removeProperty('display');
-    }
+    if (mv){ mv.classList.add('hidden'); mv.style.setProperty('display','none','important'); }
     var d = document.getElementById('w78DeskBtn');
     if (!d){
       d = document.createElement('button');
@@ -147987,3 +147979,127 @@ html body.w78-min-home #btnKtv, html body.w78-min-home #btnMv, html body.w78-min
 })();
 </script>
 <!--w78MinHomeEnd-->
+<!--w79FixStart-->
+<style id="w79FixCss">
+/* W79 首页歌词填色四模式真实生效（覆盖旧规则互相打架） */
+html body[data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  display:block !important; visibility:visible !important; mix-blend-mode:normal !important;
+  background-color:transparent !important; -webkit-background-clip:text !important; background-clip:text !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important;
+  background-image:linear-gradient(90deg, var(--uni-accent,#5ef2ff) 0%, var(--uni-accent,#5ef2ff) var(--p,0%), rgba(0,0,0,0) var(--p,0%)) !important;
+  clip-path:none !important; -webkit-clip-path:none !important;
+}
+html body[data-lyr-fill="custom"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="custom"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f,
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  display:block !important; visibility:visible !important; mix-blend-mode:normal !important;
+  background-color:transparent !important; -webkit-background-clip:text !important; background-clip:text !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important; -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+html body[data-lyr-fill="custom"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="custom"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  background-image:linear-gradient(90deg, var(--bf-c,#ff4f8b) 0%, var(--bf-c,#ff4f8b) 100%) !important;
+}
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  background-image:linear-gradient(90deg, rgb(var(--fxpk,251,114,153)) 0%, rgb(var(--fxbl,35,173,229)) 100%) !important;
+}
+html body[data-lyr-fill="invert"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="invert"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  display:block !important; visibility:visible !important; mix-blend-mode:difference !important;
+  background:none !important; background-image:none !important; background-color:transparent !important;
+  -webkit-background-clip:initial !important; background-clip:initial !important;
+  color:#fff !important; -webkit-text-fill-color:#fff !important; text-shadow:none !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important; -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+html body[data-lyr-fill="custom"] #lyricList .lyric-line .ll-f *,
+html body[data-lyr-fill="theme"] #lyricList .lyric-line .ll-f *{
+  color:transparent !important; -webkit-text-fill-color:transparent !important; background:none !important; text-shadow:none !important; -webkit-text-stroke:0 !important;
+}
+html body[data-lyr-fill="invert"] #lyricList .lyric-line .ll-f *{
+  color:#fff !important; -webkit-text-fill-color:#fff !important; text-shadow:none !important; background:none !important;
+}
+html body[data-lyr-fill="accent"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+html body[data-lyr-fill="custom"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+html body[data-lyr-fill="theme"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+html body[data-lyr-fill="invert"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f{ display:none !important; }
+</style>
+<script id="w79FixJs">
+(function(){
+  if (window.__w79Fix) return;
+  window.__w79Fix = { on:true };
+  var MODES = ['accent','theme','custom','invert'];
+  function syncFill(){
+    try{
+      var body = document.body; if (!body) return;
+      var sel = document.getElementById('fltFillMode');
+      var m = (sel && MODES.indexOf(String(sel.value)) >= 0) ? String(sel.value) : (body.dataset.lyrFill || 'accent');
+      if (MODES.indexOf(m) < 0) m = 'accent';
+      if (body.dataset.lyrFill !== m) body.dataset.lyrFill = m;
+      var fc = document.getElementById('fltFillColor') || document.getElementById('lcpFillColor');
+      if (fc && /^#[0-9a-fA-F]{6}$/.test(String(fc.value || ''))) document.documentElement.style.setProperty('--bf-c', fc.value);
+      if (m !== 'accent'){ if (body.getAttribute('data-lyr-user-color') === '1') body.setAttribute('data-lyr-user-color','0'); }
+    }catch(e){}
+  }
+  document.addEventListener('change', function(e){
+    var t=e.target; if(!t||!t.id) return;
+    if(t.id==='fltFillMode'||t.id==='lcpFillMode'){ setTimeout(syncFill, 0); setTimeout(syncFill, 120); }
+  }, true);
+  document.addEventListener('input', function(e){
+    var t=e.target; if(!t||!t.id) return;
+    if(t.id==='fltFillColor'||t.id==='lcpFillColor'){ setTimeout(syncFill, 0); setTimeout(syncFill, 90); }
+  }, true);
+  try{
+    if (typeof window.applyLyricFillSettings === 'function' && !window.applyLyricFillSettings.__w79){
+      var of = window.applyLyricFillSettings;
+      var nf = function(){ var r = of.apply(this, arguments); syncFill(); return r; };
+      nf.__w79 = true; window.applyLyricFillSettings = nf;
+    }
+  }catch(e){}
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncFill, { once:true }); else syncFill();
+  /* 大屏/屏保自动特效预设映射守卫：限制字段到实际支持值，避免错误款式/文案导致封面/特效不显示 */
+  function normPreset(p){
+    if (!p || typeof p !== 'object') return p;
+    try{
+      var FX = window.FX_NAMES || {};
+      var safeFx = function(v, fb){ v = String(v || ''); if (v && (FX[v] || v === 'off')) return v; try{ if (typeof normalizeFxId === 'function') return normalizeFxId(v || fb); }catch(e){} return fb; };
+      var safeStyle = function(v){ v = String(v || 'plain'); return (v === 'vinyl' || v === 'cd') ? v : 'plain'; };
+      var safeBg = function(v){ v = String(v || 'mvblur'); return (v === 'mv' || v === 'mvblur' || v === 'solid') ? v : 'mvblur'; };
+      var safeLyr = function(v){ v = String(v || 'classic'); return (v === 'classic' || v === 'ktv2' || v === 'bottom' || v === 'right') ? v : 'classic'; };
+      if (p.coverStyle != null) p.coverStyle = safeStyle(p.coverStyle);
+      if (p.stageBg != null) p.stageBg = safeBg(p.stageBg);
+      if (p.lyricMode != null) p.lyricMode = safeLyr(p.lyricMode);
+      if (p.ring && typeof p.ring === 'object') p.ring.style = safeFx(p.ring.style, 'mc_ring');
+      if (p.bgfx && typeof p.bgfx === 'object') p.bgfx.style = safeFx(p.bgfx.style, 'wmp_bars_waves');
+    }catch(e){}
+    return p;
+  }
+  function hookStageAuto(){
+    var sa = window.__bmStageAuto; if (!sa || sa.__w79Hooked) return true;
+    try{
+      var origSet = sa.setPreset, origApply = sa.applyPresetTo;
+      if (typeof origSet === 'function'){
+        sa.setPreset = function(id, opts){
+          try{ if (id && id !== 'auto'){ var ps = sa.getPresets ? sa.getPresets() : null; var p = ps && ps[id]; if (p) normPreset(p); } }catch(e){}
+          return origSet.apply(this, arguments);
+        };
+      }
+      if (typeof origApply === 'function'){
+        sa.applyPresetTo = function(host, presetOrId){
+          if (presetOrId && typeof presetOrId === 'object') normPreset(presetOrId);
+          return origApply.apply(this, arguments);
+        };
+      }
+      sa.__w79Hooked = true;
+    }catch(e){}
+    return true;
+  }
+  if (!hookStageAuto()){
+    var n=0, t=setInterval(function(){ if (hookStageAuto() || ++n > 80) clearInterval(t); }, 250);
+  }
+})();
+</script>
+<!--w79FixEnd-->
