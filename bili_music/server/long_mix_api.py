@@ -181,6 +181,14 @@ def _is_lm_cache(cur):
 def _lm_cache_done(cur):
     if not _is_lm_cache(cur):
         return False
+    # 修复：旧版 survival 对超长歌单只产出极少行（如 38 首仅 3 行）的降级完成缓存，视为未完成以触发重建
+    try:
+        _lines = cur.get('lines') or []
+        _dur = float(cur.get('duration') or cur.get('dur') or 0)
+        if (str(cur.get('long_mix_tier') or '') == 'survival' and _dur >= 900.0 and len(_lines) < 5):
+            return False
+    except Exception:
+        pass
     if cur.get('long_mix_done') is True:
         return True
     if cur.get('partial') is True or cur.get('updating') is True:

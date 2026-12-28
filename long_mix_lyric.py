@@ -57,7 +57,7 @@ __all__ = [
     'clean_asr_lines', 'compute_delta', 'merge_append_only', 'norm_text', 'build_prod_deps',
 ]
 
-MODULE_VERSION = 'longmix-1.0'
+MODULE_VERSION = 'longmix-1.1'
 TIERS = ('full', 'fast', 'survival')
 TIER_ORDER = ('survival', 'fast', 'full')  # 索引越小越轻量
 TIER_LABELS = {
@@ -1479,6 +1479,10 @@ class LongMixScheduler:
         if cached.get('long_mix') and not lm_done:
             return False  # 长混剪中间结果不当作完成缓存
         if lm_done:
+            # 修复：旧版 survival 误判产生的「3 行降级完成缓存」不能再被当作已完成复用（长视频且行数极少）
+            if (str(cached.get('long_mix_tier') or '') == 'survival' and len(clean) < 5
+                    and self.dur >= 900.0 and bool(cached.get('long_mix'))):
+                return False
             self.lines = clean
             self._times = [x[0] for x in clean]
             self._published_lines = [list(x) for x in clean]
@@ -2763,6 +2767,11 @@ class LongMixScheduler:
         if self.timed_fixed:
             return
         cursor = self._survival_cursor()
+        # 修复：已有 ASR 缓存覆盖全片（例如 38 首长混音复用旧 ASR）时，frontier 不能当作已切段进度；
+        # 有序歌单/多曲名场景应从 0 开始按歌名规划整段，再逐段用缓存 ASR 对齐，避免只切出末尾 1 段。
+        if (self.playlist_mode == 'ordered' and self.names and len(self.names) >= 2
+                and not [x for x in self.segments if x.get('kind') != 'intro']):
+            cursor = 0.0
         if cursor >= self.dur - 2.0:
             return
         region = self.dur - cursor
@@ -2798,6 +2807,7 @@ class LongMixScheduler:
                 hint = remaining_names[i] if i < len(remaining_names) else ''
                 if hint:
                     self.name_cursor += 1
+                    hint = __import__('re').sub(r'^\s*\d{1,2}\s*[:：]\s*\d{2}\s*', '', hint).strip()
                 if b > a + 1.0:
                     self._add_planned_segment(a, b, hint)
             return

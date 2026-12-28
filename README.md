@@ -4,20 +4,14 @@
 
 **一句话定位**：不是再做一个音乐曲库，而是给 B 站海量的音乐视频、二创、翻唱、混剪、现场和 Live 做一个更顺手的播放与歌词接口。
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20CPU%20friendly-lightgrey)
+[](LICENSE)
 
 > 当前仓库是 **v0.10 第一轮公开最小包**：包含首页前端、歌词生成/对齐核心模块和运行所需的主要后端源码；不包含用户 Cookie、个人歌单、模型权重、缓存与任何音视频内容。详细状态见 [CHANGELOG.md](CHANGELOG.md) 与 [docs/STATUS.md](docs/STATUS.md)。
 
 
-![首页概览](docs/screenshots/home.jpg)
 
-*当前 v0.10 首页（封面卡精简为「屏保听歌 / 桌面背景」；K 歌入口重做中暂时屏蔽）。更多图文说明见 [docs/FEATURES.md](docs/FEATURES.md)。*
+*（生产端实机截图暂未随仓库展示：此前误传的含个人信息截图已撤下；后续只使用自截并打码的图片。图文功能说明见 [docs/FEATURES.md](docs/FEATURES.md)。）*
 
-| 自动歌词与字幕生成 | 外观与布局面板 |
-|---|---|
-| ![歌词内容生成](docs/screenshots/lyrics.jpg) | ![外观面板](docs/screenshots/panel.jpg) |
 
 ---
 
