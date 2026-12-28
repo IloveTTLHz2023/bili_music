@@ -110,17 +110,22 @@ bili_music/
 ├─ player.html              # 首页 / 播放器 / 歌词 / 屏保 / 外观面板前端
 ├─ wallpaper_live.html      # 桌面动态壁纸窗口
 ├─ app.py                   # 本地 HTTP 服务入口与播放/媒体接口
-├─ lyrics.py                # 歌词获取与多源候选
-├─ lyric_*.py               # 歌词生成、对齐、质量策略、长任务等模块
-├─ force_ai_engine.py       # 强制 AI 歌词生成流程
-├─ asr*.py                  # 本地语音识别与对齐支持
-├─ karaoke.py               # 伴奏/原唱、K 歌相关后端能力（入口暂未开放）
+├─ bili_music/              # 核心包（第一阶段结构重整）
+│  ├─ lyrics/               # 歌词生成/对齐/修复/长任务模块
+│  ├─ asr/                  # 语音识别与音乐识别支持
+│  ├─ media/                # 搜索、播放记录、壁纸等媒体能力
+│  ├─ platform/             # 硬件检测、便携包、监控等平台能力
+│  └─ server/               # 服务与 API 模块
+├─ *.py                     # 仍留在根目录的入口/重模块 + 兼容 shim
 ├─ docs/                    # 架构、歌词来源、维护计划、状态说明
+├─ tests/                   # 离线自检
 ├─ requirements.txt
-├─ CHANGELOG.md             # 第一轮版本更新日志
+├─ CHANGELOG.md             # 版本更新日志
 ├─ LICENSE                  # MIT
 └─ .gitignore               # 排除 Cookie、密钥、缓存、模型、音频与个人数据
 ```
+
+> 说明：第一阶段先把不依赖 `__file__`、动态导入且不会被作为脚本直接执行的 31 个模块移入 `bili_music/<domain>/`，根目录保留同名兼容 shim，旧 `import xxx` 写法保持不变；依赖 `__file__` 的路径敏感模块、CLI 入口与超大历史模块暂留根目录，后续按依赖图逐步迁移。完整拆分仍在进行中。
 
 完整模块关系见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，歌词来源与引用见 [docs/SOURCES_AND_REFERENCES.md](docs/SOURCES_AND_REFERENCES.md)。
 
