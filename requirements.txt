@@ -1,0 +1,23 @@
+# bili_music 基础依赖（纯播放 / 歌词核心）
+# 注意：本包为第一轮最小公开包，完整运行还可能需要本地模型运行时与 FFmpeg。
+# 建议 Python 3.10+，Windows 下可直接 pip install -r requirements.txt
+
+psutil>=5.9
+numpy>=1.24
+Pillow>=9.0
+pypinyin>=0.49
+pykakasi>=2.2
+soundfile>=0.12
+websockets>=11.0
+
+# ---- 可选：本地 ASR / ONNX 推理 / 重依赖，按需安装 ----
+# faster-whisper>=1.0
+# onnxruntime>=1.17
+# imageio-ffmpeg>=0.4
+# ctranslate2>=4.0
+# segno>=1.5
+
+# 系统级依赖：
+# - FFmpeg（PATH 中可用，用于音视频解码与音频提取）
+# - 本地大模型运行时（如 Ollama / llama.cpp / 兼容 OpenAI 的本地服务）
+# - 模型权重不包含在本仓库中，请按 docs/ARCHITECTURE.md 自行准备

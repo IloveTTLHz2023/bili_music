@@ -1,0 +1,4076 @@
+# -*- coding: utf-8 -*-
+"""长混剪 / 多专辑 / 多首歌拼接视频 —— 动态拼接歌词模块（W9-E）。
+
+设计目标（对应用户需求）：
+1. 开启字幕自动生成后，长视频按播放进度「无感逐步拼接」歌词：
+   先识别第一首并截出/对齐时间轴 → 立即显示第一首歌词 → 后台继续识别后续各首并不断追加/更新到现有歌词后面；
+   已显示的行永不修改（append-only），前端只做增量追加/尾部替换，不整段闪跳。
+2. 拼接速度必须快于播放速度：后台按「领先播放的提前量」优先处理首曲与在播区间，串行/分块推进；
+   调度器持续估算剩余工作量，若预测播完前无法完成则自动逐级降级（full → fast → survival → emergency），
+   保证播完时整视频歌词已覆盖（允许低置信度/比例定位并明确标记 degraded）。
+3. 支持静音/间隔（ASR 句间长静音切歌）、串烧标题（标题/简介/评论解析歌单与时间戳）、
+   连唱（无静音间隔时靠「前缀识别 + 尾部文本不匹配 + 再次识别」拆分）。
+4. 复用现有缓存/档案（同视频已算过不重复）：优先读取 `lyric_archive` / 现有完整歌词缓存；
+   已有 ASR 缓存直接复用；阶段检查点可断点续跑。
+5. CPU / 核显降级逐步完成：无 CUDA / 慢速时自动进入 survival 轻量模式：
+   有歌单/时间戳时直接按元数据边界做原词比例/锚点定位（仅短探测或零 ASR），无歌单时用短探测 + 能量边界/等分窗口，
+   单线程逐步完成并标记 timeline_suspect。
+6. 本模块**纯逻辑 + 可注入依赖**，只依赖标准库，不在导入期加载 app/lyrics/smart_lyric/网络/GPU；
+   真实后端依赖全部在 `build_prod_deps()` 中懒加载包装，离线测试通过 mock deps 注入。
+
+对接说明（详细见 long_mix_design.md）：
+- 调度器：`LongMixScheduler(item, deps=..., config=...)`，主循环反复调用 `tick()`；`seek(playhead)` 跳转；
+  `snapshot()/get_result()/export_state()/import_state()` 供接口与断点续跑。
+- 线程 runner：`start_long_mix(item, deps=..., background=True)` / `get_long_mix_status(key)` / `stop_long_mix(key)`。
+- 纯函数：`is_long_mix_candidate` / `parse_title_tracklist` / `cluster_asr_lines` / `fit_lrc_to_asr` /
+  `place_lines_proportional` / `clean_asr_lines` / `compute_delta` / `merge_append_only`。
+- 与现有后端接入点（不改动这些文件，只在此声明契约）：
+  * smart_lyric：`classify_video`（montage_gmv_cover / multi_song）判定入口；`read_cached_asr` 复用 ASR 缓存；
+    `_segment_asr_once` / `run_asr_full` 做分段串行 ASR（经 moni_log.gpu_slot 唯一槽位）；
+    `_search_lrc_by_title` / `_search_lrc_by_snippets` / `_best_lyric_for_song` 做识曲与原词匹配；
+    `start_background` 的 bg_subtitle_auto_enabled / bg_auto_gate / manual priority 闸门可直接复用。
+  * lyrics：`_read_cache / _write_cache / _finalize_and_cache / _attach_phonetics / LYRIC_CACHE_VER` 读写完成结果；
+    **部分结果不要写入 lyrics/<key>.json**（避免被单曲缓存体检误判），完成后再固化。
+  * lrc_retime：`reconcile_aligned_lines(clean, aligned, dur)` 是纯函数，可在每段对齐后做顺序无关回填/安全降级；
+    `retime_lines(item, lines)` 会以整视频 item 视角重打轴并覆盖整视频缓存，**不要按单个片段直接调用**。
+  * lyric_archive：由 W9-D 提供；本模块通过 `deps['archive_get'] / deps['archive_put']` 接入，
+    期望契约：按视频 key/音频指纹读取已固化歌词 dict（含 lines/long_mix_done/source 等），完成时写回。
+    若其函数名不同，只需改 `build_prod_deps()` 内的适配，不动调度逻辑。
+"""
+from __future__ import annotations
+
+import bisect
+import difflib
+import html
+import json
+import math
+import os
+import re
+import threading
+import time
+
+__all__ = [
+    'MODULE_VERSION', 'DEFAULT_CONFIG', 'TIERS', 'TIER_ORDER',
+    'LongMixScheduler', 'LongMixRunner', 'start_long_mix', 'get_long_mix_status',
+    'stop_long_mix', 'run_sync', 'drive', 'is_long_mix_candidate', 'parse_title_tracklist',
+    'cluster_asr_lines', 'detect_silence_gaps', 'fit_lrc_to_asr', 'place_lines_proportional',
+    'clean_asr_lines', 'compute_delta', 'merge_append_only', 'norm_text', 'build_prod_deps',
+]
+
+MODULE_VERSION = 'longmix-1.0'
+TIERS = ('full', 'fast', 'survival')
+TIER_ORDER = ('survival', 'fast', 'full')  # 索引越小越轻量
+TIER_LABELS = {
+    'full': '完整模式（连续分段 ASR + 识曲锚点对齐）',
+    'fast': '快速模式（缩短分块 + 轻量对齐）',
+    'survival': '降级模式（歌单元数据/短探测 + 比例定位，逐步完成）',
+}
+
+DEFAULT_CONFIG = {
+    # 触发与边界
+    'min_duration': 900.0,          # 兜底：>= 该时长视作长视频候选（360~900s 普通单曲/长 Live 不误入长混剪，标题/歌单特征仍可触发）
+    'silence_min_gap': 6.0,         # 判定换歌的最小声学静音（ASR 行尾到下一句开头）
+    'min_song_sec': 25.0,           # 最小时长片段（更短的簇并入邻段）
+    'max_song_sec': 480.0,          # 片段合并上限（避免把两首短歌硬并成一首）
+    'boundary_lead': 0.8,           # 片段起点相对首句人声的提前量
+    'boundary_trail': 0.5,          # 静音切点相对下一首首句人声的提前量
+    'leading_gap_allow': 60.0,      # 片头纯器乐/前奏静音允许跨度（影响 stable_until）
+    # ASR 分块 / 提前量
+    'first_chunk_sec': 55.0,        # 首次 ASR 小块（低延迟出第一首）
+    'asr_chunk_sec': 150.0,         # full 模式后续分块
+    'fast_chunk_sec': 90.0,         # fast 模式分块
+    'lead_target_sec': 90.0,        # 目标领先播放量（信息/统计用）
+    'max_attempts': 2,              # 识别重试上限
+    'identify_max_lines': 10,       # 识曲/锚点只取片段前缀若干行（避免连唱时被后一首带偏）
+    'identify_max_span': 70.0,
+    'switch_min_span': 20.0,        # 连唱拆分：尾部不匹配人声最小跨度
+    'switch_min_score': 0.45,       # 连唱拆分：新歌识别置信度下限
+    'partial_fallback_sec': 45.0,   # 开放片段等待识曲失败多久后回退为 ASR 原句
+    # 对齐 / 合并
+    'min_line_gap': 0.18,           # 全局歌词行最小间隔
+    'allow_scale': True,            # 允许线性变速拟合
+    'align_scale_range': (0.80, 1.25),
+    'align_match_sim': 0.62,
+    'align_min_matched': 2,
+    'align_min_ratio': 0.30,
+    'align_fill_interior_asr': True,
+    # 复用 / 检查点
+    'reuse_min_ratio': 0.70,        # 旧完整缓存可复用所需末行覆盖比例
+    'checkpoint_every_sec': 10.0,
+    # 降级模式
+    'survival_probe_sec': 18.0,     # survival 无歌单时每段短探测时长
+    'survival_guess_sec': 180.0,    # survival 无歌单/无能量边界时的猜测窗口
+    'max_lag_sec': 25.0,            # 播放头领先已就绪歌词的最大容忍滞后
+    'first_grace_sec': 30.0,        # 首次出词前的宽限期（不触发滞后降级）
+    'overrun_tolerance_sec': 4.0,   # 预测超时容忍
+    'playback_rate': 1.0,           # 播放倍速（0.5/1.0/1.5/2.0）
+    # 前端/表现
+    'on_song_markers': False,       # 是否插入【i/n】歌名行（默认不插，保持无感；开启时也遵守 append-only）
+    'gap_markers': False,
+    # 调试/强制
+    'tier': None,                   # 强制初始模式：full / fast / survival
+    'emergency': False,             # 强制元数据极简模式
+    'runner_interval_sec': 0.012,
+    # W44：分段级 LLM 找词辅助（按用户拍板默认开启；关闭行为与旧版完全一致）。
+    # 介入范围：仅在长混剪/合集「识曲取词失败」或「对齐降级」两处兜底触发（不干预正常已对齐分段），
+    # 每首（长视频）最多 6 段、累计墙钟 ≤240s；模型由 llm_lyric_bridge 的模型 skill profile 决定
+    # （本地 9B → 4B → 在线 DeepSeek/Ling → 匿名兜底，参数/超时/候选数各不相同）。
+    'llm_assist': {
+        'enabled': True,              # 总开关：W44 起默认开启；可在 ui/调用方传 {'enabled': False} 关闭
+        'provider': None,             # None/auto 由桥接按可用性自选；也可指定 local_qwen35_9b / online_deepseek 等
+        'min_asr_lines': 5,           # 分段 ASR 行数低于该值不调用 LLM（证据太少宁可走原降级）
+        'timeout_sec': None,          # None：由模型 skill profile 决定（本地 120s / 在线 45s / 匿名 50s）
+        'budget_sec': 240.0,          # 每首（长视频）累计 LLM 墙钟预算（秒）；<=0 表示不限
+        'max_tokens': None,           # None：由模型 skill profile 决定（索引摘句 192~512）
+        'max_segments': 6,            # 每个长视频最多介入的分段数
+        'on_identify_failed': True,   # 触发位①：识曲+取词失败回退时尝试
+        'on_align_degraded': True,    # 触发位②：对齐失败/降级回退时尝试
+        'min_accepted_lines': 2,      # 护栏 accepted 行数下限（护栏通过门槛）
+    },
+}
+
+_MIX_TITLE_RE = re.compile(
+    r'串烧|连唱|联唱|串曲|狂串|合集|合辑|组曲|混剪|多首|拼盘|歌曲集|精选集|多专辑|专辑连播|整张专辑|整专|'
+    r'メドレー|medley|non[\s\-]?stop|连播', re.I)
+_MIX_WORD_STRIP_RE = re.compile(
+    r'20\d{2}年?|最新|热门|经典|怀旧|超燃|超清|无损|高音质|车载|抖音|流行|华语|粤语|国语|欧美|日韩|神曲|'
+    r'歌曲|音乐|金曲|老歌|回忆|珍藏|精选|合集|合辑|串烧|连唱|联唱|串曲|狂串|组曲|混剪|多首|拼盘|歌曲集|'
+    r'多专辑|专辑连播|整张专辑|整专|连播|完整版|高清|4K|MV|Live|live|现场|版', re.I)
+_GENERIC_NAME_SET = {
+    '串烧', '合集', '合辑', '连唱', '联唱', '串曲', '狂串', '组曲', '混剪', '多首', '拼盘', '歌曲', '音乐', '金曲',
+    '经典', '怀旧', '回忆', '流行', '热门', '车载', '抖音', '神曲', '精选', '珍藏', '老歌', '华语', '粤语', '国语',
+    '欧美', '日韩', '完整版', '串烧版', '合集版', '连唱版', '无损', '高音质', '超清', '高清', 'live', '现场', 'mv',
+    'bgm', 'medley', 'メドレー', '多专辑', '专辑连播', '整专', '整张专辑', '歌曲串烧', '经典歌曲', '怀旧金曲',
+    '热门歌曲', '抖音热歌', '车载音乐', '无损音乐', '音乐合集',
+}
+_CREDIT_RE = re.compile(
+    r'^(?:作词|作曲|编曲|词曲|制作|制作人|混音|母带|录音|录音师|和声|监制|出品|发行|统筹|企划|宣推|吉他|贝斯|鼓|'
+    r'键盘|钢琴|笛子|二胡|古筝|OP|SP)\s*[:：]|'
+    r'.*(?:本字幕由|AI语音识别|AI技术生成|智能字幕由|字幕志愿者|感谢.*字幕|请订阅|点赞.*关注).*$', re.I)
+_NOISE_LINE_RE = re.compile(r'^[\W_♪♫~～.…。、・\-—]+$')
+
+
+# ============================================================================
+# 一、基础工具（纯函数）
+# ============================================================================
+def _fnum(v, default=0.0):
+    try:
+        return float(v)
+    except Exception:
+        return default
+
+
+def _duration_of(item):
+    item = item or {}
+    try:
+        _kp = int(item.get('pages_count') or 0)
+    except Exception:
+        _kp = 0
+    # 多P合集的 total_duration 是整个合集时长，绝不能当当前分P时长（否则单曲分P会被判成长视频）
+    _keys = ('page_duration', 'duration', 'dur') if _kp > 1 else ('page_duration', 'duration', 'dur', 'total_duration')
+    for k in _keys:
+        v = item.get(k)
+        if v is None or v == '':
+            continue
+        if isinstance(v, str) and ':' in v:
+            try:
+                parts = [float(x) for x in v.split(':')]
+                s = 0.0
+                for p in parts:
+                    s = s * 60.0 + p
+                if s > 0:
+                    return s
+            except Exception:
+                pass
+        else:
+            f = _fnum(v, 0.0)
+            if f > 0:
+                return f
+    return 0.0
+
+
+def _item_key(item):
+    return str((item or {}).get('key') or (item or {}).get('bvid') or '')
+
+
+def norm_text(s):
+    """歌词比对归一化：仅保留字母/数字/汉字/假名，小写。"""
+    return ''.join(ch.lower() for ch in str(s or '') if ch.isalnum())
+
+
+def _line_t(line):
+    if isinstance(line, dict):
+        return _fnum(line.get('t', line.get('time', 0.0)), -1.0)
+    try:
+        return float(line[0])
+    except Exception:
+        return -1.0
+
+
+def _line_text(line):
+    if isinstance(line, dict):
+        return str(line.get('text') or line.get('txt') or '').strip()
+    try:
+        return str(line[1] or '').strip()
+    except Exception:
+        return ''
+
+
+def _line_given_end(line):
+    if isinstance(line, dict):
+        if line.get('end') is not None:
+            return _fnum(line.get('end'), 0.0)
+        return 0.0
+    try:
+        if len(line) >= 3 and line[2] is not None:
+            return float(line[2])
+    except Exception:
+        pass
+    return 0.0
+
+
+def _est_line_dur(text):
+    n = len(norm_text(text))
+    return max(1.2, min(6.0, 0.9 + 0.20 * n))
+
+
+def line_end(line, next_t=None):
+    """估计一句人声的结束时间：优先显式第三列/字典 end；否则按字数估计并受下一句约束。"""
+    t = _line_t(line)
+    if t < 0:
+        return 0.0
+    e = _line_given_end(line)
+    if e > t + 0.05:
+        end = e
+    else:
+        end = t + _est_line_dur(_line_text(line))
+    if next_t is not None and next_t > t + 0.05:
+        end = min(end, next_t - 0.05)
+    return end
+
+
+def _valid_lyric_text(txt):
+    s = str(txt or '').strip()
+    if not s:
+        return False
+    if len(norm_text(s)) < 1:
+        return False
+    if _NOISE_LINE_RE.match(s):
+        return False
+    if _CREDIT_RE.match(s):
+        return False
+    return True
+
+
+def _clean_candidate_lines(lines):
+    """规整原词候选行：[[t, text], ...] 升序去重。"""
+    out = []
+    seen = set()
+    for x in (lines or []):
+        t = _line_t(x)
+        txt = _line_text(x)
+        if t < 0 or not txt:
+            continue
+        key = (round(t, 2), txt)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append([round(float(t), 2), txt])
+    out.sort(key=lambda r: (r[0], r[1]))
+    try:
+        import lyrics as _lyr_c
+        out = _lyr_c._clean_credit_lines(out)
+    except Exception:
+        pass
+    return out
+
+
+def _compact_fit_info(info):
+    if not isinstance(info, dict):
+        return {}
+    keys = ('matched', 'matched_count', 'pairs', 'total', 'ratio', 'match_ratio', 'scale', 'offset',
+            'degraded', 'asr_filled', 'first_matched_t', 'last_matched_t', 'asr_lines', 'cand_lines',
+            'error', 'mode', 'asr_only', 'source', 'low_confidence', 'interpolated')
+    out = {}
+    for k in keys:
+        if k in info:
+            v = info.get(k)
+            if isinstance(v, (int, float, str, bool)) or v is None:
+                out[k] = round(v, 4) if isinstance(v, float) else v
+    return out
+
+
+# ============================================================================
+# 二、触发判定与标题歌单解析
+# ============================================================================
+def _clean_track_name(s):
+    t = html.unescape(str(s or '')).replace('\u2028', ' ').replace('\u2029', ' ').strip()
+    t = re.sub(r'^[\s\-–—|：:、·.~～]+', '', t)
+    t = re.sub(r'^\d{1,3}\s*[.、)）:：]\s*', '', t)
+    t = re.sub(r'[（(〔\[][^）)〕\]]{0,24}(?:cover|翻唱|原唱|live|现场|版|mv|官方|歌词)[^）)〕\]]{0,12}[）)〕\]]', '', t, flags=re.I)
+    t = t.strip('《》「」『』【】[]()（） \t\r\n-_|、，。.~～!！?？"\'“”‘’')
+    t = re.sub(r'\s+', ' ', t).strip()
+    # W24：「歌手 - 歌名」不能按 40 字一刀切截断（否则多人作曲者长名把后半段歌名切没）。
+    # 含横杠两段时优先保留完整歌名段，超长时压缩前段歌手/备注，总长放宽到 80。
+    parts = [p.strip() for p in re.split(r'\s+[-–—]\s+', t) if p.strip()]
+    if len(parts) >= 2:
+        t = '%s - %s' % (parts[0], parts[-1]) if len(parts) == 2 else ' - '.join(parts)
+        if len(t) > 80:
+            song_part = parts[-1][:48].strip()
+            head = ' / '.join(parts[:-1])[:30].strip(' ,，、')
+            t = ('%s - %s' % (head, song_part)).strip(' -') if head else song_part
+        return t[:80].strip()
+    return t[:40].strip()
+
+
+def _is_generic_track_name(name):
+    n = norm_text(name)
+    if not n or len(n) < 1:
+        return True
+    if n in {norm_text(x) for x in _GENERIC_NAME_SET}:
+        return True
+    # 仅由泛化词/数字组成
+    rest = n
+    for w in ('串烧', '合集', '合辑', '连唱', '联唱', '串曲', '狂串', '组曲', '混剪', '多首', '拼盘', '歌曲', '音乐',
+              '金曲', '经典', '怀旧', '回忆', '流行', '热门', '车载', '抖音', '神曲', '精选', '珍藏', '老歌', '华语',
+              '粤语', '国语', '欧美', '日韩', '完整版', '无损', '高音质', '超清', '高清', '现场', '多专辑', '专辑连播',
+              '整专', '连播', '版'):
+        rest = rest.replace(w, '')
+    rest = re.sub(r'\d+', '', rest)
+    return len(rest) < 1
+
+
+def parse_title_tracklist(title):
+    """从串烧/连唱/合集标题解析有序歌单（纯函数）。
+
+    支持：
+    - 《A》《B》《C》串烧（书名号列表优先）
+    - 【串烧】A / B / C 连唱、A|B|C 合集、A、B、C 多专辑
+    - A-B-C 串烧（无其他分隔符时用连字符）
+    返回 [] 表示标题没有可用的具体歌名（如「多首经典歌曲串烧」「40分钟热门歌曲连唱」）。
+    """
+    t = str(title or '').strip()
+    if not t:
+        return []
+    if not _MIX_TITLE_RE.search(t):
+        return []
+    names = []
+    groups = re.findall(r'《([^《》]{1,40})》', t)
+    if len(groups) >= 2:
+        names = groups
+    else:
+        s = re.sub(
+            r'[【\[（(]\s*(?:串烧|连唱|合集|联唱|完整版|高音质|无损|4K|高清|超清|MV|Live|live|现场|DJ|精选|经典|'
+            r'超燃|怀旧|热门|歌曲|音乐|串烧版|合集版|纯享|歌词版?|多专辑|整专|连播)\s*[】\]）)]', ' ', t)
+        # 去掉单独的串烧/合集等标记词与年份/宣传词
+        s = _MIX_TITLE_RE.sub(' ', s)
+        s2 = _MIX_WORD_STRIP_RE.sub(' ', s)
+        if len(norm_text(s2)) >= 2:
+            s = s2
+        sep = r'\s*(?:[/／|｜+＋、，,])\s*|\s+[-–—]\s+|\s*[xX×]\s+|\s{2,}'
+        parts = [p for p in re.split(sep, s) if str(p or '').strip()]
+        cand = []
+        for p in parts:
+            nm = _clean_track_name(p)
+            if nm and not _is_generic_track_name(nm):
+                cand.append(nm)
+        if len(cand) < 2:
+            # 标题里 A-B-C 串烧（无空格连字符），仅在出现 >=2 个连字符时尝试
+            if len(re.findall(r'[-－—–]', s)) >= 2:
+                parts2 = re.split(r'\s*[-－—–]\s*', s)
+                cand2 = []
+                for p in parts2:
+                    nm = _clean_track_name(p)
+                    if nm and not _is_generic_track_name(nm):
+                        cand2.append(nm)
+                if len(cand2) >= 2:
+                    cand = cand2
+        # 若某个候选里仍夹着 A-B-C 形式（>=2 个连字符），展开成多首
+        expanded = []
+        for nm in cand:
+            if len(re.findall(r'[-－—–]', nm)) >= 2:
+                subs = []
+                for p in re.split(r'\s*[-－—–]\s*', nm):
+                    sp = _clean_track_name(p)
+                    if sp and not _is_generic_track_name(sp):
+                        subs.append(sp)
+                if len(subs) >= 2:
+                    expanded.extend(subs)
+                    continue
+            expanded.append(nm)
+        cand = expanded
+        if len(parts) >= 2 or len(cand) >= 2:
+            # 原始文本含分隔符：避免把整句当歌名
+            if len(cand) < 2 and len(parts) == 1:
+                cand = []
+        names = cand
+    out, seen = [], set()
+    for n in names:
+        nm = _clean_track_name(n)
+        if not nm or _is_generic_track_name(nm):
+            continue
+        k = norm_text(nm)
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(nm)
+    return out if len(out) >= 2 else []
+
+
+_TITLE_NAMES_RE = re.compile(r'串烧|连唱|合集|组曲|多专辑|专辑连播|整张专辑|整专|メドレー|medley', re.I)
+
+
+def is_long_mix_candidate(item, config=None):
+    """接入判定：该视频是否应走「动态拼接歌词」而不是单曲歌词流程（纯函数，不触发任何 IO）。
+
+    返回 {'use': bool, 'signals': [...], 'reason': str, 'title_names': [...]}。
+    注意：长视频（>= min_duration）也会返回 use=True，即使只有一首歌 —— 调度器对单曲同样按
+    「先出首曲、后台提前对齐」的渐进方式工作，只是不会触发多段切歌。
+    """
+    cfg = dict(DEFAULT_CONFIG)
+    if isinstance(config, dict):
+        cfg.update(config)
+    item = item or {}
+    title = str(item.get('title') or '')
+    dur = _duration_of(item)
+    try:
+        _pc = int(item.get('pages_count') or 0)
+        _pn = int(item.get('page') or 1)
+    except Exception:
+        _pc, _pn = 0, 1
+    if _pc > 1 and _pn >= 1:
+        _main_t = str(item.get('main_title') or item.get('search_title') or '').strip()
+        _part_t = str(item.get('part') or item.get('part_title') or '').strip()
+        # 多P合集的单个分P = 一首独立歌：title 若等于合集标题（旧数据/前端覆写）改用分P标题判定
+        if _part_t and _main_t and title.strip() == _main_t:
+            title = _part_t
+    signals = []
+    if _MIX_TITLE_RE.search(title):
+        signals.append('title_mix')
+    if item.get('multi_song'):
+        signals.append('multi_song')
+    if item.get('long_mix') or item.get('force_long_mix'):
+        signals.append('explicit')
+    if item.get('long_mix_timed') or item.get('long_mix_names') or item.get('tracklist'):
+        signals.append('explicit_playlist')
+    tnames = parse_title_tracklist(title)
+    if tnames:
+        signals.append('title_tracklist_%d' % len(tnames))
+    if dur > 0 and dur >= float(cfg['min_duration']):
+        signals.append('duration_%ds' % int(dur))
+    use = bool(('title_mix' in signals) or ('multi_song' in signals) or ('explicit' in signals) or
+               ('explicit_playlist' in signals) or tnames or
+               (dur > 0 and dur >= float(cfg['min_duration'])))
+    if use:
+        if 'title_mix' in signals:
+            reason = '标题含串烧/连唱/合集/混剪/多专辑特征'
+        elif 'explicit' in signals:
+            reason = '显式指定使用长混剪动态拼接'
+        elif 'explicit_playlist' in signals:
+            reason = '带显式歌单/时间戳目录'
+        elif tnames:
+            reason = '标题解析出有序歌单（%d 首）' % len(tnames)
+        elif 'multi_song' in signals:
+            reason = '标记为多曲视频'
+        else:
+            reason = '长视频（%d 秒 >= %d 秒），按渐进式动态拼接处理' % (int(dur), int(cfg['min_duration']))
+    else:
+        reason = '非长混剪目标视频'
+    return {'use': use, 'signals': signals, 'reason': reason, 'title_names': tnames}
+
+
+# ============================================================================
+# 三、静音切分 / 在线分段（纯函数）
+# ============================================================================
+def detect_silence_gaps(lines, min_gap=6.0, start=0.0, end=None, min_lines_before=1, min_lines_after=1):
+    """从 ASR 行时间轴检测可切歌的静音间隔（纯函数）。
+
+    返回 [{'prev_end', 'next_t', 'gap', 'cut'}, ...]，cut 为建议的换歌切点。
+    """
+    rows = []
+    for x in (lines or []):
+        t = _line_t(x)
+        txt = _line_text(x)
+        if t < 0 or not txt:
+            continue
+        if start is not None and t < start - 0.05:
+            continue
+        if end is not None and t > end + 0.05:
+            continue
+        rows.append((t, x, txt))
+    rows.sort(key=lambda r: r[0])
+    if len(rows) < 2:
+        return []
+    gaps = []
+    for i in range(len(rows) - 1):
+        t_i, x_i, _ = rows[i]
+        t_n = rows[i + 1][0]
+        prev_end = line_end(x_i, t_n)
+        gap = t_n - prev_end
+        if gap < float(min_gap):
+            continue
+        before = i + 1
+        after = len(rows) - (i + 1)
+        if before < min_lines_before or after < min_lines_after:
+            continue
+        cut = max(prev_end + 0.2, t_n - 0.5)
+        cut = min(cut, t_n - 0.05)
+        gaps.append({'prev_end': round(prev_end, 2), 'next_t': round(t_n, 2),
+                     'gap': round(gap, 2), 'cut': round(cut, 2),
+                     'line_idx': i})
+    return gaps
+
+
+def cluster_asr_lines(lines, rs, re_, dur, cfg=None):
+    """在线分段核心（纯函数）：把一段 ASR 行按静音间隔聚成若干首歌的边界。
+
+    参数：
+      lines: ASR 行（全局时间）[[t, text] 或 [t, text, end]]
+      rs, re_: 已识别的连续区间 [rs, re]（全局时间）
+      dur: 视频总时长
+      cfg: 配置覆盖
+
+    返回 [{'start', 'end', 'sealed', 'lines_n', 'first_t', 'last_t'}, ...]：
+      - 非末尾簇：sealed=True，end=切点（静音中点偏向下一首首句前 0.5s）；
+      - 末尾簇：若 re 已覆盖到视频末尾则 sealed=True, end=dur；否则 sealed=False, end=re（开放尾段，随 ASR 推进扩展）；
+      - 过短簇（< min_song_sec）与相邻簇合并，合并后不超过 max_song_sec。
+    """
+    c = dict(DEFAULT_CONFIG)
+    if isinstance(cfg, dict):
+        c.update(cfg)
+    min_gap = float(c['silence_min_gap'])
+    min_song = float(c['min_song_sec'])
+    max_song = float(c['max_song_sec'])
+    rows = []
+    for x in (lines or []):
+        t = _line_t(x)
+        txt = _line_text(x)
+        if t < 0 or not txt:
+            continue
+        if t < rs - 0.25 or t > re_ + 0.25:
+            continue
+        rows.append((t, x))
+    rows.sort(key=lambda r: r[0])
+    if not rows:
+        return []
+    # 1) 原始聚类：按实际静音阈值切
+    raw = []
+    for i, (t, x) in enumerate(rows):
+        nxt_t = rows[i + 1][0] if i + 1 < len(rows) else None
+        # 下一句若很近才是句间约束，过远时按字数估计
+        e = line_end(x, nxt_t if (nxt_t is not None and nxt_t - t < 12.0) else None)
+        e = max(e, t + 0.4)
+        if not raw:
+            raw.append({'first_t': t, 'last_end': e, 'lines': [x]})
+            continue
+        prev = raw[-1]
+        gap = t - prev['last_end']
+        if gap >= min_gap:
+            raw.append({'first_t': t, 'last_end': e, 'lines': [x]})
+        else:
+            prev['last_end'] = max(prev['last_end'], e)
+            prev['lines'].append(x)
+    # 2) 合并过短簇（并入更近的一侧，跨度不超过 max_song_sec）
+    # 注意：末尾「开放短簇」是下一首刚露出的开头（当前区间还没识别完），绝不能并回上一首。
+    changed = True
+    while changed and len(raw) > 1:
+        changed = False
+        for i, cl in enumerate(raw):
+            span = cl['last_end'] - cl['first_t']
+            if span >= min_song:
+                continue
+            # 只合并「夹在中间」的短簇；首/尾短簇可能是片头/片尾/下一首刚露出的开头，保留为独立片段
+            if i == 0 or i == len(raw) - 1:
+                continue
+            # 选并入后跨度更小的邻簇
+            choices = []
+            if i > 0:
+                merged = raw[i - 1]['last_end'] - raw[i - 1]['first_t']
+                merged = max(merged, cl['last_end'] - raw[i - 1]['first_t'])
+                choices.append((merged, i - 1, 'prev'))
+            if i + 1 < len(raw):
+                merged = raw[i + 1]['last_end'] - cl['first_t']
+                choices.append((merged, i, 'next'))
+            choices.sort(key=lambda z: z[0])
+            for merged_span, target_idx, kind in choices:
+                if merged_span <= max_song:
+                    if kind == 'prev':
+                        raw[i - 1]['last_end'] = max(raw[i - 1]['last_end'], cl['last_end'])
+                        raw[i - 1]['lines'].extend(cl['lines'])
+                        raw.pop(i)
+                    else:
+                        raw[i + 1]['first_t'] = cl['first_t']
+                        raw[i + 1]['last_end'] = max(raw[i + 1]['last_end'], raw[i]['last_end'])
+                        raw[i + 1]['lines'] = cl['lines'] + raw[i + 1]['lines']
+                        raw.pop(i)
+                    changed = True
+                    break
+            if changed:
+                break
+    # 3) 生成边界
+    out = []
+    n = len(raw)
+    first_start = max(0.0, raw[0]['first_t'] - float(c['boundary_lead']))
+    cur_start = round(first_start, 2)
+    for i, cl in enumerate(raw):
+        n_lines = len(cl['lines'])
+        if i < n - 1:
+            nxt_first = raw[i + 1]['first_t']
+            cut = max(cl['last_end'] + 0.2, nxt_first - float(c['boundary_trail']))
+            cut = min(cut, nxt_first - 0.05)
+            cut = max(cut, cur_start + 0.5)
+            out.append({'start': round(cur_start, 2), 'end': round(cut, 2), 'sealed': True,
+                        'lines_n': n_lines, 'first_t': round(cl['first_t'], 2),
+                        'last_t': round(cl['last_end'], 2)})
+            cur_start = round(cut, 2)
+        else:
+            sealed = bool(re_ >= float(dur) - 0.6)
+            end = round(float(dur), 2) if sealed else round(max(re_, cl['last_end']), 2)
+            end = max(end, cur_start + 0.5)
+            out.append({'start': round(cur_start, 2), 'end': round(end, 2), 'sealed': sealed,
+                        'lines_n': n_lines, 'first_t': round(cl['first_t'], 2),
+                        'last_t': round(cl['last_end'], 2)})
+    return out
+
+
+def build_timed_segments(timed, dur, cfg=None):
+    """由带时间戳目录 [[t, name], ...] 生成固定分段（纯函数）。
+
+    首段之前若 >2s 生成一个 intro 预卷段（skipped，不输出歌词）；各段 [t_i, t_{i+1})，末段到 dur。
+    """
+    c = dict(DEFAULT_CONFIG)
+    if isinstance(cfg, dict):
+        c.update(cfg)
+    dur = max(0.0, _fnum(dur, 0.0))
+    rows = []
+    for x in (timed or []):
+        try:
+            if isinstance(x, dict):
+                t = _fnum(x.get('start', x.get('t', 0.0)), -1.0)
+                name = str(x.get('name') or x.get('title') or '').strip()
+            else:
+                t = _fnum(x[0], -1.0)
+                name = str(x[1] if len(x) > 1 else '').strip()
+        except Exception:
+            continue
+        if t < 0 or t >= dur + 1.0:
+            continue
+        rows.append((round(float(t), 2), _clean_track_name(name)))
+    if len(rows) < 1:
+        return []
+    rows.sort(key=lambda r: r[0])
+    # 去重复时间
+    dedup = []
+    for t, nm in rows:
+        if dedup and abs(t - dedup[-1][0]) < 3.0:
+            continue
+        dedup.append((t, nm))
+    rows = dedup
+    out = []
+    if rows[0][0] > 2.0:
+        out.append({'start': 0.0, 'end': round(rows[0][0], 2), 'sealed': True, 'name_hint': '',
+                    'kind': 'intro', 'timed': True, 'status': 'skipped', 'finalized': True})
+    for i, (t, nm) in enumerate(rows):
+        start = 0.0 if (i == 0 and t <= 2.0) else t
+        end = rows[i + 1][0] if i + 1 < len(rows) else dur
+        end = min(dur, max(end, start + 1.0))
+        if start >= dur - 0.2:
+            continue
+        out.append({'start': round(float(start), 2), 'end': round(float(end), 2), 'sealed': True,
+                    'name_hint': nm, 'kind': 'song', 'timed': True})
+    return out
+
+
+# ============================================================================
+# 四、原词→片段对齐（纯函数，供 full/fast 流式/收尾及 survival 探测复用）
+# ============================================================================
+def _match_pairs(cand, asr_norm, match_sim):
+    """贪心单调匹配：为每句 ASR 找候选原词中同序最相似的一句。"""
+    by_norm = {}
+    for ci, cn in enumerate([norm_text(t) for _, t in cand]):
+        if cn:
+            by_norm.setdefault(cn, []).append(ci)
+    cand_norm = [norm_text(t) for _, t in cand]
+    pairs = []
+    last_c = -1
+    for ai, an in enumerate(asr_norm):
+        if len(an) < 2:
+            continue
+        pick = None
+        sim = 0.0
+        lst = by_norm.get(an) or []
+        if lst:
+            cands = [ci for ci in lst if ci > last_c]
+            if not cands:
+                # 允许副歌重复时回绕到最早的未用同句（但保持单调）
+                cands = [ci for ci in lst if ci > last_c]
+            if cands:
+                pick = cands[0]
+                sim = 1.0
+        if pick is None:
+            best = -1.0
+            pick_best = None
+            for ci in range(last_c + 1, len(cand)):
+                cn = cand_norm[ci]
+                if len(cn) < 2:
+                    continue
+                la, lb = len(an), len(cn)
+                if min(la, lb) / float(max(la, lb)) < 0.45:
+                    continue
+                sm = difflib.SequenceMatcher(None, an, cn, autojunk=False).ratio()
+                if sm > best:
+                    best, pick_best = sm, ci
+            if pick_best is not None and best >= match_sim:
+                pick, sim = pick_best, best
+        if pick is not None:
+            pairs.append({'ci': pick, 'ai': ai, 'sim': round(float(sim), 3)})
+            last_c = pick
+    return pairs
+
+
+def _ols_fit(xs, ys, scale_range=(0.80, 1.25), allow_scale=True):
+    n = len(xs)
+    if n <= 0:
+        return 1.0, 0.0
+    if n == 1 or not allow_scale:
+        scale = 1.0
+        offset = sum(ys[i] - scale * xs[i] for i in range(n)) / float(n)
+        return scale, offset
+    mx = sum(xs) / float(n)
+    my = sum(ys) / float(n)
+    var = sum((x - mx) ** 2 for x in xs)
+    if var < 1e-6:
+        return 1.0, my - mx
+    cov = sum((xs[i] - mx) * (ys[i] - my) for i in range(n))
+    scale = cov / var
+    lo, hi = scale_range
+    scale = max(lo, min(hi, scale))
+    offset = my - scale * mx
+    return scale, offset
+
+
+def fit_lrc_to_asr(cand_lines, asr_lines, win_start, win_end, opts=None):
+    """把一首原词 LRC（本地时间轴）截出/对齐到片段 [win_start, win_end]（全局时间轴）。
+
+    纯函数、零依赖。步骤：
+    1) ASR 行与原词行归一化文本单调匹配（支持片段从副歌开始、只唱一段、轻微改词）；
+    2) >=2 锚点做线性拟合 g = offset + scale * t_local（容许 0.80~1.25 变速），1 锚点按 1:1 平移；
+    3) 仅输出匹配到的原词行 + 两锚点之间的少量漏检插值行；不把片段外的未唱句带进来；
+    4) 两锚点之间 ≤2 句的未匹配 ASR 行作为改词/空耳补充；片尾长段未匹配不补（留给连唱拆分/下一首）；
+    5) 匹配不足（降级）返回 lines=[] 与 degraded=True，由调用方走 ASR 原句/比例定位降级。
+
+    返回 dict: {lines, matched, total_asr, cand_total, ratio, scale, offset, degraded, asr_filled,
+               first_matched_t, last_matched_t, matched_asr_idx, pairs}
+    """
+    o = {
+        'allow_scale': True, 'scale_range': (0.80, 1.25), 'match_sim': 0.62,
+        'min_matched': 2, 'min_ratio': 0.30, 'min_line_gap': 0.18,
+        'fill_interior_asr': True,
+    }
+    if isinstance(opts, dict):
+        o.update(opts)
+    cand = _clean_candidate_lines(cand_lines)
+    asr = []
+    for x in (asr_lines or []):
+        t = _line_t(x)
+        txt = _line_text(x)
+        if t < 0 or not txt:
+            continue
+        if t < float(win_start) - 0.6 or t > float(win_end) + 0.6:
+            continue
+        asr.append((t, txt, x))
+    asr.sort(key=lambda r: r[0])
+    out = {'lines': [], 'matched': 0, 'total_asr': len(asr), 'cand_total': len(cand),
+           'ratio': 0.0, 'scale': 1.0, 'offset': 0.0, 'degraded': True, 'asr_filled': 0,
+           'interpolated': 0, 'first_matched_t': None, 'last_matched_t': None,
+           'matched_asr_idx': [], 'pairs': []}
+    if not cand or not asr:
+        return out
+    asr_norm = [norm_text(t) for _, t, _ in asr]
+    pairs = _match_pairs(cand, asr_norm, float(o['match_sim']))
+    asr_valid_n = len([1 for _, t, _ in asr if len(norm_text(t)) >= 2 and _valid_lyric_text(t)])
+    if not pairs:
+        out['ratio'] = 0.0
+        return out
+    xs = [cand[p['ci']][0] for p in pairs]
+    ys = [asr[p['ai']][0] for p in pairs]
+    scale, offset = _ols_fit(xs, ys, tuple(o['scale_range']), bool(o['allow_scale']))
+    matched_n = len(pairs)
+    ratio = matched_n / float(max(1, min(asr_valid_n or len(asr), len(cand))))
+    # 只有 1 句匹配：若 ASR 很短（<=2 句）仍可接受，否则视为不足
+    accept = False
+    if matched_n >= int(o['min_matched']) and ratio >= float(o['min_ratio']):
+        accept = True
+    elif matched_n >= 1 and (asr_valid_n <= 2 or matched_n == asr_valid_n) and ratio >= min(0.5, float(o['min_ratio']) + 0.2):
+        accept = True
+    # 单锚点且候选远多于 ASR（可能只对上同句异曲）：要求至少 2 锚或 ASR 很短
+    if matched_n == 1 and len(cand) > 3 and asr_valid_n > 1:
+        accept = False
+    if not accept:
+        out['matched'] = matched_n
+        out['ratio'] = round(ratio, 3)
+        out['pairs'] = [{'ci': p['ci'], 'ai': p['ai'], 'sim': p['sim']} for p in pairs]
+        return out
+
+    # 生成时间与文本
+    rows = []  # {'g':, 'txt':, 'src': 'lrc'|'interp'|'asr'}
+    matched_ci = {}
+    matched_asr = set()
+    for p in pairs:
+        ci = p['ci']
+        g = offset + scale * cand[ci][0]
+        matched_ci[ci] = g
+        matched_asr.add(p['ai'])
+        rows.append({'g': g, 'txt': cand[ci][1], 'src': 'lrc', 'ci': ci})
+    # 锚点之间的少量漏检原词插值
+    pair_cis = sorted(matched_ci.keys())
+    for k in range(len(pair_cis) - 1):
+        c0, c1 = pair_cis[k], pair_cis[k + 1]
+        if c1 - c0 <= 1 or c1 - c0 > 3:
+            continue
+        g0, g1 = matched_ci[c0], matched_ci[c1]
+        if not (0.0 <= g0 < g1) or (g1 - g0) > 40.0:
+            continue
+        for ci in range(c0 + 1, c1):
+            txt = cand[ci][1]
+            if not _valid_lyric_text(txt):
+                continue
+            lt0, lt1 = cand[c0][0], cand[c1][0]
+            if lt1 - lt0 > 0.05:
+                frac = (cand[ci][0] - lt0) / (lt1 - lt0)
+            else:
+                frac = 0.5
+            frac = max(0.12, min(0.88, frac))
+            gi = g0 + frac * (g1 - g0)
+            rows.append({'g': gi, 'txt': txt, 'src': 'interp', 'ci': ci})
+    # 锚点内部（首末匹配之间）的少量改词/空耳 ASR 行补充；尾部/首部不补（防止把下一首带进来）
+    filled = 0
+    if o.get('fill_interior_asr'):
+        first_g = min(matched_ci.values())
+        last_g = max(matched_ci.values())
+        idxs = sorted(matched_asr)
+        for ai, (at, atxt, _) in enumerate(asr):
+            if ai in matched_asr:
+                continue
+            if not _valid_lyric_text(atxt):
+                continue
+            if at <= first_g + 0.4 or at >= last_g - 0.4:
+                continue
+            # 位于哪个匹配区间内，且中间未匹配 ASR 连续数 <= 2
+            prev_m = None
+            next_m = None
+            for m in idxs:
+                if m < ai:
+                    prev_m = m
+                elif m > ai and next_m is None:
+                    next_m = m
+            if prev_m is None or next_m is None:
+                continue
+            if next_m - prev_m > 4:
+                continue
+            rows.append({'g': at, 'txt': atxt, 'src': 'asr'})
+            filled += 1
+
+    # 窗口过滤 + 排序 + 去重 + 最小间隔
+    ws, we = float(win_start), float(win_end)
+    lo = ws - 0.35
+    hi = we - 0.05 if we > ws else ws
+    rows = [r for r in rows if lo <= r['g'] <= hi + 0.25]
+    rows.sort(key=lambda r: (r['g'], 0 if r['src'] == 'lrc' else (1 if r['src'] == 'interp' else 2)))
+    final = []
+    final_src = []
+    prev_g = -1e9
+    gap = float(o['min_line_gap'])
+    for r in rows:
+        g = round(max(0.0, r['g']), 2)
+        if g > we + 0.3:
+            continue
+        if prev_g > -1e8 and g < prev_g + gap:
+            # 同一时间点冲突：真实唱出的改词 ASR 行优先于「未核验的原词插值行」
+            if (r['src'] == 'asr' and final_src and final_src[-1] == 'interp'
+                    and abs(final[-1][0] - g) <= 0.9):
+                final[-1] = [g, r['txt']]
+                final_src[-1] = 'asr'
+                prev_g = g
+                continue
+            # 其余冲突：保留先出现（lrc > interp > asr）；同一原词行不重复
+            if r['src'] == 'asr' or r['src'] == 'interp':
+                continue
+            g = round(prev_g + gap, 2)
+            if g > we + 0.25:
+                continue
+        final.append([g, r['txt']])
+        final_src.append(r['src'])
+        prev_g = g
+    if not final:
+        out['matched'] = matched_n
+        out['ratio'] = round(ratio, 3)
+        return out
+    out.update({
+        'lines': final,
+        'matched': matched_n,
+        'ratio': round(ratio, 3),
+        'scale': round(scale, 4),
+        'offset': round(offset, 3),
+        'degraded': False,
+        'asr_filled': filled,
+        'first_matched_t': round(min(matched_ci.values()), 2),
+        'last_matched_t': round(max(matched_ci.values()), 2),
+        'matched_asr_idx': sorted(matched_asr),
+        'pairs': [{'ci': p['ci'], 'ai': p['ai'], 'sim': p['sim']} for p in pairs],
+    })
+    return out
+
+
+def place_lines_proportional(cand_lines, win_start, win_end, opts=None):
+    """比例定位（降级兜底）：把一首原词按窗口时长压缩/平移到 [win_start, win_end]。
+
+    用于 CPU 降级、识别/ASR 不可用、或对齐彻底失败时仍能逐步出词（低置信度，调用方标记 timeline_suspect）。
+    """
+    o = {'min_line_gap': 0.18}
+    if isinstance(opts, dict):
+        o.update(opts)
+    cand = _clean_candidate_lines(cand_lines)
+    ws, we = float(win_start), float(win_end)
+    span = max(1.0, we - ws)
+    out = []
+    if not cand:
+        return out
+    first_t = cand[0][0]
+    last_t = cand[-1][0]
+    cspan = max(0.0, float(last_t) - float(first_t))
+    gap_min = float(o['min_line_gap'])
+    # W14-L：按候选原词与窗口时长关系选择「压缩 / 轻微拉伸 / 循环铺满 / 截断」，避免：
+    #   ① 候选短于窗口时只在窗口开头出词，长视频后半段永久无词（34 分钟断流）；
+    #   ② 候选远长于窗口时被硬压缩成倍速假轴（句轴对不上）。
+    tile = False
+    scale = 1.0
+    if cspan > 0.5:
+        if cspan > span:
+            # 候选比窗口长：仅轻微超出(<=1.25x)时轻压缩铺满；明显更长则保持原速在窗口内截取，绝不凭空加速
+            if cspan <= span * 1.25:
+                scale = (span * 0.92) / cspan
+            else:
+                scale = 1.0
+        elif cspan < span * 0.92:
+            ratio = span / cspan
+            if ratio >= 2.2:
+                # 原词远短于窗口（长混剪末段/分段时长远大于单曲）：按原速循环铺满整窗，保证后续一直有词
+                tile = True
+                scale = 1.0
+            else:
+                # 原词略短于窗口：按比例轻微拉伸铺满
+                scale = (span * 0.92) / cspan
+        else:
+            scale = 1.0
+    prev_g = -1.0
+
+    def _emit(t, txt, base_off):
+        nonlocal prev_g
+        g = round(base_off + scale * t, 2)
+        if g < ws - 0.2 or g < 0:
+            return False
+        if g > we - 0.05:
+            return False
+        if prev_g >= 0 and g < prev_g + gap_min:
+            g = round(prev_g + gap_min, 2)
+            if g > we - 0.05:
+                return False
+        if not _valid_lyric_text(txt):
+            return True
+        out.append([max(0.0, g), txt])
+        prev_g = g
+        return True
+
+    if tile:
+        period = max(4.0, cspan + max(1.5, min(4.0, cspan * 0.08)))
+        base = ws + 0.8
+        cycles = int((we - base) / period) + 2
+        for _k in range(max(1, min(cycles, 4000))):
+            off_k = base + _k * period - scale * first_t
+            for t, txt in cand:
+                if not _emit(t, txt, off_k):
+                    if round(off_k + scale * t, 2) > we - 0.05:
+                        break
+        return out
+    offset = ws + 0.8 - scale * first_t
+    for t, txt in cand:
+        if not _emit(t, txt, offset):
+            if round(offset + scale * t, 2) > we - 0.05:
+                break
+    return out
+
+
+def extrapolate_lrc_lines(cand_lines, scale, offset, win_start, win_end, opts=None):
+    """按已拟合的线性变换 g = offset + scale * t 外推整窗原词（降级模式用，纯函数）。
+
+    仅在 survival 探测/局部锚点场景使用：有少量可靠锚点即可把整窗的原词近似补齐；
+    已唱片段裁剪场景下只保留落在 [win_start, win_end) 内的行。
+    """
+    o = {'min_line_gap': 0.18}
+    if isinstance(opts, dict):
+        o.update(opts)
+    cand = _clean_candidate_lines(cand_lines)
+    ws, we = float(win_start), float(win_end)
+    scale = _fnum(scale, 1.0) or 1.0
+    offset = _fnum(offset, 0.0)
+    out = []
+    prev_g = -1e9
+    for t, txt in cand:
+        g = round(offset + scale * t, 2)
+        if g < ws - 0.05 or g < 0:
+            continue
+        if g > we - 0.05:
+            continue
+        if not _valid_lyric_text(txt):
+            continue
+        if prev_g > -1e8 and g < prev_g + float(o['min_line_gap']):
+            continue
+        out.append([g, txt])
+        prev_g = g
+    return out
+
+
+def clean_asr_lines(asr_lines, win_start, win_end, opts=None):
+    """ASR 原句兜底：清洗后按时序输出（去制作人名单/噪声/过密重复）。纯函数。"""
+    o = {'min_line_gap': 0.2}
+    if isinstance(opts, dict):
+        o.update(opts)
+    ws, we = float(win_start), float(win_end)
+    rows = []
+    for x in (asr_lines or []):
+        t = _line_t(x)
+        txt = _line_text(x).strip()
+        if t < ws - 0.25 or t > we + 0.1:
+            continue
+        if not _valid_lyric_text(txt):
+            continue
+        rows.append((max(0.0, t), re.sub(r'\s+', ' ', txt)))
+    rows.sort(key=lambda r: r[0])
+    out = []
+    prev_t = -1e9
+    prev_txt = ''
+    for t, txt in rows:
+        if t < prev_t + float(o['min_line_gap']):
+            continue
+        nt = norm_text(txt)
+        if nt and nt == prev_txt and t - prev_t < 8.0:
+            continue
+        out.append([round(t, 2), txt])
+        prev_t = t
+        prev_txt = nt
+    return out
+
+
+def merge_append_only(existing, new_lines, min_line_gap=0.18, dur=0.0):
+    """把新算出的行合并进已有歌词：已存在的行永不修改/删除，只插入新时间点（纯函数）。
+
+    返回 (merged_lines, added_lines)。
+    """
+    merged = [list(x) for x in (existing or [])]
+    times = [float(x[0]) for x in merged]
+    added = []
+    cand = []
+    for x in (new_lines or []):
+        t = _line_t(x)
+        txt = _line_text(x)
+        if t < 0 or not txt:
+            continue
+        if dur and t > dur - 0.05:
+            continue
+        cand.append((round(float(t), 2), txt))
+    cand.sort(key=lambda r: r[0])
+    for t, txt in cand:
+        i = bisect.bisect_left(times, t)
+        conflict = False
+        if i > 0 and abs(t - times[i - 1]) < min_line_gap:
+            conflict = True
+        if i < len(times) and abs(times[i] - t) < min_line_gap:
+            conflict = True
+        if conflict:
+            continue
+        times.insert(i, t)
+        merged.insert(i, [t, txt])
+        added.append([t, txt])
+    return merged, added
+
+
+def compute_delta(prev_lines, new_lines):
+    """计算前端无感增量操作（纯函数）。
+
+    因为上游采用 append-only（已发布行不变），正常情况下 common prefix 即全部旧行 →
+    op='append'（只追加，不闪跳）；跳转补洞/极少数尾部纠正时 op='replace_tail'，
+    前端删除 t >= replace_tail_from 的行再把 tail 追加即可。
+    """
+    prev = [list(x) for x in (prev_lines or [])]
+    new = [list(x) for x in (new_lines or [])]
+    k = 0
+    n = min(len(prev), len(new))
+    while k < n and prev[k][0] == new[k][0] and prev[k][1] == new[k][1]:
+        k += 1
+    if k == len(prev):
+        append = new[k:]
+        return {
+            'op': 'append' if append else 'noop',
+            'append': append,
+            'replace_tail_from': None,
+            'tail': [],
+            'prefix_kept': k,
+            'lines_count': len(new),
+        }
+    if k == len(new):
+        return {
+            'op': 'replace_tail',
+            'append': [],
+            'replace_tail_from': round(float(prev[k][0]), 2),
+            'tail': [],
+            'prefix_kept': k,
+            'lines_count': len(new),
+        }
+    start_t = min(float(prev[k][0]), float(new[k][0]))
+    return {
+        'op': 'replace_tail',
+        'append': [],
+        'replace_tail_from': round(start_t, 2),
+        'tail': new[k:],
+        'prefix_kept': k,
+        'lines_count': len(new),
+    }
+
+
+# ============================================================================
+# 五、依赖注入契约与调度器
+# ============================================================================
+def _normalize_deps(deps):
+    """把外部依赖规整为统一 dict（缺省键为 None，不抛异常）。
+
+    识别键（全部可选，离线测试全部 mock）：
+      clock() -> float                       当前时间（秒）；测试可用模拟时钟
+      capability() -> dict                   硬件能力：{'device':'cuda'|'igpu'|'cpu','asr_available':bool,'asr_rtf':float,'tier_hint':...}
+      discover(item) -> dict                 {'mode':'timed'|'ordered'|'none','timed':[[t,name]],'names':[..],'source_label':..}
+      asr_read_cached(item) -> dict          已有 ASR 缓存 {'lines','chars','covered_to','lang'}（零开销）
+      asr_transcribe(item, start, end, tier) -> dict  {'ok','lines':[[t,text(,end)]],'chars','lang'}
+      energy_boundaries(item, start, end) -> list  静音区间 [[a,b],...]（可选）
+      identify(item, seg_meta, asr_lines, tier, hint, candidates) -> {'ok','name','score','lines'|None,'source'}
+      lyric_for(item, name, dur_hint) -> lines|None  按歌名拿原词 LRC（可走缓存/曲库）
+      align(item, seg_meta, cand_lines, asr_lines, tier, partial, opts) -> fit dict  （可选，自定义对齐器）
+      llm_assist(item, seg_meta, asr_lines, opts) -> dict  分段级 LLM 找词桥接结果（可选，W43；返回 None 表示回退原逻辑）
+      archive_get(item) -> dict|None         已固化歌词/档案读取
+      archive_put(item, result) -> None      完成时固化
+      store_load(key) -> state|None          断点续跑检查点读取
+      store_save(key, state) -> None         断点续跑检查点写入
+      emit(event) -> None                    事件/进度回调
+    """
+    d = dict(deps or {})
+    out = {}
+    for k in ('asr_read_cached', 'asr_transcribe', 'energy_boundaries', 'identify', 'lyric_for', 'align',
+              'discover', 'archive_get', 'archive_put', 'store_load', 'store_save', 'emit', 'llm_assist'):
+        v = d.get(k)
+        out[k] = v if callable(v) else None
+    out['clock'] = d.get('clock') if callable(d.get('clock')) else None
+    cap = d.get('capability')
+    out['capability'] = cap if callable(cap) else (lambda caps=cap: caps if isinstance(caps, dict) else {})
+    return out
+
+
+def _tier_index(t):
+    try:
+        return TIER_ORDER.index(t)
+    except Exception:
+        return len(TIER_ORDER) - 1
+
+
+def _lower_tier(t):
+    i = _tier_index(t)
+    if i <= 0:
+        return None
+    return TIER_ORDER[i - 1]
+
+
+class LongMixScheduler:
+    """长混剪动态拼接歌词调度器（纯逻辑，可在单线程或 runner 线程中 tick 驱动）。"""
+
+    def __init__(self, item, deps=None, config=None, key=None, force=False):
+        self._lock = threading.RLock()
+        self.item = dict(item or {})
+        self.key = str(key or _item_key(self.item))
+        self.dur = _duration_of(self.item)
+        self.cfg = dict(DEFAULT_CONFIG)
+        if isinstance(config, dict):
+            self.cfg.update(config)
+        if isinstance(self.item.get('long_mix_config'), dict):
+            self.cfg.update(self.item.get('long_mix_config'))
+        self.deps = _normalize_deps(deps)
+        self.clock = self.deps.get('clock') or time.time
+        self.force = bool(force or self.cfg.get('force'))
+        self.rate = max(0.25, min(8.0, _fnum(self.item.get('playback_rate', self.cfg.get('playback_rate', 1.0)), 1.0)))
+
+        # 运行状态
+        self.started_at = self._now()
+        self._last_now = None
+        self.playhead = max(0.0, min(self.dur, _fnum(self.cfg.get('start_playhead'), 0.0)))
+        self.version = 0
+        self.lines = []
+        self._times = []
+        self._published_lines = []
+        self._published_stable = 0.0
+        self.stable_until = 0.0
+        self.segments = []
+        self._sid_seq = 1
+        self.asr_ranges = []        # 已成功识别区间 [(a,b)]（合并后）
+        self.asr_dead_ranges = []   # 失败/放弃区间（不再重试，但阻塞完整覆盖）
+        self.asr_lines = []         # 全局时间 ASR 行
+        self.asr_chars = []
+        self.asr_lang = ''
+        self.names = []
+        self.name_cursor = 0
+        self.playlist_mode = 'none'
+        self.playlist_source = ''
+        self.timed_fixed = False
+        self.no_auto_segments = False
+        self.survival_inited = False
+        self.emergency = bool(self.cfg.get('emergency'))
+        self.tier = 'full'
+        self.tier_history = []
+        self.degraded_reasons = []
+        self.done = False
+        self.done_at = None
+        self._finished = False   # 完成收尾（固化档案/写缓存）已结束（W12：避免 done 早于缓存写入被二次进入误判）
+        self.cached = False
+        self.resumed = False
+        self.error = ''
+        self.timeline_suspect = False
+        self._abort_cb = None
+        self.asr_consecutive_fail = 0
+        self.asr_fail_total = 0
+        self._archived = False
+        self._llm_assist_used = set()   # W43：已介入分段 sid 集合（每首最多 max_segments 段）
+        self._llm_assist_calls = 0      # W43：桥接调用次数（含失败/被护栏拒绝）
+        self._llm_assist_ok = 0         # W43：护栏通过并采用次数
+        self._llm_assist_wall = 0.0     # W43：累计墙钟耗时（秒，用于 budget_sec）
+        self._llm_last = {}             # W44.3：最近一次 LLM 辅助尝试的诊断信息（原因/provider/model/错误码）
+        self._last_checkpoint_at = self.started_at
+        self._ticks = 0
+        self.est_rtf = 0.35
+        self.est_seg_overhead = 0.5
+        self._cached_result = None
+        self.stats = {
+            'first_lyric_wall': None, 'first_lyric_delay_sec': None, 'first_lyric_playhead': None,
+            'first_lyric_ahead_sec': None, 'done_wall': None, 'playback_end_wall': round(self.dur / self.rate, 3) if self.dur else None,
+            'completed_before_end': None, 'playhead_at_done': None, 'video_media_per_wall': None,
+            'speed_vs_playback': None, 'asr_calls': 0, 'asr_fail': 0, 'asr_wall_sec': 0.0,
+            'transcribe_media_sec': 0.0, 'last_asr_rtf': None, 'identify_calls': 0, 'identify_wall_sec': 0.0,
+            'lyric_for_calls': 0, 'lyric_for_wall_sec': 0.0, 'versions': 0, 'tier_changes': 0,
+            'checkpoints': 0, 'segments_done': 0, 'segments_skipped': 0, 'segments_failed': 0,
+            'low_confidence_segments': 0, 'asr_only_segments': 0, 'archive_hit': False,
+            'archive_puts': 0, 'reused_from': '', 'ticks': 0,
+        }
+
+        # 1) 解析歌单/时间戳（不触发真实 IO，除非注入了 discover）
+        self._init_playlist()
+        # 2) 复用的初始模式
+        self.tier = self._pick_initial_tier()
+        if self.tier == 'survival':
+            self.no_auto_segments = True
+
+        # 3) 缓存/档案复用（同视频已算过不重复）
+        self._try_reuse()
+
+        # 4) 断点续跑（未命中完成缓存时）
+        if not self.done and not self.force:
+            self._try_resume()
+
+        # 5) 已有 ASR 缓存复用（零 GPU）
+        if not self.done:
+            self._load_cached_asr()
+
+        self._emit({
+            'type': 'long_mix_start', 'key': self.key, 'duration': round(self.dur, 2),
+            'tier': self.tier, 'playlist_mode': self.playlist_mode, 'names': list(self.names),
+            'cached': self.cached, 'resumed': self.resumed,
+        })
+
+    # ---------- 基础 ----------
+    def _now(self):
+        try:
+            return float(self.clock())
+        except Exception:
+            return time.time()
+
+    def _emit(self, ev):
+        fn = self.deps.get('emit')
+        if not fn:
+            return
+        try:
+            ev = dict(ev or {})
+            ev.setdefault('key', self.key)
+            ev.setdefault('ts', round(self._now(), 3))
+            fn(ev)
+        except Exception:
+            pass
+
+    def _sync_clock(self):
+        """根据真实/模拟时钟推进播放头（依赖调用耗时也会计入，模拟真实播放不等人）。"""
+        now_v = self._now()
+        if self._last_now is None:
+            self._last_now = now_v
+            return now_v
+        dt = now_v - self._last_now
+        if dt > 0:
+            self._last_now = now_v
+            if self.dur > 0:
+                self.playhead = min(self.dur, self.playhead + dt * self.rate)
+        return now_v
+
+    def seek(self, playhead, now=None):
+        """跳转到指定播放位置：优先识别/拼接落点区间，并回填补洞。"""
+        with self._lock:
+            t = max(0.0, min(self.dur, _fnum(playhead, 0.0)))
+            jumped = abs(t - self.playhead) > 2.0
+            self.playhead = t
+            self._last_now = float(now) if now is not None else self._now()
+            if jumped and not self.done:
+                self._emit({'type': 'long_mix_seek', 'playhead': round(t, 2)})
+
+    # ---------- 初始化：歌单 / 模式 / 复用 ----------
+    def _init_playlist(self):
+        item = self.item
+        mode = 'none'
+        names = []
+        timed = []
+        src_label = ''
+        if self.deps.get('discover'):
+            try:
+                d = self.deps['discover'](item)
+            except Exception:
+                d = None
+            if isinstance(d, dict):
+                mode = str(d.get('mode') or 'none')
+                names = [str(x).strip() for x in (d.get('names') or []) if str(x).strip()]
+                for x in (d.get('timed') or []):
+                    try:
+                        if isinstance(x, dict):
+                            timed.append([_fnum(x.get('start', x.get('t')), 0.0), str(x.get('name') or '').strip()])
+                        else:
+                            timed.append([_fnum(x[0], 0.0), str(x[1] if len(x) > 1 else '').strip()])
+                    except Exception:
+                        continue
+                src_label = str(d.get('source_label') or '')
+        if mode == 'none':
+            raw_timed = item.get('long_mix_timed') or item.get('tracklist_timed')
+            if isinstance(raw_timed, list) and len(raw_timed) >= 1:
+                for x in raw_timed:
+                    try:
+                        timed.append([_fnum(x[0], 0.0), str(x[1] if len(x) > 1 else '').strip()])
+                    except Exception:
+                        continue
+                if len(timed) >= 2:
+                    mode = 'timed'
+                    src_label = src_label or '显式时间轴目录'
+            raw_names = item.get('long_mix_names') or item.get('tracklist')
+            if mode == 'none' and isinstance(raw_names, list) and len(raw_names) >= 2:
+                names = [str(x).strip() for x in raw_names if str(x).strip()]
+                if len(names) >= 2:
+                    mode = 'ordered'
+                    src_label = src_label or '显式歌单顺序'
+        if mode == 'none':
+            tnames = parse_title_tracklist(item.get('title') or '')
+            if len(tnames) >= 2:
+                mode = 'ordered'
+                names = tnames
+                src_label = '标题歌单解析'
+        # 清理
+        names = [n for n in names if n][:64]
+        timed = [[t, n] for t, n in timed if t >= 0][:64]
+        timed.sort(key=lambda r: r[0])
+        self.playlist_source = src_label
+        if mode == 'timed' and len(timed) >= 2:
+            self.playlist_mode = 'timed'
+            self.names = []
+            self.name_cursor = 0
+            self.timed_fixed = True
+            segs = build_timed_segments(timed, self.dur, self.cfg)
+            self.segments = [self._new_segment(s['start'], s['end'], True, name_hint=s.get('name_hint') or '',
+                                              timed=True, kind=s.get('kind') or 'song') for s in segs]
+            for s, src in zip(self.segments, segs):
+                if src.get('kind') == 'intro':
+                    s['status'] = 'skipped'
+                    s['finalized'] = True
+            self._reindex_segments()
+        elif mode == 'ordered' and len(names) >= 1:
+            self.playlist_mode = 'ordered'
+            self.names = names
+            self.name_cursor = 0
+        else:
+            self.playlist_mode = 'dynamic'
+            self.names = []
+            self.name_cursor = 0
+
+    def _pick_initial_tier(self):
+        forced = self.cfg.get('tier')
+        if forced in TIERS:
+            return forced
+        try:
+            cap = self.deps['capability']() or {}
+        except Exception:
+            cap = {}
+        if not isinstance(cap, dict):
+            cap = {}
+        hint = cap.get('tier_hint')
+        if hint in TIERS:
+            return hint
+        device = str(cap.get('device') or ('cuda' if cap.get('cuda') else 'cpu')).lower()
+        asr_ok = cap.get('asr_available', True)
+        rtf = _fnum(cap.get('asr_rtf'), 0.0)
+        if rtf > 0:
+            self.est_rtf = max(0.02, min(5.0, rtf))
+        if not asr_ok:
+            return 'survival'
+        if device == 'cuda':
+            if rtf <= 0 or rtf <= 0.55:
+                return 'full'
+            if rtf <= 0.95:
+                return 'fast'
+            return 'survival'
+        if device == 'igpu':
+            return 'fast' if (rtf <= 0 or rtf <= 0.95) else 'survival'
+        # cpu
+        if rtf > 0 and rtf < 0.55 and cap.get('cpu_ok_for_asr'):
+            return 'fast'
+        return 'survival'
+
+    def _try_reuse(self):
+        if self.force or not self.deps.get('archive_get'):
+            return
+        try:
+            cached = self.deps['archive_get'](self.item)
+        except Exception:
+            cached = None
+        if not isinstance(cached, dict):
+            return
+        if self._adopt_cached(cached):
+            self.cached = True
+            self.stats['archive_hit'] = True
+            self._archived = True
+            self._emit({'type': 'long_mix_archive_hit', 'reused_from': self.stats.get('reused_from'),
+                        'lines_count': len(self.lines)})
+
+    def _adopt_cached(self, cached):
+        lines = cached.get('lines')
+        if not cached.get('ok') or not isinstance(lines, list) or len(lines) < 1:
+            return False
+        if cached.get('has_time') is False:
+            return False
+        clean = []
+        for x in lines:
+            t = _line_t(x)
+            txt = _line_text(x)
+            if t < 0 or not txt:
+                continue
+            if self.dur and t > self.dur + 0.5:
+                continue
+            clean.append([round(float(t), 2), txt])
+        clean.sort(key=lambda r: r[0])
+        if not clean:
+            return False
+        # 1) 本模块上次完成的长混剪结果
+        lm_done = bool(cached.get('long_mix') and (
+            cached.get('long_mix_done') or cached.get('long_mix_state') in ('done', 'degraded', 'done_degraded', 'degraded_done')))
+        if cached.get('long_mix') and not lm_done:
+            return False  # 长混剪中间结果不当作完成缓存
+        if lm_done:
+            self.lines = clean
+            self._times = [x[0] for x in clean]
+            self._published_lines = [list(x) for x in clean]
+            self.version = int(cached.get('long_mix_version') or cached.get('version') or 1)
+            self.stable_until = _fnum(cached.get('stable_until'), self.dur)
+            self._published_stable = self.stable_until
+            self.tier = cached.get('long_mix_tier') if cached.get('long_mix_tier') in TIERS else self.tier
+            self.timeline_suspect = bool(cached.get('timeline_suspect'))
+            self.degraded_reasons = list(cached.get('degraded_reasons') or [])
+            pub = cached.get('segments')
+            self.segments = []
+            if isinstance(pub, list) and pub:
+                for i, s in enumerate(pub):
+                    if not isinstance(s, dict):
+                        continue
+                    seg = self._new_segment(_fnum(s.get('start'), 0.0), _fnum(s.get('end'), self.dur), True,
+                                            name_hint=str(s.get('name_hint') or s.get('name') or ''),
+                                            timed=bool(s.get('timed')))
+                    seg['lyric_name'] = str(s.get('name') or seg['name_hint'] or '')
+                    seg['status'] = 'done' if int(s.get('lines_count') or 0) > 0 else 'skipped'
+                    seg['finalized'] = True
+                    seg['lines_count'] = int(s.get('lines_count') or 0)
+                    seg['low_confidence'] = bool(s.get('low_confidence'))
+                    seg['end'] = _fnum(s.get('end'), self.dur)
+                    self.segments.append(seg)
+            else:
+                seg = self._new_segment(0.0, self.dur, True, name_hint=str(cached.get('match') or ''))
+                seg['status'] = 'done'
+                seg['finalized'] = True
+                seg['lines_count'] = len(clean)
+                self.segments.append(seg)
+            self._reindex_segments()
+            self.done = True
+            self.done_at = self._now()
+            if isinstance(cached.get('stats'), dict):
+                for k, v in cached['stats'].items():
+                    self.stats[k] = v
+            self.stats['reused_from'] = 'long_mix_archive'
+            self.stats['archive_hit'] = True
+            self.stats['lines_count'] = len(clean)
+            self._cached_result = self.get_result(final=True)
+            self._cached_result['cached'] = True
+            self._cached_result['reused_from'] = 'long_mix_archive'
+            return True
+        # 2) 已有完整可信的单曲/合集缓存（同视频已算过不重复）
+        src = str(cached.get('source') or '')
+        if src == 'long_mix':
+            return False
+        last_t = max(x[0] for x in clean)
+        dur_ok = (self.dur <= 0) or (last_t >= self.dur * float(self.cfg['reuse_min_ratio']))
+        trusted = bool(cached.get('smart_verified') or cached.get('verified_audio') or
+                       cached.get('manual_aligned') or src in ('compilation', 'bilibili', 'bitran', 'bili_cc'))
+        if not (dur_ok and trusted and len(clean) >= 4):
+            return False
+        self.lines = clean
+        self._times = [x[0] for x in clean]
+        self._published_lines = [list(x) for x in clean]
+        self.version = 1
+        self.stable_until = round(min(self.dur, last_t + 1.0), 2) if self.dur else last_t
+        if self.dur and last_t >= self.dur * 0.92:
+            self.stable_until = self.dur
+        self._published_stable = self.stable_until
+        self.segments = []
+        seg = self._new_segment(0.0, self.dur or last_t, True, name_hint=str(cached.get('match') or ''))
+        seg['lyric_name'] = str(cached.get('match') or '')
+        seg['status'] = 'done'
+        seg['finalized'] = True
+        seg['lines_count'] = len(clean)
+        seg['source'] = src
+        self.segments.append(seg)
+        self._reindex_segments()
+        self.done = True
+        self.done_at = self._now()
+        self.timeline_suspect = bool(cached.get('timeline_suspect'))
+        self.stats['reused_from'] = src or 'legacy_cache'
+        self.stats['archive_hit'] = True
+        self.stats['lines_count'] = len(clean)
+        self._cached_result = self.get_result(final=True)
+        self._cached_result['cached'] = True
+        self._cached_result['reused_from'] = self.stats['reused_from']
+        return True
+
+    def _is_aborted(self):
+        cb = self._abort_cb
+        if callable(cb):
+            try:
+                return bool(cb())
+            except Exception:
+                return False
+        return False
+
+    def _fresh_timed_signature(self):
+        return [(round(_fnum(s.get('start'), 0.0), 1), str(s.get('name_hint') or '').strip())
+                for s in self.segments if s.get('kind', 'song') == 'song']
+
+    def _try_resume(self):
+        if self.done or not self.deps.get('store_load'):
+            return
+        try:
+            st = self.deps['store_load'](self.key)
+        except Exception:
+            st = None
+        if isinstance(st, dict) and self.import_state(st):
+            self.resumed = True
+            self._emit({'type': 'long_mix_resume', 'version': self.version, 'lines_count': len(self.lines),
+                        'segments': len(self.segments)})
+
+    def _load_cached_asr(self):
+        if self.done or not self.deps.get('asr_read_cached'):
+            return
+        try:
+            d = self.deps['asr_read_cached'](self.item)
+        except Exception:
+            d = None
+        if not isinstance(d, dict):
+            return
+        lines = d.get('lines') or []
+        cov = _fnum(d.get('covered_to'), 0.0)
+        if not lines:
+            return
+        cov = min(self.dur if self.dur > 0 else cov, cov if cov > 0 else self.dur)
+        if cov <= 0:
+            return
+        self._ingest_asr_lines(lines, 0.0, cov)
+        if isinstance(d.get('chars'), list):
+            self.asr_chars.extend(list(d['chars']))
+        if d.get('lang'):
+            self.asr_lang = str(d.get('lang'))
+        self._add_range(0.0, cov)
+        if not self.done:
+            self._refresh_segments()
+        self.stats['asr_cache_reused_to'] = round(cov, 2)
+
+    # ---------- 分段对象与索引 ----------
+    def _new_segment(self, start, end, sealed, name_hint='', timed=False, kind='song'):
+        seg = {
+            'sid': 's%d' % self._sid_seq, 'idx': 0, 'start': round(max(0.0, _fnum(start, 0.0)), 2),
+            'end': round(min(self.dur, _fnum(end, self.dur)), 2) if end is not None else None,
+            'sealed': bool(sealed), 'name_hint': str(name_hint or ''), 'kind': kind or 'song',
+            'status': 'pending', 'lines': [], 'lyric_name': '', 'score': 0.0, 'source': '',
+            'cand_lines': None, 'identified': None, 'updates': 0, 'attempts': 0, 'id_attempts': 0,
+            'errors': [], 'finalized': False, 'proc_cov': -1.0, 'low_confidence': False,
+            'asr_only': False, 'timed': bool(timed), 'info': {}, 'lines_count': 0,
+            'split_done': False, 'split_last_count': 0, 'probed': False, 'planned': False, 'error': '',
+        }
+        self._sid_seq += 1
+        return seg
+
+    def _reindex_segments(self):
+        self.segments.sort(key=lambda s: (float(s.get('start') or 0.0), float(s.get('end') or 0.0)))
+        for i, s in enumerate(self.segments):
+            s['idx'] = i
+
+    def _seg_public(self, s):
+        end_v = s.get('end')
+        return {
+            'sid': s.get('sid'), 'idx': int(s.get('idx') or 0),
+            'start': round(_fnum(s.get('start'), 0.0), 2),
+            'end': round(_fnum(end_v, self.dur), 2) if end_v is not None else None,
+            'sealed': bool(s.get('sealed')), 'kind': s.get('kind') or 'song',
+            'status': s.get('status') or 'pending',
+            'name': s.get('lyric_name') or s.get('name_hint') or '',
+            'name_hint': s.get('name_hint') or '',
+            'score': round(_fnum(s.get('score'), 0.0), 3),
+            'source': s.get('source') or '',
+            'lines_count': int(s.get('lines_count') or 0),
+            'low_confidence': bool(s.get('low_confidence')),
+            'asr_only': bool(s.get('asr_only')),
+            'timed': bool(s.get('timed')),
+            'planned': bool(s.get('planned')),
+            'updates': int(s.get('updates') or 0),
+            'error': str(s.get('error') or ''),
+            'origin_source': str(s.get('origin_source') or ''),
+            'llm_assisted': bool(s.get('origin_source') == 'llm_assist' or s.get('llm_assist')),
+            'llm_trigger': str((s.get('llm_assist') or {}).get('trigger') or '') if isinstance(s.get('llm_assist'), dict) else '',
+            'llm_model': str((s.get('llm_assist') or {}).get('model') or '') if isinstance(s.get('llm_assist'), dict) else '',
+        }
+
+    # ---------- ASR 区间 / 缓存 ----------
+    def _merge_ranges(self, ranges, tol=0.5):
+        rows = sorted((round(float(a), 2), round(float(b), 2)) for a, b in (ranges or []) if float(b) > float(a))
+        out = []
+        for a, b in rows:
+            if out and a <= out[-1][1] + tol:
+                out[-1] = (out[-1][0], max(out[-1][1], b))
+            else:
+                out.append((a, b))
+        return out
+
+    def _add_range(self, a, b):
+        a = max(0.0, _fnum(a, 0.0))
+        b = min(self.dur if self.dur > 0 else _fnum(b, 0.0), _fnum(b, 0.0))
+        if b <= a:
+            return
+        self.asr_ranges = self._merge_ranges(list(self.asr_ranges) + [(a, b)])
+
+    def _add_dead_range(self, a, b):
+        a = max(0.0, _fnum(a, 0.0))
+        b = min(self.dur if self.dur > 0 else _fnum(b, 0.0), _fnum(b, 0.0))
+        if b <= a:
+            return
+        self.asr_dead_ranges = self._merge_ranges(list(self.asr_dead_ranges) + [(a, b)])
+
+    def _all_ranges(self):
+        return self._merge_ranges(list(self.asr_ranges) + list(self.asr_dead_ranges))
+
+    def _covered_total(self):
+        return sum(b - a for a, b in self.asr_ranges)
+
+    def _dead_total(self):
+        return sum(b - a for a, b in self.asr_dead_ranges)
+
+    def _frontier_ranges(self, t0=0.0):
+        """从 t0 连续覆盖到的位置（只看真实识别区间）。"""
+        cur = float(t0)
+        for a, b in self.asr_ranges:
+            if b <= cur + 0.05:
+                continue
+            if a > cur + 0.85:
+                break
+            cur = max(cur, b)
+        return round(min(self.dur, cur), 2) if self.dur else round(cur, 2)
+
+    def _is_covered_any(self, t):
+        for a, b in self._all_ranges():
+            if a - 0.85 <= t <= b + 0.85:
+                return True
+        return False
+
+    def _first_uncovered(self, t0=0.0):
+        if self.dur <= 0:
+            return None
+        cur = max(0.0, float(t0))
+        for a, b in self._all_ranges():
+            if b <= cur + 0.05:
+                continue
+            if a > cur + 0.85:
+                return cur if cur < self.dur - 0.5 else None
+            cur = max(cur, b)
+        if cur >= self.dur - 0.5:
+            return None
+        return cur
+
+    def _coverage_full(self):
+        if self.dur <= 1.0:
+            return True
+        cur = 0.0
+        for a, b in self.asr_ranges:
+            if b <= cur + 0.05:
+                continue
+            if a > cur + 0.9:
+                return False
+            cur = max(cur, b)
+            if cur >= self.dur - 0.65:
+                return True
+        return cur >= self.dur - 0.65
+
+    def _coverage_end(self, start, end_limit=None):
+        """从 start 起连续已识别到的位置（受 end_limit 限制；开放片段传 None 表示直到 dur）。"""
+        limit = float(self.dur) if end_limit is None else min(float(self.dur), float(end_limit))
+        t = float(start)
+        if limit <= t:
+            return t
+        for a, b in self.asr_ranges:
+            if b <= t + 0.5:
+                continue
+            if a > t + 0.85:
+                break
+            t = max(t, min(b, limit))
+            if t >= limit - 1e-6:
+                return limit
+        return min(t, limit)
+
+    def _chunk_len(self, first=False):
+        if self.tier == 'fast':
+            base = float(self.cfg['fast_chunk_sec'])
+            return min(base, float(self.cfg['first_chunk_sec'])) if first else base
+        base = float(self.cfg['asr_chunk_sec'])
+        return min(base, float(self.cfg['first_chunk_sec'])) if first else base
+
+    def _next_asr_range(self):
+        if self.dur <= 0:
+            return None
+        total = self._covered_total() + self._dead_total()
+        if total >= self.dur - 0.5:
+            return None
+        if self.playhead > 0.5 and not self._is_covered_any(self.playhead):
+            start = max(0.0, self.playhead - 0.2)
+        else:
+            start = self._first_uncovered(0.0)
+        if start is None:
+            return None
+        start = max(0.0, start)
+        if start >= self.dur - 0.5:
+            return None
+        first = self._covered_total() <= 0.01
+        end = min(self.dur, start + self._chunk_len(first=first))
+        # 不重复覆盖已识别/已放弃区间的起点
+        for a, b in sorted(self._all_ranges()):
+            if a > start + 2.0 and a < end:
+                end = a
+                break
+        if end <= start + 1.0:
+            return None
+        return round(start, 2), round(end, 2)
+
+    def _ingest_asr_lines(self, lines, start, end, chars=None):
+        existing = {(round(float(x[0]), 2), str(x[1])) for x in self.asr_lines}
+        added = []
+        for x in (lines or []):
+            t = _line_t(x)
+            txt = _line_text(x)
+            if t < 0 or not txt:
+                continue
+            if t < float(start) - 1.0 or t > float(end) + 1.0:
+                continue
+            t = round(max(0.0, float(t)), 2)
+            key = (t, txt)
+            if key in existing:
+                continue
+            existing.add(key)
+            row = [t, txt]
+            ge = _line_given_end(x)
+            if ge > t + 0.05:
+                row.append(round(ge, 2))
+            added.append(row)
+        if added:
+            self.asr_lines.extend(added)
+            self.asr_lines.sort(key=lambda r: (r[0], r[1]))
+        if isinstance(chars, list) and chars:
+            self.asr_chars.extend(chars)
+
+    def _transcribe(self, start, end, tier=None):
+        """调用 ASR 适配器并计量耗时/实时率（RTF）。返回 (res, cost)。"""
+        tier = tier or self.tier
+        fn = self.deps.get('asr_transcribe')
+        t0 = self._now()
+        res = None
+        if self._is_aborted():
+            return {'ok': False, 'cancelled': True, 'error': '任务已取消', 'lines': []}, 0.0
+        if not fn:
+            res = {'ok': False, 'error': '未提供 ASR 适配器', 'lines': []}
+        else:
+            try:
+                res = fn(self.item, float(start), float(end), tier)
+            except Exception as e:
+                if self._is_aborted():
+                    return {'ok': False, 'cancelled': True, 'error': '任务已取消', 'lines': []}, 0.0
+                res = {'ok': False, 'error': str(e)[:120], 'lines': []}
+        if self._is_aborted():
+            res = dict(res) if isinstance(res, dict) else {}
+            res.update({'ok': False, 'cancelled': True, 'lines': res.get('lines') or []})
+        t1 = self._now()
+        self._sync_clock()
+        cost = max(0.0, t1 - t0)
+        media = max(0.0, float(end) - float(start))
+        self.stats['asr_calls'] += 1
+        self.stats['asr_wall_sec'] = round(self.stats['asr_wall_sec'] + cost, 3)
+        if cost > 0 and media > 0:
+            sample = cost / media
+            if self.stats['asr_calls'] > 1:
+                self.est_rtf = round(0.5 * self.est_rtf + 0.5 * sample, 4)
+            else:
+                self.est_rtf = round(sample, 4)
+            self.est_rtf = max(0.01, min(8.0, self.est_rtf))
+            self.stats['last_asr_rtf'] = round(sample, 3)
+            self.stats['transcribe_media_sec'] = round(self.stats['transcribe_media_sec'] + media, 2)
+        if not isinstance(res, dict):
+            res = {'ok': False, 'error': 'ASR 返回格式异常', 'lines': []}
+        res = dict(res)
+        if not isinstance(res.get('lines'), list):
+            res['lines'] = []
+        res['ok'] = bool(res.get('ok') is not False)
+        return res, cost
+
+    def _run_asr_chunk(self, start, end):
+        res, _cost = self._transcribe(start, end, self.tier)
+        if res.get('cancelled') or self._is_aborted():
+            return
+        if not res.get('ok'):
+            err = str(res.get('error') or 'asr_failed')[:100]
+            self.asr_consecutive_fail += 1
+            self.asr_fail_total += 1
+            self.stats['asr_fail'] += 1
+            self._add_dead_range(start, end)
+            self._emit({'type': 'long_mix_asr_error', 'range': [start, end], 'error': err,
+                        'fail_total': self.asr_fail_total})
+            if self.tier != 'survival':
+                self._set_tier('survival', 'asr_fail')
+            else:
+                self.emergency = True
+                if 'survival_emergency' not in self.degraded_reasons:
+                    self.degraded_reasons.append('survival_emergency')
+            return
+        self.asr_consecutive_fail = 0
+        self._ingest_asr_lines(res.get('lines') or [], start, end, res.get('chars'))
+        self._add_range(start, end)
+        if res.get('lang'):
+            self.asr_lang = str(res.get('lang'))
+        self._refresh_segments()
+        self._maybe_checkpoint()
+
+    # ---------- 在线分段刷新 ----------
+    def _refresh_segments(self):
+        """根据当前 ASR 区间/行重新聚类未定时片段，并尽量复用已有片段对象（保留已发布行/状态）。"""
+        if self.timed_fixed or self.no_auto_segments:
+            return
+        clusters = []
+        for rs, re_ in self.asr_ranges:
+            lines_in = [l for l in self.asr_lines if rs - 0.25 <= l[0] <= re_ + 0.25]
+            if not lines_in:
+                continue
+            for c in cluster_asr_lines(lines_in, rs, re_, self.dur, self.cfg):
+                c['range'] = (rs, re_)
+                clusters.append(c)
+        if not clusters:
+            return
+        old_segs = list(self.segments)
+        used = set()
+        new_list = []
+        hint_limit = self._frontier_ranges(0.0)
+        for c in clusters:
+            c_span = max(0.5, float(c['end']) - float(c['start']))
+            ov = []
+            for s in old_segs:
+                if id(s) in used:
+                    continue
+                s_end = _fnum(s.get('end'), self.dur)
+                o = min(s_end, float(c['end'])) - max(float(s['start']), float(c['start']))
+                if o > max(0.45, 0.34 * min(max(0.5, s_end - float(s['start'])), c_span)):
+                    ov.append(s)
+            if ov:
+                ov.sort(key=lambda s: float(s['start']))
+                if len(ov) == 1:
+                    s = ov[0]
+                    end_changed = abs(_fnum(s.get('end'), 0) - float(c['end'])) > 0.12 or (bool(s.get('sealed')) != bool(c['sealed']))
+                    if not s.get('updates') and not s.get('identified') and not s.get('cand_lines'):
+                        s['start'] = float(c['start'])
+                    elif float(c['start']) < float(s['start']) - 0.8:
+                        # 回填补洞使片段向前扩展：保留已发布行，但扩大窗口重算更早的行（前端用 replace_tail 插入）
+                        s['start'] = round(float(c['start']), 2)
+                        s['finalized'] = False
+                        s['status'] = 'running' if s.get('updates') else 'pending'
+                        s['proc_cov'] = min(_fnum(s.get('proc_cov'), 0.0), float(c['start']))
+                    s['end'] = round(float(c['end']), 2)
+                    s['sealed'] = bool(c['sealed'])
+                    if end_changed:
+                        if c['sealed'] and abs(_fnum(s.get('end'), 0) - float(c['end'])) > 0.12:
+                            s['finalized'] = False
+                            s['status'] = 'running' if s.get('updates') else 'pending'
+                        if c['sealed']:
+                            s['finalized'] = False
+                            s['status'] = 'running' if s.get('updates') else 'pending'
+                else:
+                    last = ov[-1]
+                    last['end'] = round(max(_fnum(last.get('end'), 0.0), float(c['end'])), 2)
+                    last['sealed'] = bool(c['sealed'])
+                    if c['sealed'] and not last.get('finalized'):
+                        last['finalized'] = False
+                        last['status'] = 'running' if last.get('updates') else 'pending'
+                for s in ov:
+                    used.add(id(s))
+                new_list.extend(ov)
+            else:
+                seg = self._new_segment(c['start'], c['end'], c['sealed'])
+                # 仅对从片头连续识别出的区间按顺序分配歌单名（跳转/补洞区域靠内容识曲）
+                if self.names and self.name_cursor < len(self.names) and c['range'][0] <= hint_limit + 1.0:
+                    seg['name_hint'] = self.names[self.name_cursor]
+                    self.name_cursor += 1
+                new_list.append(seg)
+        # 保留未被任何簇匹配但已有产出/已收尾的旧片段（如连唱拆分出的片段）
+        for s in old_segs:
+            if id(s) not in used:
+                if s.get('updates') or s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed'):
+                    new_list.append(s)
+        # 去重（同一对象可能重复）
+        uniq = []
+        seen = set()
+        for s in sorted(new_list, key=lambda z: (float(z.get('start') or 0.0), float(z.get('end') or 0.0))):
+            if id(s) in seen:
+                continue
+            seen.add(id(s))
+            uniq.append(s)
+        self.segments = uniq
+        self._reindex_segments()
+
+    def _prefix_lines(self, lines, max_lines, max_span):
+        out = []
+        if not lines:
+            return out
+        t0 = lines[0][0]
+        for l in lines:
+            if len(out) >= max_lines:
+                break
+            if l[0] - t0 > max_span:
+                break
+            out.append(list(l))
+        return out
+
+    def _collect_asr_lines_in(self, lo, hi):
+        return [list(x) for x in self.asr_lines if lo <= x[0] <= hi]
+
+    def _lines_in_window(self, a, b):
+        a = float(a)
+        b = float(b)
+        return [x for x in self.lines if a - 0.05 <= x[0] <= b + 0.05]
+
+    def _display_ready_to(self):
+        mx = 0.0
+        if self.lines:
+            mx = max(mx, float(self.lines[-1][0]))
+        for s in self.segments:
+            if s.get('kind') == 'intro':
+                continue
+            if s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed'):
+                mx = max(mx, _fnum(s.get('end'), 0.0))
+        return round(min(self.dur, mx) if self.dur else mx, 2)
+
+    def _compute_stable_until(self):
+        """稳定边界：从 0 起连续「已封口且已收尾」的分段末尾；之前已发布的行永不变化。"""
+        frontier = 0.0
+        segs = sorted([s for s in self.segments if s.get('kind') != 'intro'],
+                      key=lambda s: (float(s.get('start') or 0.0), float(s.get('end') or 0.0)))
+        first = True
+        for s in segs:
+            if not s.get('sealed'):
+                break
+            if not (s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed')):
+                break
+            st = float(s.get('start') or 0.0)
+            en = _fnum(s.get('end'), self.dur)
+            if first and frontier == 0.0:
+                if st > float(self.cfg['leading_gap_allow']):
+                    break
+                first = False
+                frontier = max(frontier, en)
+                continue
+            first = False
+            if st > frontier + 1.6:
+                break
+            frontier = max(frontier, en)
+        intro_ok = all(s.get('kind') == 'intro' and s.get('finalized') for s in self.segments if s.get('kind') == 'intro')
+        if not intro_ok:
+            return round(frontier, 2)
+        if frontier >= (self.dur - 0.15 if self.dur else 1e9):
+            frontier = self.dur
+        return round(frontier, 2)
+
+    # ---------- 追加 & 发布 ----------
+    def _append_lines(self, new_lines):
+        merged, added = merge_append_only(self.lines, new_lines, float(self.cfg['min_line_gap']), self.dur)
+        if not added:
+            return []
+        self.lines = merged
+        self._times = [float(x[0]) for x in merged]
+        return added
+
+    def _publish(self, final=False):
+        stable = self._compute_stable_until()
+        lines_changed = self.lines != self._published_lines
+        stable_changed = abs(stable - self._published_stable) > 0.01
+        if not lines_changed and not stable_changed:
+            return False
+        prev = self._published_lines
+        prev_stable = self._published_stable
+        delta = compute_delta(prev, self.lines)
+        if lines_changed:
+            self.version += 1
+            self.stats['versions'] = self.version
+        if not self.stats.get('first_lyric_wall') and self.lines:
+            delay = round(self._now() - self.started_at, 3)
+            self.stats['first_lyric_wall'] = delay
+            self.stats['first_lyric_delay_sec'] = delay
+            self.stats['first_lyric_playhead'] = round(self.playhead, 2)
+            cover = max(float(x[0]) for x in self.lines)
+            self.stats['first_lyric_ahead_sec'] = round(cover - self.playhead, 2)
+        self._published_lines = [list(x) for x in self.lines]
+        self._published_stable = stable
+        self.stable_until = stable
+        # 稳定性自检：已发布稳定前缀不应被改动（append-only 保证）
+        if lines_changed and delta.get('op') == 'replace_tail' and prev_stable > 0.5:
+            rf = delta.get('replace_tail_from')
+            if rf is not None and rf < prev_stable - 0.05:
+                self.degraded_reasons.append('stable_prefix_rewritten')
+        self._emit({
+            'type': 'long_mix_delta', 'version': self.version, 'delta': delta,
+            'lines_changed': bool(lines_changed), 'stable_until': stable,
+            'lines_count': len(self.lines), 'partial': not self.done,
+            'playhead': round(self.playhead, 2), 'covered_to': self._display_ready_to(),
+        })
+        return True
+
+    def _emit_segment(self, seg):
+        self._emit({'type': 'long_mix_segment', 'segment': self._seg_public(seg),
+                    'version': self.version, 'playhead': round(self.playhead, 2)})
+
+    def _maybe_checkpoint(self, force=False):
+        fn = self.deps.get('store_save')
+        if not fn:
+            return
+        now_v = self._now()
+        if not force and (now_v - self._last_checkpoint_at) < float(self.cfg['checkpoint_every_sec']):
+            return
+        try:
+            fn(self.key, self.export_state())
+            self.stats['checkpoints'] += 1
+            self._last_checkpoint_at = now_v
+        except Exception:
+            pass
+
+    # ---------- 识曲 / 取原词 ----------
+    def _lyric_for(self, name, seg, dur_hint=None):
+        fn = self.deps.get('lyric_for')
+        if not fn or not name:
+            return None
+        if dur_hint is None:
+            en = _fnum(seg.get('end'), self.dur) if isinstance(seg, dict) else self.dur
+            st = _fnum(seg.get('start'), 0.0) if isinstance(seg, dict) else 0.0
+            dur_hint = max(30.0, en - st) if en and en > st else 240.0
+        t0 = self._now()
+        try:
+            lines = fn(self.item, str(name), float(dur_hint))
+        except Exception:
+            lines = None
+        t1 = self._now()
+        self._sync_clock()
+        cost = max(0.0, t1 - t0)
+        self.stats['lyric_for_calls'] += 1
+        self.stats['lyric_for_wall_sec'] = round(self.stats['lyric_for_wall_sec'] + cost, 3)
+        if cost > 0:
+            self.est_seg_overhead = round(0.8 * self.est_seg_overhead + 0.2 * cost, 3) if self.stats['lyric_for_calls'] > 1 else round(0.3 + 0.7 * cost, 3)
+        clean = _clean_candidate_lines(lines)
+        return clean if clean else None
+
+    def _call_identify(self, seg, asr_lines, hint, use_prefix=True):
+        fn = self.deps.get('identify')
+        if not fn:
+            return {'ok': False, 'error': 'no_identifier'}
+        if use_prefix:
+            lines_use = self._prefix_lines(asr_lines, int(self.cfg['identify_max_lines']), float(self.cfg['identify_max_span']))
+        else:
+            lines_use = [list(x) for x in (asr_lines or [])[:60]]
+        remaining = self.names[self.name_cursor:] if self.names else []
+        t0 = self._now()
+        try:
+            ident = fn(self.item, self._seg_public(seg), lines_use, self.tier, str(hint or seg.get('name_hint') or ''),
+                       list(remaining))
+        except Exception as e:
+            ident = {'ok': False, 'error': str(e)[:100]}
+        t1 = self._now()
+        self._sync_clock()
+        cost = max(0.0, t1 - t0)
+        self.stats['identify_calls'] += 1
+        self.stats['identify_wall_sec'] = round(self.stats['identify_wall_sec'] + cost, 3)
+        if cost > 0:
+            if self.stats['identify_calls'] > 1:
+                self.est_seg_overhead = round(0.7 * self.est_seg_overhead + 0.3 * cost, 3)
+            else:
+                self.est_seg_overhead = round(cost, 3)
+        if not isinstance(ident, dict):
+            return {'ok': False, 'error': 'identify返回异常'}
+        if not ident.get('ok'):
+            return {'ok': False, 'error': str(ident.get('error') or 'no_match')[:100]}
+        return ident
+
+    def _identify_segment(self, seg, asr_lines, allow_retry=True):
+        """识曲并取原词 LRC（结果缓存到 seg['cand_lines'] / seg['lyric_name']）。"""
+        if seg.get('cand_lines'):
+            return {'name': seg.get('lyric_name') or seg.get('name_hint') or '', 'lines': seg['cand_lines']}
+        hint = seg.get('name_hint') or ''
+        ident = None
+        if self.deps.get('identify') and allow_retry:
+            seg['id_attempts'] = int(seg.get('id_attempts') or 0) + 1
+            ident = self._call_identify(seg, asr_lines, hint, use_prefix=True)
+        if ident and ident.get('ok'):
+            name = str(ident.get('name') or hint or '').strip()
+            cand = _clean_candidate_lines(ident.get('lines') or []) or None
+            if not cand and name:
+                cand = self._lyric_for(name, seg)
+            seg['lyric_name'] = name
+            seg['score'] = _fnum(ident.get('score'), 0.0)
+            seg['source'] = str(ident.get('source') or 'identify')
+            if cand:
+                seg['cand_lines'] = cand
+                return {'name': name, 'lines': cand, 'score': seg['score']}
+        # 歌单名兜底
+        if hint and self.deps.get('lyric_for'):
+            cand = self._lyric_for(hint, seg)
+            if cand:
+                seg['lyric_name'] = hint
+                seg['score'] = max(_fnum(seg.get('score'), 0.0), 0.5)
+                seg['source'] = seg.get('source') or 'playlist_hint'
+                seg['cand_lines'] = cand
+                return {'name': hint, 'lines': cand, 'score': seg['score']}
+        if hint and not self.deps.get('identify') and not self.deps.get('lyric_for'):
+            seg['lyric_name'] = hint
+            seg['source'] = seg.get('source') or 'hint_only'
+        return {'name': hint, 'lines': None, 'score': 0.0}
+
+    # ---------- 对齐参数 / 连唱拆分 ----------
+    def _align_opts(self):
+        return {
+            'allow_scale': bool(self.cfg['allow_scale']) and self.tier != 'survival',
+            'scale_range': tuple(self.cfg['align_scale_range']),
+            'match_sim': float(self.cfg['align_match_sim']),
+            'min_matched': int(self.cfg['align_min_matched']),
+            'min_ratio': float(self.cfg['align_min_ratio']),
+            'min_line_gap': float(self.cfg['min_line_gap']),
+            'fill_interior_asr': bool(self.cfg['align_fill_interior_asr']),
+        }
+
+    def _do_align(self, seg, cand_lines, asr_lines, win_start, win_end, partial):
+        aligner = self.deps.get('align')
+        opts = self._align_opts()
+        if aligner:
+            try:
+                fit = aligner(self.item, self._seg_public(seg), [list(x) for x in cand_lines],
+                              [list(x) for x in asr_lines], self.tier, bool(partial), dict(opts))
+                if not isinstance(fit, dict):
+                    fit = {'lines': [], 'degraded': True, 'error': 'align_format'}
+                fit.setdefault('degraded', not bool(fit.get('lines')))
+                self.stats['align_calls'] = self.stats.get('align_calls', 0) + 1
+                return fit
+            except Exception as e:
+                return {'lines': [], 'degraded': True, 'error': str(e)[:100]}
+        return fit_lrc_to_asr(cand_lines, asr_lines, win_start, win_end, opts)
+
+    def _try_split_segment(self, seg, fit, asr_lines):
+        """连唱/无静音换歌检测：前缀已识别的歌在尾部出现长段不匹配人声且能被识别为另一首歌 → 拆分。"""
+        if seg.get('timed') or self.timed_fixed or self.no_auto_segments:
+            return False
+        if seg.get('split_done'):
+            return False
+        last_m = fit.get('last_matched_t')
+        if last_m is None:
+            return False
+        trail = [l for l in asr_lines
+                 if l[0] > float(last_m) + 1.2 and _valid_lyric_text(_line_text(l))]
+        if len(trail) < 3:
+            return False
+        span = trail[-1][0] - trail[0][0]
+        if span < float(self.cfg['switch_min_span']):
+            return False
+        # 节流：尾部行数没明显增长就不重复识曲
+        last_cnt = int(seg.get('split_last_count') or 0)
+        if last_cnt and len(trail) <= last_cnt and abs(trail[0][0] - float(seg.get('split_last_t') or trail[0][0])) < 0.1:
+            return False
+        seg['split_last_count'] = len(trail)
+        seg['split_last_t'] = round(float(trail[0][0]), 2)
+        if not self.deps.get('identify'):
+            return False
+        cur_name = seg.get('lyric_name') or seg.get('name_hint') or ''
+        prefix = self._prefix_lines(trail, int(self.cfg['identify_max_lines']), float(self.cfg['identify_max_span']))
+        remaining = self.names[self.name_cursor:] if self.names else []
+        t0 = self._now()
+        try:
+            ident = self.deps['identify'](self.item, self._seg_public(seg), prefix, self.tier, cur_name, list(remaining))
+        except Exception:
+            ident = {'ok': False}
+        t1 = self._now()
+        self._sync_clock()
+        cost = max(0.0, t1 - t0)
+        self.stats['identify_calls'] += 1
+        self.stats['identify_wall_sec'] = round(self.stats['identify_wall_sec'] + cost, 3)
+        if cost > 0:
+            self.est_seg_overhead = round(0.75 * self.est_seg_overhead + 0.25 * cost, 3)
+        if not isinstance(ident, dict) or not ident.get('ok'):
+            return False
+        new_name = str(ident.get('name') or '').strip()
+        score = _fnum(ident.get('score'), 0.0)
+        if not new_name or new_name == cur_name or score < float(self.cfg['switch_min_score']):
+            return False
+        first_t = float(trail[0][0])
+        boundary = max(float(seg['start']) + 5.0, first_t - 0.45)
+        old_end = _fnum(seg.get('end'), self.dur)
+        if boundary >= old_end - 2.0:
+            return False
+        old_sealed = bool(seg.get('sealed'))
+        seg['end'] = round(boundary, 2)
+        seg['sealed'] = True
+        seg['finalized'] = False
+        seg['split_done'] = True
+        hint = ''
+        if self.names and self.name_cursor < len(self.names):
+            hint = self.names[self.name_cursor]
+            self.name_cursor += 1
+        new_seg = self._new_segment(boundary, old_end, old_sealed, name_hint=hint)
+        # 若识别返回了原词，直接带入，减少一次识曲
+        cand = _clean_candidate_lines(ident.get('lines') or []) or None
+        if cand:
+            new_seg['cand_lines'] = cand
+            new_seg['lyric_name'] = new_name
+            new_seg['score'] = score
+            new_seg['source'] = str(ident.get('source') or 'identify')
+        pos = self.segments.index(seg) if seg in self.segments else len(self.segments) - 1
+        self.segments.insert(pos + 1, new_seg)
+        self._reindex_segments()
+        self._emit({'type': 'long_mix_segment_split', 'from_sid': seg.get('sid'), 'new_sid': new_seg.get('sid'),
+                    'boundary': round(boundary, 2), 'new_name': new_name, 'score': round(score, 3),
+                    'continuous': True, 'playhead': round(self.playhead, 2)})
+        return True
+
+    # ---------- full / fast 片段处理 ----------
+    def _finish_segment(self, seg, cov_end, low=False, skip_reason=''):
+        seg['proc_cov'] = max(_fnum(seg.get('proc_cov'), -1.0), _fnum(cov_end, 0.0))
+        seg['finalized'] = True
+        seg['sealed'] = True
+        has = bool(self._lines_in_window(seg['start'], _fnum(seg.get('end'), self.dur)))
+        seg['status'] = 'done' if has else 'skipped'
+        if not has and skip_reason:
+            seg['error'] = seg.get('error') or skip_reason
+        seg['low_confidence'] = bool(seg.get('low_confidence') or low)
+        seg['updates'] = int(seg.get('updates') or 0) + 1
+        seg['lines_count'] = len(self._lines_in_window(seg['start'], _fnum(seg.get('end'), self.dur)))
+        if seg['status'] == 'done':
+            self.stats['segments_done'] += 1
+        else:
+            self.stats['segments_skipped'] += 1
+        if seg['low_confidence']:
+            self.stats['low_confidence_segments'] += 1
+        if seg.get('asr_only'):
+            self.stats['asr_only_segments'] += 1
+        self._publish()
+        self._emit_segment(seg)
+        self._maybe_checkpoint(force=True)
+
+    def _partial_span(self, seg, cov_end):
+        return max(0.0, float(cov_end) - float(seg['start']))
+    # ---------- W43：分段级 LLM 找词辅助（可选，默认关） ----------
+    def _llm_assist_cfg(self):
+        base = dict(DEFAULT_CONFIG.get('llm_assist') or {})
+        cur = self.cfg.get('llm_assist')
+        if isinstance(cur, dict):
+            base.update(cur)
+        elif isinstance(cur, bool):
+            base['enabled'] = bool(cur)
+        return base
+
+    def _llm_note(self, reason, res=None, trigger='', sid=''):
+        """记录最近一次 LLM 辅助尝试的原因/模型信息（只读诊断用，不改变原有回退行为）。"""
+        cur = getattr(self, '_llm_last', None)
+        if not isinstance(cur, dict):
+            cur = {}
+            self._llm_last = cur
+        cur['reason'] = str(reason or '')
+        if trigger:
+            cur['trigger'] = str(trigger)
+        if sid:
+            cur['sid'] = str(sid)
+        if isinstance(res, dict):
+            cur['provider'] = str(res.get('provider') or cur.get('provider') or '')
+            cur['provider_label'] = str(res.get('provider_label') or cur.get('provider_label') or '')
+            cur['model'] = str(res.get('model') or cur.get('model') or '')
+            cur['engine'] = str(res.get('engine') or cur.get('engine') or '')
+            cur['error_code'] = str(res.get('error_code') or '')
+            cur['error'] = str(res.get('error') or '')[:160]
+
+    def _llm_payload(self):
+        """把本次长混剪任务的 LLM 辅助使用情况整理成可回传/可缓存的字段。"""
+        try:
+            cfg = self._llm_assist_cfg()
+        except Exception:
+            cfg = {}
+        st = getattr(self, '_llm_last', None)
+        st = st if isinstance(st, dict) else {}
+        used = int(self._llm_assist_ok or 0)
+        return {
+            'enabled': bool(cfg.get('enabled')),
+            'provider_cfg': str(cfg.get('provider') or 'auto'),
+            'used': bool(used > 0),
+            'segments_assisted': used,
+            'segment_sids': sorted(str(x) for x in (self._llm_assist_used or set())),
+            'calls': int(self._llm_assist_calls or 0),
+            'wall_sec': round(float(self._llm_assist_wall or 0.0), 2),
+            'provider': str(st.get('provider') or ''),
+            'provider_label': str(st.get('provider_label') or ''),
+            'model': str(st.get('model') or ''),
+            'engine': str(st.get('engine') or ''),
+            'last_trigger': str(st.get('trigger') or ''),
+            'last_reason': str(st.get('reason') or ''),
+            'last_error': str(st.get('error') or ''),
+            'last_error_code': str(st.get('error_code') or ''),
+            'budget_sec': _fnum(cfg.get('budget_sec'), 0.0),
+            'max_segments': int(cfg.get('max_segments') or 0),
+            'min_asr_lines': int(cfg.get('min_asr_lines') or 0),
+        }
+
+    def _llm_assist_try(self, seg, asr_lines, seg_start, win_end, trigger):
+        """分段级 LLM 找词兜底：成功且护栏通过返回 [[t,text],...]，否则返回 None（外层完全走原分支）。"""
+        try:
+            cfg = self._llm_assist_cfg()
+            if not cfg.get('enabled'):
+                self._llm_note('disabled', None, trigger, str(seg.get('sid') or ''))
+                return None
+            fn = self.deps.get('llm_assist')
+            if not fn:
+                self._llm_note('deps_missing', None, trigger, str(seg.get('sid') or ''))
+                return None
+            if trigger == 'identify_failed' and not cfg.get('on_identify_failed', True):
+                self._llm_note('trigger_disabled', None, trigger, str(seg.get('sid') or ''))
+                return None
+            if trigger == 'align_degraded' and not cfg.get('on_align_degraded', True):
+                self._llm_note('trigger_disabled', None, trigger, str(seg.get('sid') or ''))
+                return None
+            if len(asr_lines or []) < int(cfg.get('min_asr_lines') or 0):
+                self._llm_note('insufficient_asr', None, trigger, str(seg.get('sid') or ''))
+                return None
+            sid = str(seg.get('sid') or ('seg_%s' % seg.get('idx')))
+            cached = seg.get('llm_assist_lines')
+            cov = _fnum(seg.get('llm_assist_cov'), -1.0)
+            if cached and float(win_end) <= cov + 2.5:
+                return [list(x) for x in cached]
+            if cached and int(seg.get('llm_assist_calls') or 0) >= 2:
+                return [list(x) for x in cached]
+            tried = seg.get('llm_assist_tried')
+            if isinstance(tried, list) and trigger in tried and not cached:
+                return None
+            budget = _fnum(cfg.get('budget_sec'), 0.0)
+            if budget > 0 and self._llm_assist_wall >= budget:
+                self._llm_note('budget_exhausted', None, trigger, sid)
+                return None
+            max_segs = int(cfg.get('max_segments') or 0)
+            if sid not in self._llm_assist_used and max_segs > 0 and len(self._llm_assist_used) >= max_segs:
+                self._llm_note('max_segments_reached', None, trigger, sid)
+                return None
+            if not isinstance(tried, list):
+                tried = []
+                seg['llm_assist_tried'] = tried
+            if trigger not in tried:
+                tried.append(trigger)
+            seg['llm_assist_calls'] = int(seg.get('llm_assist_calls') or 0) + 1
+            opts = {
+                'enabled': True, 'trigger': trigger,
+                'provider': cfg.get('provider'),
+                'timeout_sec': (float(cfg.get('timeout_sec')) if cfg.get('timeout_sec') else None),
+                'max_tokens': (int(cfg.get('max_tokens')) if cfg.get('max_tokens') else None),
+                'seg_start': round(float(seg_start), 2), 'win_end': round(float(win_end), 2),
+            }
+            t0 = self._now()
+            try:
+                res = fn(self.item, self._seg_public(seg), [list(x) for x in (asr_lines or [])], opts)
+            except Exception:
+                res = None
+            t1 = self._now()
+            self._sync_clock()
+            wall = max(0.0, t1 - t0)
+            self._llm_assist_calls += 1
+            self._llm_assist_wall = round(self._llm_assist_wall + wall, 3)
+            if not isinstance(res, dict) or not res.get('ok'):
+                if isinstance(res, dict):
+                    self._llm_note('bridge_%s' % (str(res.get('error_code') or '') or 'not_ok'), res, trigger, sid)
+                else:
+                    self._llm_note('bridge_no_response', None, trigger, sid)
+                return None
+            guard = res.get('guard')
+            if not isinstance(guard, dict):
+                self._llm_note('bridge_bad_guard', res, trigger, sid)
+                return None
+            try:
+                escape = int(guard.get('escape', -1))
+                accepted = int(guard.get('accepted') or 0)
+            except Exception:
+                self._llm_note('bridge_bad_guard', res, trigger, sid)
+                return None
+            if escape != 0:
+                self._llm_note('guard_escape', res, trigger, sid)
+                return None
+            if accepted < int(cfg.get('min_accepted_lines') or 1):
+                self._llm_note('guard_low_accept', res, trigger, sid)
+                return None
+            clean = _clean_candidate_lines(res.get('lines'))
+            clean = [x for x in clean if float(seg_start) - 1.5 <= float(x[0]) <= float(win_end) + 1.5]
+            if not clean:
+                self._llm_note('empty_in_window', res, trigger, sid)
+                return None
+            chosen = res.get('chosen') if isinstance(res.get('chosen'), dict) else {}
+            track_name = str(chosen.get('track_name') or '').strip()
+            if track_name and not seg.get('lyric_name'):
+                seg['lyric_name'] = track_name
+            seg['origin_source'] = 'llm_assist'
+            seg['llm_assist_lines'] = [list(x) for x in clean]
+            seg['llm_assist_cov'] = round(float(win_end), 2)
+            seg['llm_assist'] = {
+                'trigger': trigger, 'provider': res.get('provider') or '',
+                'model': res.get('model') or '', 'chosen': chosen,
+                'guard': {'raw_proposed': guard.get('raw_proposed'), 'accepted': accepted,
+                          'rejected': guard.get('rejected'), 'escape': escape},
+                'elapsed_sec': res.get('elapsed_sec'),
+                'needs_manual_review': bool(res.get('needs_manual_review')),
+            }
+            self._llm_assist_used.add(sid)
+            self._llm_assist_ok += 1
+            self._llm_note('used', res, trigger, sid)
+            self._emit({'type': 'long_mix_llm_assist', 'sid': sid, 'trigger': trigger,
+                        'provider': res.get('provider') or '', 'lines': len(clean),
+                        'accepted': accepted, 'escape': escape, 'wall_sec': round(wall, 2)})
+            return clean
+        except Exception:
+            return None
+
+    def _process_segment(self, seg):
+        seg_start = float(seg['start'])
+        seg_end = _fnum(seg.get('end'), self.dur)
+        sealed = bool(seg.get('sealed'))
+        cov_end = self._coverage_end(seg_start, seg_end if sealed else None)
+        if not sealed:
+            cov_end = min(cov_end, self.dur)
+        limit_end = seg_end if sealed else max(seg_start, cov_end)
+        if cov_end <= _fnum(seg.get('proc_cov'), -1.0) + 0.35:
+            if not (sealed and not seg.get('finalized') and cov_end >= seg_end - 0.65):
+                return False
+        asr_all = self._collect_asr_lines_in(seg_start - 0.5, limit_end + 0.5)
+        asr_lines = [l for l in asr_all if seg_start - 0.3 <= l[0] <= limit_end + 0.3]
+        partial = bool(not sealed or cov_end < seg_end - 0.55)
+        win_end = limit_end
+        if not asr_lines:
+            if partial:
+                seg['proc_cov'] = cov_end
+                return True
+            self._finish_segment(seg, cov_end, low=False, skip_reason='segment_no_vocal')
+            return True
+        # 1) 识曲 + 原词
+        llm_lines = None   # W43：LLM 找词成功时的最终对齐行（None 表示未启用/未通过）
+        cand_lines = seg.get('cand_lines')
+        if not cand_lines and not seg.get('asr_only'):
+            attempts = int(seg.get('id_attempts') or 0)
+            allow_retry = attempts < int(self.cfg['max_attempts'])
+            res_id = self._identify_segment(seg, asr_lines, allow_retry=allow_retry)
+            cand_lines = res_id.get('lines')
+            if not cand_lines and not seg.get('asr_only'):
+                _llm_ready = bool((not partial) or (
+                    attempts >= int(self.cfg['max_attempts']) and
+                    self._partial_span(seg, cov_end) >= float(self.cfg['partial_fallback_sec'])))
+                if _llm_ready:
+                    llm_lines = self._llm_assist_try(seg, asr_lines, seg_start, win_end, 'identify_failed')
+                if llm_lines:
+                    pass  # W43：LLM 找词成功且护栏通过，跳过识曲回退，下方直接采用
+                elif partial:
+                    seg['proc_cov'] = cov_end
+                    # 先给重试机会（等下一块 ASR 覆盖）；重试耗尽且覆盖已足够长才回退 ASR 原句
+                    if (attempts >= int(self.cfg['max_attempts']) and
+                            self._partial_span(seg, cov_end) >= float(self.cfg['partial_fallback_sec'])):
+                        seg['asr_only'] = True
+                    else:
+                        return True
+                else:
+                    if len(asr_lines) >= 1:
+                        seg['asr_only'] = True
+                        if 'identify_fallback_asr' not in self.degraded_reasons:
+                            self.degraded_reasons.append('identify_fallback_asr')
+                    else:
+                        self._finish_segment(seg, cov_end, low=True, skip_reason='no_lyric_no_asr')
+                        return True
+        # 2) 对齐
+        low = False
+        info = {}
+        if llm_lines:
+            lines = llm_lines
+            info = {'degraded': False, 'asr_only': False, 'matched': 0, 'source': 'llm_assist', 'mode': 'llm_assist'}
+            low = False
+        elif seg.get('asr_only'):
+            lines = clean_asr_lines(asr_lines, seg_start, win_end, {'min_line_gap': float(self.cfg['min_line_gap'])})
+            info = {'degraded': True, 'asr_only': True, 'matched': 0}
+            low = True
+        else:
+            fit = self._do_align(seg, cand_lines, asr_lines, seg_start, win_end, partial)
+            # 2.1 连唱拆分检测
+            if fit.get('matched', 0) >= 1 and fit.get('last_matched_t') is not None:
+                if self._try_split_segment(seg, fit, asr_lines):
+                    seg_end = _fnum(seg.get('end'), self.dur)
+                    win_end = min(win_end, seg_end)
+                    sealed = True
+                    partial = False
+                    asr_lines = [l for l in asr_lines if l[0] <= win_end + 0.3]
+                    fit = self._do_align(seg, cand_lines, asr_lines, seg_start, win_end, False)
+            if fit.get('lines') and not fit.get('degraded'):
+                lines = fit['lines']
+                low = False
+            else:
+                lines = []
+                _llm_b = None
+                if (not partial) or (self._partial_span(seg, cov_end) >= float(self.cfg['partial_fallback_sec'])):
+                    _llm_b = self._llm_assist_try(seg, asr_lines, seg_start, win_end, 'align_degraded')
+                if _llm_b:
+                    lines = _llm_b
+                    info = {'degraded': False, 'asr_only': False, 'matched': 0, 'source': 'llm_assist', 'mode': 'llm_assist'}
+                    low = False
+                elif partial:
+                    if self._partial_span(seg, cov_end) >= float(self.cfg['partial_fallback_sec']):
+                        seg['asr_only'] = True
+                        lines = clean_asr_lines(asr_lines, seg_start, win_end, {'min_line_gap': float(self.cfg['min_line_gap'])})
+                        low = True
+                    else:
+                        seg['proc_cov'] = cov_end
+                        return True
+                else:
+                    # 封口收尾兜底：ASR 原句优先 → 比例定位 → 放弃
+                    if len(asr_lines) >= 1:
+                        lines = clean_asr_lines(asr_lines, seg_start, win_end, {'min_line_gap': float(self.cfg['min_line_gap'])})
+                        seg['asr_only'] = True
+                        low = True
+                        reason = 'align_fallback_asr' if cand_lines else 'identify_fallback_asr'
+                        if reason not in self.degraded_reasons:
+                            self.degraded_reasons.append(reason)
+                    elif cand_lines and seg.get('name_hint'):
+                        lines = place_lines_proportional(cand_lines, seg_start, win_end, self.cfg)
+                        low = True
+                        self.timeline_suspect = True
+                    else:
+                        lines = []
+                        low = True
+            if info.get('source') != 'llm_assist':
+                info = fit
+        # 3) 追加（append-only：已显示行不变）
+        self._append_lines(lines)
+        seg['proc_cov'] = cov_end
+        seg['updates'] = int(seg.get('updates') or 0) + 1
+        seg['info'] = _compact_fit_info(info)
+        seg['low_confidence'] = bool(seg.get('low_confidence') or low)
+        seg['lines'] = [[round(float(t), 2), str(txt)] for t, txt in lines][:400]
+        if seg.get('low_confidence'):
+            pass
+        # 4) 收尾或保持开放
+        if not partial:
+            self._finish_segment(seg, cov_end, low=low)
+            return True
+        seg['status'] = 'running'
+        seg['lines_count'] = len(self._lines_in_window(seg_start, win_end))
+        self._publish()
+        self._emit_segment(seg)
+        self._maybe_checkpoint()
+        return True
+
+    def _pick_segment_full(self):
+        best = None
+        best_key = None
+        ph = self.playhead
+        for s in self.segments:
+            if s.get('kind') == 'intro':
+                continue
+            if s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed'):
+                continue
+            seg_start = float(s['start'])
+            seg_end = _fnum(s.get('end'), self.dur)
+            sealed = bool(s.get('sealed'))
+            cov = self._coverage_end(seg_start, seg_end if sealed else None)
+            if not sealed:
+                cov = min(cov, self.dur)
+            need_cov = cov > _fnum(s.get('proc_cov'), -1.0) + 0.35
+            can_finalize = sealed and not s.get('finalized') and cov >= seg_end - 0.65
+            if not (need_cov or can_finalize):
+                continue
+            if seg_start <= ph <= max(seg_end, seg_start + 0.1):
+                # 在播片段（开放尾段优先于已封口待收尾）最优先
+                key = (0 if not sealed else 0.5, seg_start)
+            elif seg_start <= ph:
+                key = (1, seg_start)
+            else:
+                key = (2, seg_start)
+            if best is None or key < best_key:
+                best, best_key = s, key
+        return best
+
+    # ---------- 降级：survival / emergency ----------
+    def _set_tier(self, new_tier, reason=''):
+        old = self.tier
+        if new_tier not in TIERS or new_tier == old:
+            return False
+        if _tier_index(new_tier) >= _tier_index(old):
+            return False  # 只降不升，避免抖动
+        self.tier = new_tier
+        self.degraded_reasons.append('%s->%s' % (reason or 'degrade', new_tier))
+        self.tier_history.append({
+            'wall': round(self._now() - self.started_at, 2), 'playhead': round(self.playhead, 1),
+            'from': old, 'to': new_tier, 'reason': reason or '',
+        })
+        self.stats['tier_changes'] += 1
+        if new_tier == 'survival':
+            self.survival_inited = False
+            self.no_auto_segments = True
+            for s in self.segments:
+                if not s.get('sealed'):
+                    s['sealed'] = True
+                    s['finalized'] = False
+                    s['provisional_seal'] = True
+        self._emit({'type': 'long_mix_tier', 'from': old, 'to': new_tier, 'reason': reason or '',
+                    'playhead': round(self.playhead, 2)})
+        return True
+
+    def _energy_boundaries(self, start, end):
+        fn = self.deps.get('energy_boundaries')
+        if not fn:
+            return []
+        try:
+            rows = fn(self.item, float(start), float(end))
+        except Exception:
+            rows = None
+        out = []
+        for x in (rows or []):
+            try:
+                if isinstance(x, dict):
+                    a = _fnum(x.get('start', x.get('a')), 0.0)
+                    b = _fnum(x.get('end', x.get('b')), 0.0)
+                else:
+                    a, b = _fnum(x[0], 0.0), _fnum(x[1], 0.0)
+            except Exception:
+                continue
+            if b <= a:
+                continue
+            if b < start - 1.0 or a > end + 1.0:
+                continue
+            out.append([max(start, a), min(end, b)])
+        out.sort(key=lambda r: r[0])
+        return out
+
+    def _snap_cuts(self, ideal, energy, lo, hi):
+        min_song = float(self.cfg['min_song_sec'])
+        gaps = [((a + b) * 0.5, a, b) for a, b in energy]
+        out = []
+        prev = lo
+        n = len(ideal)
+        for i, pos in enumerate(ideal):
+            win = 25.0
+            if n > 1:
+                spacing = abs(ideal[1] - ideal[0]) if n >= 2 else 0.0
+                win = max(6.0, min(30.0, spacing * 0.32))
+            cut = pos
+            best = None
+            for mid, a, b in gaps:
+                d = abs(mid - pos)
+                if d <= win and (best is None or d < best[0]):
+                    best = (d, mid)
+            if best is not None:
+                cut = best[1]
+            cut = max(prev + min_song, min(hi - min_song, cut))
+            cut = round(cut, 2)
+            if cut <= prev + 1.0:
+                cut = round(min(hi - 1.0, prev + min_song), 2)
+            out.append(cut)
+            prev = cut
+        return out
+
+    def _avg_finalized_dur(self):
+        vals = []
+        for s in self.segments:
+            if s.get('kind') == 'intro':
+                continue
+            if s.get('finalized') or s.get('status') == 'done':
+                st = _fnum(s.get('start'), 0.0)
+                en = _fnum(s.get('end'), self.dur)
+                if en - st >= float(self.cfg['min_song_sec']) * 0.6:
+                    vals.append(en - st)
+        if not vals:
+            return 0.0
+        return sum(vals) / float(len(vals))
+
+    def _survival_cursor(self):
+        cur = 0.0
+        for s in self.segments:
+            if s.get('kind') == 'intro':
+                continue
+            cur = max(cur, _fnum(s.get('end'), 0.0))
+        cur = max(cur, self._frontier_ranges(0.0) if not self.segments else cur)
+        return min(self.dur, cur)
+
+    def _add_planned_segment(self, a, b, hint=''):
+        a = max(0.0, round(float(a), 2))
+        b = min(self.dur, round(float(b), 2))
+        if b - a < 1.0:
+            return None
+        seg = self._new_segment(a, b, True, name_hint=hint)
+        seg['planned'] = True
+        self.segments.append(seg)
+        self._reindex_segments()
+        return seg
+
+    def _init_survival_plan(self):
+        if self.survival_inited:
+            return
+        self.survival_inited = True
+        self.no_auto_segments = True
+        if self.timed_fixed:
+            return
+        cursor = self._survival_cursor()
+        if cursor >= self.dur - 2.0:
+            return
+        region = self.dur - cursor
+        energy = self._energy_boundaries(cursor, self.dur)
+        remaining_names = self.names[self.name_cursor:] if self.names else []
+        min_song = float(self.cfg['min_song_sec'])
+        if remaining_names:
+            n = len(remaining_names)
+            avg_prev = self._avg_finalized_dur()
+            ideal_step = region / float(n)
+            if avg_prev > 10.0 and 0.45 * avg_prev <= ideal_step <= 1.8 * avg_prev:
+                step = avg_prev
+            else:
+                step = ideal_step
+            ideal = [cursor + step * (i + 1) for i in range(n - 1)]
+            ideal = [min(self.dur - min_song, max(cursor + min_song, x)) for x in ideal]
+            cuts = self._snap_cuts(ideal, energy, cursor, self.dur) if n > 1 else []
+            bounds = []
+            prev = cursor
+            for c in cuts:
+                bounds.append((prev, c))
+                prev = c
+            bounds.append((prev, self.dur))
+            # 保证第 n 段收在 dur：如果 snap 后段数不足，合并/截断
+            if len(bounds) > n:
+                bounds = bounds[:n - 1] + [(bounds[n - 1][0], self.dur)]
+            if len(bounds) < n:
+                # 名字多过切点：按剩余时间补切
+                while len(bounds) < n:
+                    last_a = bounds[-1][1] if bounds else cursor
+                    bounds.append((last_a, self.dur))
+            for i, (a, b) in enumerate(bounds):
+                hint = remaining_names[i] if i < len(remaining_names) else ''
+                if hint:
+                    self.name_cursor += 1
+                if b > a + 1.0:
+                    self._add_planned_segment(a, b, hint)
+            return
+        # 无歌单：能量静音边界优先，其次固定窗口/历史均长
+        avg_prev = self._avg_finalized_dur()
+        step = avg_prev if avg_prev >= 40.0 else float(self.cfg['survival_guess_sec'])
+        cuts = []
+        if energy:
+            prev = cursor
+            for a, b in energy:
+                mid = (a + b) * 0.5
+                if mid - prev >= min_song and self.dur - mid >= min_song:
+                    cuts.append(round(mid, 2))
+                    prev = mid
+        if not cuts:
+            x = cursor + step
+            while x < self.dur - min_song * 0.8:
+                cuts.append(round(x, 2))
+                x += step
+        prev = cursor
+        for c in cuts:
+            if c > prev + 1.0:
+                self._add_planned_segment(prev, c, '')
+                prev = c
+        if self.dur > prev + 1.0:
+            self._add_planned_segment(prev, self.dur, '')
+        self._emit({'type': 'long_mix_survival_plan', 'segments': len(self.segments),
+                    'from': round(cursor, 2), 'energy_gaps': len(energy)})
+
+    def _pick_survival_segment(self):
+        pending = [s for s in self.segments
+                   if s.get('kind') != 'intro' and not (s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed'))]
+        if not pending:
+            return None
+        ph = self.playhead
+
+        def key(s):
+            st = float(s.get('start') or 0.0)
+            en = _fnum(s.get('end'), self.dur)
+            if st <= ph <= en:
+                return (0, st)
+            if st < ph:
+                return (1, st)
+            return (2, st)
+        pending.sort(key=key)
+        return pending[0]
+
+    def _process_survival_segment(self, seg):
+        seg_start = float(seg['start'])
+        seg_end = _fnum(seg.get('end'), self.dur)
+        hint = seg.get('name_hint') or ''
+        cand = seg.get('cand_lines')
+        name = seg.get('lyric_name') or ''
+        score = _fnum(seg.get('score'), 0.0)
+        source = seg.get('source') or ''
+        low = False
+        info = {}
+
+        def _asr_in():
+            return [l for l in self._collect_asr_lines_in(seg_start - 0.4, seg_end + 0.4)
+                    if seg_start - 0.3 <= l[0] <= seg_end + 0.3]
+
+        asr_lines = _asr_in()
+        if not cand and not seg.get('asr_only'):
+            # 1) 元数据歌单：有歌名优先直接取原词，零 ASR 逐步完成
+            if hint and self.deps.get('lyric_for') and not seg.get('_hint_tried'):
+                c = self._lyric_for(hint, seg)
+                seg['_hint_tried'] = True
+                if c:
+                    cand = c
+                    name = hint
+                    score = max(score, 0.6)
+                    source = source or 'survival_hint'
+            # 2) 无歌名/歌名取词失败：短探测 ASR（非 emergency）
+            if not cand and not self.emergency and not seg.get('probed') and self.deps.get('asr_transcribe'):
+                p_end = min(seg_end, seg_start + float(self.cfg['survival_probe_sec']))
+                if p_end > seg_start + 2.0:
+                    res, _cost = self._transcribe(seg_start, p_end, 'survival')
+                    if res.get('cancelled') or self._is_aborted():
+                        return
+                    seg['probed'] = True
+                    if res.get('ok'):
+                        self._ingest_asr_lines(res.get('lines') or [], seg_start, p_end)
+                        self._add_range(seg_start, p_end)
+                        if res.get('lang'):
+                            self.asr_lang = str(res.get('lang'))
+                        asr_lines = _asr_in()
+                    else:
+                        self.asr_fail_total += 1
+                        self.stats['asr_fail'] += 1
+                        self._emit({'type': 'long_mix_asr_error', 'range': [seg_start, p_end],
+                                    'error': str(res.get('error') or '')[:80]})
+            if self._is_aborted():
+                return
+            # 3) 内容识曲
+            if not cand and not self.emergency and self.deps.get('identify') and (asr_lines or hint):
+                seg['id_attempts'] = int(seg.get('id_attempts') or 0) + 1
+                ident = self._call_identify(seg, asr_lines, hint, use_prefix=False)
+                if ident.get('ok'):
+                    name = str(ident.get('name') or name or hint).strip()
+                    score = _fnum(ident.get('score'), 0.0)
+                    source = str(ident.get('source') or 'identify')
+                    cand = _clean_candidate_lines(ident.get('lines') or []) or None
+                    if not cand and name:
+                        cand = self._lyric_for(name, seg)
+            # 4) 兜底：再试一次歌单名取词
+            if not cand and hint and self.deps.get('lyric_for') and not seg.get('_hint_tried'):
+                c = self._lyric_for(hint, seg)
+                seg['_hint_tried'] = True
+                if c:
+                    cand = c
+                    name = name or hint
+                    score = max(score, 0.5)
+                    source = source or 'survival_hint'
+            if cand:
+                seg['cand_lines'] = cand
+        lines = []
+        if cand and not seg.get('asr_only'):
+            asr_lines = _asr_in()
+            if asr_lines:
+                opts = self._align_opts()
+                opts['allow_scale'] = False
+                fit = self._do_align(seg, cand, asr_lines, seg_start, seg_end, False)
+                if fit.get('lines') and not fit.get('degraded'):
+                    # survival 的 ASR 往往只覆盖探测窗口/部分片段：用锚点拟合变换把整窗原词外推补齐
+                    extrap = extrapolate_lrc_lines(cand, fit.get('scale', 1.0), fit.get('offset', 0.0),
+                                                   seg_start, seg_end, {'min_line_gap': float(self.cfg['min_line_gap'])})
+                    if len(extrap) >= len(fit['lines']):
+                        lines = extrap
+                        seg['survival_extrapolated'] = True
+                        low = False
+                    else:
+                        lines = fit['lines']
+                        low = False
+                    info = fit
+                else:
+                    lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
+                    info = fit
+                    low = True
+                    self.timeline_suspect = True
+            else:
+                lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
+                low = True
+                self.timeline_suspect = True
+        elif asr_lines:
+            lines = clean_asr_lines(asr_lines, seg_start, seg_end, {'min_line_gap': float(self.cfg['min_line_gap'])})
+            low = True
+            seg['asr_only'] = True
+            self.timeline_suspect = True
+            source = source or 'asr_probe'
+        if lines:
+            self._append_lines(lines)
+            seg['lines'] = [[round(float(t), 2), str(tx)] for t, tx in lines][:400]
+            seg['status'] = 'done'
+            self.stats['segments_done'] += 1
+            low_here = low or seg.get('low_confidence')
+            if low_here:
+                self.stats['low_confidence_segments'] += 1
+            if seg.get('asr_only'):
+                self.stats['asr_only_segments'] += 1
+        else:
+            seg['status'] = 'skipped'
+            seg['error'] = seg.get('error') or ('无可用歌词/人声' if not seg.get('probed') else '探测未识出歌曲')
+            self.stats['segments_skipped'] += 1
+        seg['lyric_name'] = name or hint
+        seg['score'] = round(score, 3)
+        seg['source'] = source
+        seg['info'] = _compact_fit_info(info)
+        seg['low_confidence'] = bool(seg.get('low_confidence') or low)
+        seg['finalized'] = True
+        seg['sealed'] = True
+        seg['updates'] = int(seg.get('updates') or 0) + 1
+        seg['lines_count'] = len(self._lines_in_window(seg_start, seg_end))
+        self._publish()
+        self._emit_segment(seg)
+        self._maybe_checkpoint(force=True)
+
+    # ---------- 降级估算与治理 ----------
+    def _survival_pending_counts(self):
+        meta_cnt = 0
+        probe_cnt = 0
+        for s in self.segments:
+            if s.get('kind') == 'intro':
+                continue
+            if s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed'):
+                continue
+            has_meta = bool(s.get('name_hint') or s.get('cand_lines') or s.get('lyric_name'))
+            if not has_meta:
+                # 该计划段窗口内已有 ASR 行也可免探测
+                st = _fnum(s.get('start'), 0.0)
+                en = _fnum(s.get('end'), self.dur)
+                has_meta = len(self._collect_asr_lines_in(st - 0.3, en + 0.3)) >= 2
+            if has_meta or self.timed_fixed or self.emergency:
+                meta_cnt += 1
+            else:
+                probe_cnt += 1
+        if self.timed_fixed or self.no_auto_segments:
+            return meta_cnt, probe_cnt, 0.0
+        cursor = self._survival_cursor()
+        region = max(0.0, self.dur - cursor)
+        if region <= 1.0:
+            return meta_cnt, probe_cnt, 0.0
+        remaining_names = self.names[self.name_cursor:] if self.names else []
+        min_song = float(self.cfg['min_song_sec'])
+        if remaining_names:
+            meta_cnt += len(remaining_names)
+            return meta_cnt, probe_cnt, 0.0
+        avg = self._avg_finalized_dur()
+        step = avg if avg >= 40.0 else float(self.cfg['survival_guess_sec'])
+        step = max(min_song, step)
+        n = max(1, int(math.ceil(region / step)))
+        probe_cnt += n
+        return meta_cnt, probe_cnt, region
+
+    def _estimate_remaining_for(self, tier):
+        """估算当前到完成还需要的墙钟时间（秒），用于判断「拼得比播得快」。"""
+        tol_min = 0.2
+        if tier in ('full', 'fast'):
+            covered = self._covered_total()
+            dead = self._dead_total()
+            uncovered = max(0.0, self.dur - covered - dead)
+            asr_cost = uncovered * self.est_rtf
+            pending = [s for s in self.segments
+                       if s.get('kind') != 'intro' and not (s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed'))]
+            n_new = int(math.ceil(uncovered / max(60.0, float(self.cfg['survival_guess_sec']) * 0.85))) if uncovered > 5.0 else 0
+            seg_cost = (len(pending) + n_new) * max(tol_min, self.est_seg_overhead)
+            return asr_cost + seg_cost
+        meta_cnt, probe_cnt, _region = self._survival_pending_counts()
+        probe_sec = float(self.cfg['survival_probe_sec'])
+        if self.emergency:
+            probe_sec = min(probe_sec, 12.0)
+        meta_cost = meta_cnt * max(0.15, self.est_seg_overhead)
+        probe_cost = probe_cnt * (probe_sec * self.est_rtf + max(0.15, self.est_seg_overhead))
+        return meta_cost + probe_cost
+
+    def _current_lag(self):
+        """当前播放头相对歌词就绪度的滞后（秒）：正在等待的片段已等待多久。"""
+        ph = self.playhead
+        best = 0.0
+        for s in self.segments:
+            if s.get('kind') == 'intro':
+                continue
+            st = float(s.get('start') or 0.0)
+            en = _fnum(s.get('end'), self.dur)
+            if st <= ph + 0.3 and en >= ph - 0.3:
+                if s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed'):
+                    return 0.0
+                # 开放/流式片段只要已处理覆盖到播放头（已发布行覆盖到 proc_cov），就不算滞后
+                proc = _fnum(s.get('proc_cov'), -1.0)
+                if s.get('updates') and proc >= ph - 0.5:
+                    return 0.0
+                # 片段已有已发布歌词覆盖播放头附近（回填重算/尾段收尾期间仍可正常显示），也不算滞后
+                seg_lines = s.get('lines') or []
+                if seg_lines:
+                    ts = [_fnum(x[0], -1.0) for x in seg_lines if len(x) >= 2]
+                    if ts and min(ts) <= ph + 1.2 and max(ts) >= ph - 9.0:
+                        return 0.0
+                return max(0.0, ph - max(st, min(proc, ph)) if proc > st else ph - st)
+        return best
+
+    def _govern(self):
+        if self.done or self.dur <= 0:
+            return
+        now = self._now()
+        playback_remaining = max(0.0, self.dur - self.playhead) / max(self.rate, 0.01)
+        over_tol = float(self.cfg['overrun_tolerance_sec'])
+        est = self._estimate_remaining_for(self.tier)
+        overrun = est > playback_remaining + over_tol
+        lag = self._current_lag()
+        lag_exceed = False
+        if lag > float(self.cfg['max_lag_sec']):
+            if self.stats.get('first_lyric_wall') is not None or self.playhead >= float(self.cfg['first_grace_sec']):
+                lag_exceed = True
+        if not overrun and not lag_exceed:
+            return
+        # 逐级降级直到预测可在播放结束前完成
+        guard = 0
+        while guard < 6 and (overrun or lag_exceed):
+            # 已经出现「播放头明显领先歌词」：连续 ASR 再快也追不上，直接进入 survival 轻量模式
+            if lag_exceed and self.tier != 'survival':
+                self._set_tier('survival', 'lag')
+                guard += 1
+                lag_exceed = False
+                est = self._estimate_remaining_for(self.tier)
+                overrun = est > playback_remaining + over_tol
+                continue
+            if self.tier != 'survival':
+                nxt = _lower_tier(self.tier)
+                if not nxt:
+                    break
+                self._set_tier(nxt, 'projected_overrun')
+                guard += 1
+                est = self._estimate_remaining_for(self.tier)
+                overrun = est > playback_remaining + over_tol
+                lag_exceed = False
+                continue
+            # 已是 survival 仍不达标：有元数据路径时进入 emergency（跳过探测/识曲）；纯动态则保留短探测
+            if not self.emergency and self._can_emergency():
+                self.emergency = True
+                if 'survival_emergency' not in self.degraded_reasons:
+                    self.degraded_reasons.append('survival_emergency')
+                self._emit({'type': 'long_mix_tier', 'from': 'survival', 'to': 'survival_emergency',
+                            'reason': 'lag' if lag_exceed else 'projected_overrun',
+                            'playhead': round(self.playhead, 2)})
+                guard += 1
+                est = self._estimate_remaining_for('survival')
+                overrun = est > playback_remaining + over_tol
+                lag_exceed = False
+                if not overrun:
+                    break
+                continue
+            break
+
+    def _can_emergency(self):
+        """是否可进入「零 ASR 探测」的元数据极简模式（只有存在歌单/时间戳/已有候选时才安全）。"""
+        if self.timed_fixed or self.names:
+            return True
+        pending = [s for s in self.segments
+                   if s.get('kind') != 'intro' and not (s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed'))]
+        if not pending:
+            return True
+        return all(s.get('name_hint') or s.get('cand_lines') or s.get('asr_only') for s in pending)
+
+    # ---------- 主循环 ----------
+    def tick(self):
+        """推进一个最小工作单元（一次 ASR 分块 / 一个片段处理 / 一次降级检查）。"""
+        with self._lock:
+            if self._is_aborted():
+                return self.snapshot()
+            self._ticks += 1
+            self.stats['ticks'] = self._ticks
+            self._sync_clock()
+            if self.done:
+                return self.snapshot()
+            if self.dur <= 0:
+                self.error = '缺少视频时长'
+                self.done = True
+                self._finished = True
+                self._emit({'type': 'long_mix_error', 'error': self.error})
+                return self.snapshot()
+            try:
+                self._step()
+            except Exception as e:
+                self.error = '调度异常：%s' % str(e)[:160]
+                self.done = True
+                self._finished = True
+                self._emit({'type': 'long_mix_error', 'error': self.error})
+                return self.snapshot()
+            self._sync_clock()
+            if not self.done:
+                self._govern()
+                self._check_done()
+            self._maybe_checkpoint()
+            return self.snapshot()
+
+    def _step(self):
+        if self.done:
+            return
+        if self.tier in ('full', 'fast'):
+            # 跳转/播放头落在未识别区：先识别落点区间，尽快出当前歌词
+            if self.playhead > 0.5 and not self._is_covered_any(self.playhead):
+                nxt = self._next_asr_range()
+                if nxt is not None:
+                    self._run_asr_chunk(nxt[0], nxt[1])
+                    return
+            # 优先把已就绪的片段（尤其是首曲/在播片段）拼出来，再继续后台 ASR 铺后路
+            seg = self._pick_segment_full()
+            if seg is not None:
+                self._process_segment(seg)
+                return
+            nxt = self._next_asr_range()
+            if nxt is not None:
+                self._run_asr_chunk(nxt[0], nxt[1])
+                return
+            if not self._coverage_full():
+                # 有 dead 区间无法完整覆盖，或分块已穷尽：降级后由 survival 补齐
+                self._set_tier('survival', 'asr_incomplete')
+                return
+            return
+        # survival / emergency
+        if not self.survival_inited:
+            self._init_survival_plan()
+        seg = self._pick_survival_segment()
+        if seg is not None:
+            self._process_survival_segment(seg)
+            return
+
+    def _check_done(self):
+        if self.done:
+            return True
+        if self.timed_fixed:
+            segs = [s for s in self.segments if s.get('kind') != 'intro']
+            if not segs:
+                self._finish()
+                return True
+            if all(s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed') for s in segs):
+                self._finish()
+                return True
+            return False
+        if self.tier in ('full', 'fast') and not self.no_auto_segments:
+            if self._coverage_full():
+                unfin = [s for s in self.segments
+                         if s.get('kind') != 'intro' and not (s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed'))]
+                if not unfin and all(bool(s.get('sealed')) for s in self.segments):
+                    self._finish()
+                    return True
+            return False
+        if self.survival_inited:
+            segs = [s for s in self.segments if s.get('kind') != 'intro']
+            if all(s.get('finalized') or s.get('status') in ('done', 'skipped', 'failed') for s in segs):
+                self._finish()
+                return True
+        return False
+
+    def _finish(self):
+        if self.done:
+            return
+        self.done = True
+        self.done_at = self._now()
+        self._publish()
+        wall = max(1e-6, self.done_at - self.started_at)
+        self.stats['done_wall'] = round(wall, 3)
+        self.stats['playhead_at_done'] = round(self.playhead, 2)
+        pb_end = self.dur / max(self.rate, 0.01)
+        self.stats['playback_end_wall'] = round(pb_end, 3)
+        self.stats['completed_before_end'] = bool(wall <= pb_end + 1e-6)
+        vmp = self.dur / wall
+        self.stats['video_media_per_wall'] = round(vmp, 3)
+        self.stats['speed_vs_playback'] = round(vmp / max(self.rate, 0.01), 3)
+        self.stats['covered_ratio'] = round(self._display_ready_to() / self.dur, 3) if self.dur else 1.0
+        self.stats['lines_count'] = len(self.lines)
+        self.stats['emergency'] = bool(self.emergency)
+        self.stats['tier_final'] = self.tier
+        self.stats['timeline_suspect'] = bool(self.timeline_suspect)
+        for s in self.segments:
+            if s.get('status') == 'failed':
+                self.stats['segments_failed'] += 1
+        # 固化到档案/现有缓存（只在完成时写，避免部分结果污染）
+        if not self._archived and not self.cached and self.deps.get('archive_put') and self.lines and not self._is_aborted():
+            try:
+                self.deps['archive_put'](self.item, self.get_result())
+                self.stats['archive_puts'] += 1
+                self._archived = True
+            except Exception:
+                pass
+        self._maybe_checkpoint(force=True)
+        self._finished = True
+        self._emit({
+            'type': 'long_mix_done', 'version': self.version, 'lines_count': len(self.lines),
+            'state': self.result_state(), 'tier': self.tier, 'degraded': bool(self.degraded_reasons),
+            'stats': dict(self.stats), 'stable_until': self.stable_until,
+            'covered_to': self._display_ready_to(),
+        })
+
+    # ---------- 结果 / 状态 / 断点 ----------
+    def result_state(self):
+        if not self.done:
+            return 'running'
+        if self.error:
+            return 'error'
+        if (self.tier != 'full' or self.degraded_reasons or self.timeline_suspect or self.emergency
+                or int(self.stats.get('low_confidence_segments') or 0) > 0
+                or int(self.stats.get('asr_only_segments') or 0) > 0):
+            return 'degraded'
+        return 'done'
+
+    def _stage_text(self):
+        if self.done:
+            if self.error:
+                return '失败：' + self.error[:40]
+            return '已完成（降级模式）' if self.result_state() == 'degraded' else '已完成'
+        if self.tier == 'survival':
+            pref = '轻量降级模式 · '
+        elif self.tier == 'fast':
+            pref = '快速模式 · '
+        else:
+            pref = ''
+        if not self.lines and not self.segments:
+            return pref + '识别音频与首曲'
+        if not self.lines:
+            return pref + '定位首曲人声'
+        done_n = len([s for s in self.segments if s.get('status') in ('done', 'skipped')])
+        seg_n = max(1, len(self.segments))
+        cur = self._pick_segment_full() if self.tier in ('full', 'fast') and not self.no_auto_segments else None
+        if cur:
+            nm = cur.get('lyric_name') or cur.get('name_hint') or ''
+            return pref + '拼接第 %d/%d 段%s' % (min(seg_n, done_n + 1), seg_n, ('：' + nm) if nm else '')
+        return pref + '动态拼接歌词（已出 %d 句）' % len(self.lines)
+
+    def get_result(self, final=None):
+        """兼容现有歌词缓存结构的完整结果（lines 为全局升序 [[t,text],...]）。"""
+        if self.cached and self._cached_result is not None:
+            out = dict(self._cached_result)
+            out['stats'] = dict(self.stats)
+            out['segments'] = [self._seg_public(s) for s in self.segments]
+            if not isinstance(out.get('llm_assist'), dict):
+                out['llm_assist'] = self._llm_payload()
+            out.setdefault('llm_used', bool((out.get('llm_assist') or {}).get('used')))
+            out.setdefault('llm_segments_assisted', int((out.get('llm_assist') or {}).get('segments_assisted') or 0))
+            out.setdefault('llm_model', str((out.get('llm_assist') or {}).get('model') or ''))
+            return out
+        done = self.done if final is None else bool(final)
+        state = self.result_state()
+        if not done:
+            state = 'running'
+        elif self.error:
+            state = 'error'
+        last_t = max((float(x[0]) for x in self.lines), default=0.0)
+        match = str(self.item.get('title') or self.key or '')
+        seg_done = [s for s in self.segments if s.get('kind') != 'intro']
+        names = [s.get('lyric_name') or s.get('name_hint') or '' for s in seg_done]
+        note = '动态分段拼接：%d 段，已出 %d 句' % (len(seg_done), len(self.lines))
+        if self.tier != 'full':
+            note += '；当前为%s' % TIER_LABELS.get(self.tier, self.tier)
+        if self.timeline_suspect:
+            note += '；部分片段为降级定位（时间轴仅供参考）'
+        if self.error:
+            note += '；错误：' + self.error[:60]
+        out = {
+            'ok': not bool(self.error),
+            'key': self.key,
+            'source': 'long_mix',
+            'source_name': '长视频动态拼接歌词',
+            'match': match,
+            'match_note': note,
+            'align_note': note,
+            'lines': [list(x) for x in self.lines],
+            'line_count': len(self.lines),
+            'has_time': True,
+            'time_ok': True,
+            'timeline_suspect': bool(self.timeline_suspect),
+            'linewise_aligned': True,
+            'manual_aligned': False,
+            'long_mix': True,
+            'long_mix_done': bool(done and not self.error),
+            'long_mix_version': int(self.version),
+            'long_mix_state': state,
+            'long_mix_tier': self.tier,
+            'long_mix_tier_label': TIER_LABELS.get(self.tier, self.tier),
+            'long_mix_cached': bool(self.cached),
+            'reused_from': self.stats.get('reused_from') or '',
+            'long_mix_resumed': bool(self.resumed),
+            'partial': not done,
+            'updating': not done,
+            'stable_until': round(float(self.stable_until), 2),
+            'covered_to': self._display_ready_to(),
+            'last_time': round(last_t, 2),
+            'duration': round(self.dur, 2),
+            'playlist_mode': self.playlist_mode,
+            'playlist_source': self.playlist_source,
+            'song_names': [n for n in names if n],
+            'segments': [self._seg_public(s) for s in self.segments],
+            'degraded_reasons': list(self.degraded_reasons),
+            'tier_history': list(self.tier_history),
+            'stats': dict(self.stats),
+            'llm_assist': self._llm_payload(),
+            'llm_used': bool(self._llm_assist_ok > 0),
+            'llm_segments_assisted': int(self._llm_assist_ok or 0),
+            'llm_model': str((getattr(self, '_llm_last', None) or {}).get('model') or ''),
+            'ts': round(self._now(), 3),
+        }
+        if self.error:
+            out['error'] = self.error
+        return out
+
+    def snapshot(self):
+        res = self.get_result()
+        pct = 100.0 if self.done else (min(100.0, self._display_ready_to() / self.dur * 100.0) if self.dur > 0 else 0.0)
+        return {
+            'ok': not bool(self.error),
+            'key': self.key,
+            'running': not self.done,
+            'done': bool(self.done),
+            'finalized': bool(self._finished or self.cached),
+            'error': self.error,
+            'state': res['long_mix_state'],
+            'stage': self._stage_text(),
+            'pct': round(pct, 1),
+            'version': int(self.version),
+            'tier': self.tier,
+            'tier_label': TIER_LABELS.get(self.tier, self.tier),
+            'cached': bool(self.cached),
+            'resumed': bool(self.resumed),
+            'partial': not self.done,
+            'updating': not self.done,
+            'lines_count': len(self.lines),
+            'covered_to': self._display_ready_to(),
+            'stable_until': round(float(self.stable_until), 2),
+            'duration': round(self.dur, 2),
+            'playhead': round(self.playhead, 2),
+            'segments': [self._seg_public(s) for s in self.segments],
+            'degraded_reasons': list(self.degraded_reasons),
+            'tier_history': list(self.tier_history),
+            'stats': dict(self.stats),
+            'result': res,
+        }
+
+    def get_status(self):
+        return self.snapshot()
+
+    def _seg_export(self, s):
+        d = dict(s)
+        d.pop('identified', None)
+        if isinstance(d.get('cand_lines'), list) and len(d['cand_lines']) > 300:
+            d['cand_lines'] = d['cand_lines'][:300]
+        return d
+
+    def export_state(self):
+        with self._lock:
+            return {
+                'v': MODULE_VERSION, 'key': self.key, 'dur': round(self.dur, 2),
+                'version': int(self.version), 'lines': [list(x) for x in self.lines],
+                'stable_until': round(float(self.stable_until), 2),
+                'segments': [self._seg_export(s) for s in self.segments],
+                'sid_seq': int(self._sid_seq),
+                'asr_ranges': [list(x) for x in self.asr_ranges],
+                'asr_dead_ranges': [list(x) for x in self.asr_dead_ranges],
+                'asr_lines': [list(x) for x in self.asr_lines][-4000:],
+                'asr_lang': self.asr_lang,
+                'names': list(self.names), 'name_cursor': int(self.name_cursor),
+                'playlist_mode': self.playlist_mode, 'playlist_source': self.playlist_source,
+                'timed_fixed': bool(self.timed_fixed), 'no_auto_segments': bool(self.no_auto_segments),
+                'survival_inited': bool(self.survival_inited), 'emergency': bool(self.emergency),
+                'tier': self.tier, 'tier_history': list(self.tier_history),
+                'degraded_reasons': list(self.degraded_reasons),
+                'timeline_suspect': bool(self.timeline_suspect),
+                'done': bool(self.done), 'cached': bool(self.cached),
+                'est_rtf': self.est_rtf, 'est_seg_overhead': self.est_seg_overhead,
+                'stats': dict(self.stats), 'playhead': round(self.playhead, 2),
+                'done_at_wall': round(self._now() - self.started_at, 3),
+            }
+
+    def import_state(self, state):
+        with self._lock:
+            if not isinstance(state, dict) or state.get('v') != MODULE_VERSION:
+                return False
+            if str(state.get('key') or '') != self.key:
+                return False
+            if self.dur > 0 and state.get('dur') and abs(_fnum(state.get('dur'), 0.0) - self.dur) > 2.5:
+                return False
+            # W24 通用防陈旧断点：固定时间轴歌单模式下，若当前解析出的曲目/区间签名与检查点不一致
+            # （例如旧检查点 name_hint 只有歌手没有歌名、或评论时间轴已修正/更新），拒绝恢复旧断点，按新目录重算。
+            if self.timed_fixed and self.playlist_mode == 'timed':
+                fresh_sig = self._fresh_timed_signature()
+                st_sig = [(round(_fnum(s.get('start'), 0.0), 1), str(s.get('name_hint') or '').strip())
+                          for s in (state.get('segments') or [])
+                          if isinstance(s, dict) and s.get('kind', 'song') == 'song']
+                if fresh_sig and st_sig and fresh_sig != st_sig:
+                    return False
+            try:
+                self.version = int(state.get('version') or 0)
+                self.lines = [[round(_fnum(x[0], 0.0), 2), str(x[1])] for x in (state.get('lines') or [])
+                              if isinstance(x, (list, tuple)) and len(x) >= 2 and str(x[1])]
+                self._times = [float(x[0]) for x in self.lines]
+                self._published_lines = [list(x) for x in self.lines]
+                self.stable_until = _fnum(state.get('stable_until'), 0.0)
+                self._published_stable = self.stable_until
+                self.segments = []
+                for s in (state.get('segments') or []):
+                    if not isinstance(s, dict):
+                        continue
+                    d = dict(s)
+                    d.setdefault('status', 'pending')
+                    d.setdefault('finalized', False)
+                    d.setdefault('lines', [])
+                    d.setdefault('updates', 0)
+                    d.setdefault('kind', 'song')
+                    d.setdefault('cand_lines', None)
+                    self.segments.append(d)
+                self._reindex_segments()
+                self._sid_seq = max(int(state.get('sid_seq') or 1), 1)
+                for s in self.segments:
+                    try:
+                        n = int(str(s.get('sid') or 's0').lstrip('s'))
+                        self._sid_seq = max(self._sid_seq, n + 1)
+                    except Exception:
+                        pass
+                self.asr_ranges = self._merge_ranges(state.get('asr_ranges') or [])
+                self.asr_dead_ranges = self._merge_ranges(state.get('asr_dead_ranges') or [])
+                self.asr_lines = [list(x) for x in (state.get('asr_lines') or [])
+                                  if isinstance(x, (list, tuple)) and len(x) >= 2]
+                self.asr_lines.sort(key=lambda r: (_fnum(r[0], 0.0), str(r[1])))
+                self.asr_lang = str(state.get('asr_lang') or '')
+                self.name_cursor = int(state.get('name_cursor') or 0)
+                if state.get('names'):
+                    self.names = list(state.get('names') or [])
+                self.playlist_mode = str(state.get('playlist_mode') or self.playlist_mode)
+                self.playlist_source = str(state.get('playlist_source') or self.playlist_source)
+                self.timed_fixed = bool(state.get('timed_fixed'))
+                self.no_auto_segments = bool(state.get('no_auto_segments'))
+                self.survival_inited = bool(state.get('survival_inited'))
+                self.emergency = bool(state.get('emergency'))
+                t = state.get('tier')
+                if t in TIERS and _tier_index(t) <= _tier_index(self.tier):
+                    self.tier = t
+                self.tier_history = list(state.get('tier_history') or [])
+                self.degraded_reasons = list(state.get('degraded_reasons') or [])
+                self.timeline_suspect = bool(state.get('timeline_suspect'))
+                self.done = bool(state.get('done'))
+                self.cached = bool(state.get('cached'))
+                self.est_rtf = max(0.01, _fnum(state.get('est_rtf'), self.est_rtf))
+                self.est_seg_overhead = max(0.05, _fnum(state.get('est_seg_overhead'), self.est_seg_overhead))
+                if isinstance(state.get('stats'), dict):
+                    for k, v in state['stats'].items():
+                        self.stats[k] = v
+                self._archived = bool(self.done)
+                if self.done:
+                    self.done_at = self.started_at + _fnum(state.get('done_at_wall'), 0.0)
+                if _fnum(state.get('playhead'), 0.0) > 0:
+                    self.playhead = min(self.dur, _fnum(state.get('playhead'), 0.0))
+            except Exception:
+                return False
+            return True
+
+
+# ============================================================================
+# 六、线程 runner / 单例注册表 / 便捷驱动
+# ============================================================================
+class LongMixRunner:
+    """后台线程驱动 LongMixScheduler.tick() 的轻量包装（每个视频 key 单实例）。"""
+
+    def __init__(self, item, deps=None, config=None, force=False):
+        self.scheduler = LongMixScheduler(item, deps=deps, config=config, force=force)
+        self.key = self.scheduler.key
+        self._stop = threading.Event()
+        self.thread = None
+        self.error = ''
+        self._ctx = None
+
+    @property
+    def done(self):
+        return bool(self.scheduler.done)
+
+    def start(self):
+        t = threading.Thread(target=self._loop, daemon=True, name='long-mix-' + (self.key or 'x')[:12])
+        self.thread = t
+        t.start()
+        return t
+
+    def _loop(self):
+        interval = float(self.scheduler.cfg.get('runner_interval_sec') or 0.012)
+        try:
+            import lyric_task_manager as _tm_lm
+            self._ctx = _tm_lm.begin(self.key, kind='long_mix', register=True, force_refresh=False)
+            self.scheduler._abort_cb = lambda: (self._stop.is_set() or (self._ctx is not None and self._ctx.is_cancelled()))
+            with self._ctx.use():
+                while not self._stop.is_set() and not self.scheduler.done and not self._ctx.is_cancelled():
+                    self.scheduler.tick()
+                    if self.scheduler.done:
+                        break
+                    self._stop.wait(interval)
+        except Exception as e:
+            self.error = str(e)[:160]
+        finally:
+            if self._ctx is not None:
+                try:
+                    import lyric_task_manager as _tm_lf
+                    _tm_lf.finish_task(self._ctx)
+                except Exception:
+                    pass
+
+    def stop(self, join_timeout=1.0):
+        self._stop.set()
+        if self._ctx is not None:
+            try:
+                self._ctx.cancel('long_mix_stop')
+            except Exception:
+                pass
+        t = self.thread
+        if t is not None and t.is_alive() and t is not threading.current_thread():
+            try:
+                t.join(join_timeout)
+            except Exception:
+                pass
+
+    def snapshot(self):
+        st = self.scheduler.snapshot()
+        st['runner_alive'] = bool(self.thread is not None and self.thread.is_alive())
+        if self.error:
+            st['runner_error'] = self.error
+        return st
+
+
+_RUNNERS = {}
+_REG_LOCK = threading.RLock()
+
+
+def start_long_mix(item, deps=None, config=None, force=False, background=True):
+    """启动（或复用进行中）长混剪动态拼接任务。
+
+    返回快照 dict（含 started / already_running / result 等字段），立即返回不阻塞请求：
+    - background=True：起后台线程逐 tick 推进；
+    - background=False：仅创建调度器不驱动（由调用方自行 tick，如接入 smart_lyric 现有任务线程）。
+    """
+    key = _item_key(item)
+    if not key:
+        return {'ok': False, 'error': '缺少视频 key', 'key': '', 'started': False, 'already_running': False}
+    with _REG_LOCK:
+        cur = _RUNNERS.get(key)
+        if cur is not None and not cur.done and not force:
+            st = cur.snapshot()
+            st['started'] = False
+            st['already_running'] = True
+            return st
+        if cur is not None:
+            cur.stop(0.3)
+        runner = LongMixRunner(item, deps=deps, config=config, force=force)
+        _RUNNERS[key] = runner
+    if background:
+        runner.start()
+    st = runner.snapshot()
+    st['started'] = True
+    st['already_running'] = False
+    return st
+
+
+def get_long_mix_status(key):
+    """查询某视频的动态拼接进度/部分结果（供接口轮询）。"""
+    key = str(key or '')
+    with _REG_LOCK:
+        r = _RUNNERS.get(key)
+        if r is None:
+            return {'ok': True, 'key': key, 'running': False, 'done': False, 'state': 'idle', 'pct': 0,
+                    'version': 0, 'lines_count': 0, 'partial': False, 'updating': False,
+                    'segments': [], 'result': None, 'error': ''}
+        st = r.snapshot()
+        st['runner_alive'] = bool(r.thread is not None and r.thread.is_alive())
+        if r.error:
+            st['runner_error'] = r.error
+        return st
+
+
+def stop_long_mix(key, join_timeout=1.0):
+    with _REG_LOCK:
+        r = _RUNNERS.get(str(key or ''))
+    if r is None:
+        return {'ok': True, 'stopped': False, 'key': str(key or '')}
+    r.stop(join_timeout)
+    return {'ok': True, 'stopped': True, 'key': str(key or '')}
+
+
+def cancel_tasks(keys=None, exclude_keys=None, reason='manual_cancel'):
+    """统一取消钩子：停止匹配的 long_mix runner（含运行中与已完成注册表项的 ctx 取消），返回 cancelled_keys。"""
+    ex = set(str(k) for k in (exclude_keys or ()) if k)
+    with _REG_LOCK:
+        if keys is None:
+            targets = [k for k in _RUNNERS.keys() if k not in ex]
+        else:
+            tset = set(str(k) for k in (keys or ()) if k) - ex
+            # 指定 keys 时也覆盖注册表里仍在跑的匹配项
+            targets = sorted(set(k for k in _RUNNERS.keys() if k in tset) | (tset & set(_RUNNERS.keys())))
+    cancelled, stopped = [], []
+    for k in sorted(set(targets)):
+        r = None
+        with _REG_LOCK:
+            r = _RUNNERS.get(k)
+        if r is not None:
+            r.stop(0.25)
+            stopped.append(k)
+        cancelled.append(k)
+    return {'ok': True, 'cancelled_keys': cancelled, 'stopped': stopped, 'reason': str(reason or '')}
+
+
+def long_mix_running(key=None):
+    with _REG_LOCK:
+        if key is None:
+            return [k for k, r in _RUNNERS.items() if not r.done]
+        r = _RUNNERS.get(str(key))
+        return bool(r is not None and not r.done)
+
+
+def clear_long_mix_registry():
+    """测试/热重载用：清空注册表（不停止线程；正常业务无需调用）。"""
+    with _REG_LOCK:
+        _RUNNERS.clear()
+
+
+def drive(scheduler, max_ticks=200000, stop_at_playback_end=False):
+    """顺序驱动调度器直到完成（或播放到头/达到 tick 上限）。测试与同步调用用。"""
+    n = 0
+    while not scheduler.done and n < int(max_ticks):
+        if stop_at_playback_end and scheduler.dur > 0 and scheduler.playhead >= scheduler.dur - 1e-6:
+            break
+        scheduler.tick()
+        n += 1
+    return scheduler.snapshot()
+
+
+def run_sync(item, deps=None, config=None, force=False, max_ticks=200000, stop_at_playback_end=False):
+    sched = LongMixScheduler(item, deps=deps, config=config, force=force)
+    return drive(sched, max_ticks=max_ticks, stop_at_playback_end=stop_at_playback_end)
+
+
+# ============================================================================
+# 七、生产适配器（懒加载现有后端；离线测试不会走到这里）
+# ============================================================================
+def _prod_store_paths(key):
+    try:
+        import paths as _paths
+        base = _paths.get('lyrics') if hasattr(_paths, 'get') else None
+    except Exception:
+        base = None
+    if not base:
+        base = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.long_mix_state')
+    return base
+
+
+def _prod_safe_key(key):
+    return re.sub(r'[^0-9A-Za-z_\-]', '_', str(key or 'x'))
+
+
+def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, use_discover=True,
+                    use_energy=False, allow_cpu_survival=True):
+    """构造接入现有后端的依赖字典（全部懒加载 + 异常兜底）。
+
+    注意：这里只定义「接线」，不改变现有行为；W9-D / 主代理下轮接入时可整体使用，也可只挑需要的键覆盖。
+    """
+    key = key or _item_key(item)
+    deps = {}
+
+    def _clock():
+        return time.time()
+
+    def _capability():
+        cap = {'device': 'cpu', 'asr_available': True, 'asr_rtf': 0.0, 'tier_hint': None}
+        try:
+            import hw_policy as _hp
+            fn = getattr(_hp, 'current_capability', None) or getattr(_hp, 'get_capability', None)
+            if callable(fn):
+                c = fn() or {}
+                if isinstance(c, dict):
+                    cap.update({k: c[k] for k in ('device', 'asr_available', 'asr_rtf', 'tier_hint') if k in c})
+                    return cap
+        except Exception:
+            pass
+        try:
+            import hw_detect as _hd
+            c = None
+            fn = getattr(_hd, 'detect', None) or getattr(_hd, 'get_hw', None)
+            if callable(fn):
+                c = fn() or {}
+            if isinstance(c, dict):
+                has_cuda = bool(c.get('cuda') or c.get('nvidia') or c.get('gpu_vendor') == 'nvidia')
+                cap['device'] = 'cuda' if has_cuda else ('igpu' if c.get('igpu') or c.get('integrated') else 'cpu')
+        except Exception:
+            pass
+        if not allow_cpu_survival and cap.get('device') == 'cpu':
+            cap['asr_available'] = False
+        return cap
+
+    def _discover(it):
+        try:
+            import compilation as _comp
+            segs, mode, src = _comp._discover(it, '')
+            if mode == 'timed' and segs:
+                return {'mode': 'timed', 'timed': [[_fnum(t), n] for t, n in segs if t is not None],
+                        'names': [], 'source_label': src}
+            if segs:
+                return {'mode': 'ordered', 'names': [n for _t, n in segs if n], 'timed': [], 'source_label': src}
+        except Exception:
+            pass
+        # 标题歌单
+        names = parse_title_tracklist((it or {}).get('title') or '')
+        if len(names) >= 2:
+            return {'mode': 'ordered', 'names': names, 'timed': [], 'source_label': '标题歌单解析'}
+        return {'mode': 'none', 'names': [], 'timed': [], 'source_label': ''}
+
+    def _asr_read_cached(it):
+        try:
+            import smart_lyric as _sm
+            d = _sm.read_cached_asr(it, max_sec=0)
+            if isinstance(d, dict) and d.get('lines'):
+                cov = _fnum(d.get('covered_to'), 0.0)
+                if cov <= 0:
+                    cov = max(_fnum(x[0]) for x in d['lines'] if x) + 2.0
+                return {'lines': d.get('lines') or [], 'chars': d.get('chars') or [],
+                        'covered_to': cov, 'lang': d.get('lang') or ''}
+        except Exception:
+            pass
+        return None
+
+    def _asr_transcribe(it, start, end, tier):
+        """分段 ASR：优先复用 smart_lyric 的分段缓存/唯一 GPU 槽位，串行识别 [start,end)。"""
+        try:
+            import smart_lyric as _sm
+            import lyrics as _lyr
+            k = _item_key(it)
+            # 1) 已有缓存先切一段
+            cur = _sm.read_cached_asr(it, max_sec=end)
+            if isinstance(cur, dict) and cur.get('lines'):
+                seg_lines = [list(x) for x in cur['lines'] if start - 0.5 <= _fnum(x[0], -1) <= end + 0.5]
+                cov = _fnum(cur.get('covered_to'), 0.0)
+                if seg_lines and cov >= end - 1.5:
+                    return {'ok': True, 'lines': seg_lines, 'chars': [], 'lang': cur.get('lang') or '', 'from_cache': True}
+            # 2) 调 run_asr_full 续跑（内部走 smart 分段缓存 + gpu_slot 串行槽位；绑定本任务取消回调）
+            budget = 'fast' if tier == 'survival' else 'balanced'
+            _ab_fn = None
+            try:
+                import lyric_task_manager as _tm_ab_lm
+                _ab_fn = lambda: _tm_ab_lm.is_current_thread_cancelled(k)
+            except Exception:
+                pass
+            try:
+                res = _sm.run_asr_full(it, lang=None, max_sec=end, budget=budget, manual_fast=False,
+                                       force=False, should_abort=_ab_fn)
+            except getattr(_sm, '_Preempted', Exception):
+                return {'ok': False, 'cancelled': True, 'error': '长混剪分段识别已取消/让位', 'lines': []}
+            if isinstance(res, dict) and res.get('cancelled'):
+                return {'ok': False, 'cancelled': True, 'lines': []}
+            if isinstance(res, dict) and res.get('lines'):
+                lines = [list(x) for x in res['lines'] if start - 0.5 <= _fnum(x[0], -1) <= end + 0.5]
+                if lines:
+                    return {'ok': True, 'lines': lines, 'chars': res.get('chars') or [],
+                            'lang': res.get('lang') or '', 'from_cache': bool(res.get('from_cache'))}
+            # 3) 尝试 smart 分段识别单段
+            try:
+                seg = _sm._segment_asr_once(it, start, max(20.0, end - start))
+                if isinstance(seg, dict) and seg.get('ok'):
+                    return {'ok': True, 'lines': seg.get('lines') or [], 'chars': seg.get('chars') or [],
+                            'lang': seg.get('lang') or ''}
+            except Exception:
+                pass
+            return {'ok': False, 'error': '分段识别无结果', 'lines': []}
+        except Exception as e:
+            return {'ok': False, 'error': str(e)[:100], 'lines': []}
+
+    def _identify(it, seg_meta, asr_lines, tier, hint, candidates):
+        """识曲：先用 ASR 歌词片段搜原曲（smart_lyric 现有搜索能力），再退回候选歌单名。"""
+        try:
+            import smart_lyric as _sm
+            clean = [[x[0], x[1]] for x in (asr_lines or []) if _valid_lyric_text(_line_text(x))]
+            # 1) 片段搜原词
+            if clean and len(clean) >= 2:
+                try:
+                    snips = _sm._pick_asr_snippets(clean, 2, window_sec=40.0)
+                except Exception:
+                    snips = [clean[i][1] for i in range(min(3, len(clean)))]
+                try:
+                    cands = _sm._search_lrc_by_snippets(clean, max_snippets=2, per_snip=3, timeout_budget=6.0) or []
+                except Exception:
+                    cands = []
+                best = None
+                for c in cands:
+                    if not isinstance(c, dict):
+                        continue
+                    sc = _fnum(c.get('score'), 0.0)
+                    if best is None or sc > best[0]:
+                        best = (sc, c)
+                if best is not None:
+                    c = best[1]
+                    nm = str(c.get('name') or c.get('title') or '').strip()
+                    tr = _fnum(c.get('score'), 0.0)
+                    lines = _clean_candidate_lines(c.get('lines') or []) or None
+                    if not lines and nm:
+                        lines = _lyric_for(it, nm, 240.0)
+                    if lines and nm:
+                        return {'ok': True, 'name': nm, 'score': min(0.95, max(0.5, tr / 100.0 if tr > 1 else tr)),
+                                'lines': lines, 'source': c.get('source') or 'snippet_search'}
+            # 2) 歌名/提示直搜
+            nm_hint = hint or (candidates[0] if candidates else '')
+            if nm_hint:
+                lines = _lyric_for(it, nm_hint, 240.0)
+                if lines:
+                    return {'ok': True, 'name': nm_hint, 'score': 0.55, 'lines': lines, 'source': 'hint_lyric'}
+        except Exception:
+            pass
+        return {'ok': False, 'error': 'not_identified'}
+
+    def _lyric_for(it, name, dur_hint):
+        try:
+            import compilation as _comp
+            lines, match_title, pid = _comp._best_lyric_for_song(name, float(dur_hint or 240.0))
+            clean = _clean_candidate_lines(lines)
+            if clean:
+                return clean
+        except Exception:
+            pass
+        try:
+            import lyrics as _lyr
+            cache_key = 'longmix_song_' + re.sub(r'[^0-9A-Za-z\u4e00-\u9fff]', '_', str(name))[:40]
+            cur = _lyr._read_cache(cache_key)
+            if isinstance(cur, dict) and cur.get('lines'):
+                return _clean_candidate_lines(cur.get('lines'))
+        except Exception:
+            pass
+        return None
+
+    def _energy(it, start, end):
+        if not use_energy:
+            return []
+        try:
+            import compilation as _comp
+            dur = _duration_of(it)
+            pack = _comp._stream_full_flux(it, dur, _item_key(it))
+            if not pack:
+                return []
+            flux, avg, dt = pack
+            th = (avg or 0.0) * 0.35
+            out = []
+            i0 = max(0, int(start / max(dt, 0.01)))
+            i1 = min(len(flux), int(end / max(dt, 0.01)))
+            run = None
+            for i in range(i0, i1):
+                quiet = flux[i] < th
+                if quiet and run is None:
+                    run = i * dt
+                elif not quiet and run is not None:
+                    if i * dt - run >= 2.0:
+                        out.append([round(run, 2), round(i * dt, 2)])
+                    run = None
+            return out
+        except Exception:
+            return []
+
+    def _archive_get(it):
+        if callable(archive_override):
+            try:
+                return archive_override(it)
+            except Exception:
+                return None
+        # 1) lyric_archive（W9-D）：长混剪完成档案 + 正式歌词缓存（W12 接入）
+        try:
+            import lyric_archive as _la  # type: ignore
+            ent = _la.get_entry(_item_key(it) or key, getattr(_la, 'OP_LYRIC_GEN', 'lyric_generate'), it)
+            er = (ent or {}).get('result') or {}
+            if (isinstance(er, dict) and str(er.get('source') or '') == 'long_mix'
+                    and int(er.get('lines_count') or 0) > 0):
+                try:
+                    import lyrics as _lyr
+                    d = _lyr._read_cache(_item_key(it) or key)
+                    if isinstance(d, dict) and isinstance(d.get('lines'), list) and d.get('lines'):
+                        out = dict(d)
+                        out['long_mix'] = True
+                        out['long_mix_done'] = True
+                        out['source'] = 'long_mix'
+                        return out
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        # 2) 其他兼容档案函数名（旧占位约定）
+        try:
+            import lyric_archive as _la  # type: ignore
+            for fn_name in ('get_archive', 'lookup', 'get', 'read', 'load', 'get_frozen', 'lookup_lyric'):
+                fn = getattr(_la, fn_name, None)
+                if callable(fn):
+                    d = fn(it)
+                    if isinstance(d, dict) and d.get('lines'):
+                        return d
+        except Exception:
+            pass
+        # 3) 现有歌词缓存（同视频已算过不重复）
+        try:
+            import lyrics as _lyr
+            d = _lyr._read_cache(_item_key(it) or key)
+            if isinstance(d, dict):
+                return d
+        except Exception:
+            pass
+        return None
+
+    def _archive_put(it, result):
+        if callable(archive_override) and hasattr(archive_override, 'put'):
+            try:
+                archive_override.put(it, result)
+            except Exception:
+                pass
+        # 1) 写正式歌词缓存（仅完成时调用；含拼音注音/ lyric_ver）
+        try:
+            import lyrics as _lyr
+            res = dict(result)
+            res['key'] = res.get('key') or _item_key(it) or key
+            res['lyric_ver'] = getattr(_lyr, 'LYRIC_CACHE_VER', res.get('lyric_ver'))
+            try:
+                _lyr._attach_phonetics(res)
+            except Exception:
+                pass
+            _lyr._write_cache(_item_key(it) or key, res)
+        except Exception:
+            pass
+        # 2) 写 lyric_archive 完成档案（OP_LYRIC_GEN；二次进入 0 ASR 复用依据）
+        try:
+            import lyric_archive as _la  # type: ignore
+            fn = getattr(_la, 'record_result', None)
+            if callable(fn):
+                rr = dict(result)
+                rr['ok'] = True
+                rr['source'] = 'long_mix'
+                rr['lines_count'] = len(rr.get('lines') or [])
+                if rr.get('ts') is not None:
+                    rr['cache_ts'] = float(rr.get('ts') or 0)
+                fn(_item_key(it) or key, getattr(_la, 'OP_LYRIC_GEN', 'lyric_generate'), rr,
+                   item=it, source='auto', manual=False, note='长视频动态拼接歌词完成（long_mix）')
+                return
+        except Exception:
+            pass
+        # 3) 旧占位函数名兼容
+        try:
+            import lyric_archive as _la  # type: ignore
+            for fn_name in ('save_archive', 'put', 'save', 'write', 'freeze', 'save_lyric'):
+                fn = getattr(_la, fn_name, None)
+                if callable(fn):
+                    fn(it, result)
+                    break
+        except Exception:
+            pass
+
+    def _store_path():
+        return os.path.join(_prod_store_paths(key), _prod_safe_key(key) + '.long_mix.json')
+
+    def _store_load(k):
+        try:
+            p = os.path.join(_prod_store_paths(k), _prod_safe_key(k) + '.long_mix.json')
+            if os.path.isfile(p):
+                with open(p, 'r', encoding='utf-8') as f:
+                    return json.load(f)
+        except Exception:
+            pass
+        return None
+
+    def _store_save(k, state):
+        try:
+            p = os.path.join(_prod_store_paths(k), _prod_safe_key(k) + '.long_mix.json')
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            tmp = p + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(state, f, ensure_ascii=False)
+            os.replace(tmp, p)
+        except Exception:
+            pass
+
+    def _llm_assist(it, seg_meta, asr_lines, opts=None):
+        """分段级 LLM 找词（W43）：仅 enabled 时才惰性导入 llm_lyric_bridge；缺模块/异常/超时全部吞掉返回 None 回退原逻辑。"""
+        o = dict(opts or {})
+        if not o.get('enabled'):
+            return None
+        try:
+            import llm_lyric_bridge as _llm_b
+            fn = getattr(_llm_b, 'run_for_item', None)
+            if not callable(fn):
+                return None
+            seg = dict(seg_meta or {})
+            base_key = _item_key(it) or key
+            s_start = int(_fnum(seg.get('start'), 0.0))
+            s_end = int(_fnum(seg.get('end'), 0.0))
+            seg_item = dict(it or {})
+            seg_item.update({
+                'key': '%s#seg_%d_%d' % (base_key, s_start, s_end),
+                'bvid': str((it or {}).get('bvid') or base_key),
+                'title': str(seg.get('name') or seg.get('name_hint') or (it or {}).get('title') or '长混剪分段'),
+                'desc': str((it or {}).get('desc') or '长混剪/合集分段；本段为 ASR 粗文本，需要大模型找原词并逐句对齐'),
+                'duration': round(max(1.0, _fnum(seg.get('end'), 0.0) - _fnum(seg.get('start'), 0.0)), 2),
+            })
+            provider = o.get('provider')
+            if str(provider or '').strip().lower() in ('', 'auto', 'none', 'default'):
+                provider = None
+            kw = {'asr_lines': [list(x) for x in (asr_lines or [])], 'provider': provider}
+            if o.get('timeout_sec'):
+                kw['timeout'] = float(o.get('timeout_sec'))
+            if o.get('max_tokens'):
+                kw['max_tokens'] = int(o.get('max_tokens'))
+            return fn(seg_item, **kw)
+        except Exception:
+            return None
+
+    deps.update({
+        'clock': _clock, 'capability': _capability, 'discover': _discover if use_discover else None,
+        'asr_read_cached': _asr_read_cached, 'asr_transcribe': _asr_transcribe,
+        'energy_boundaries': _energy if use_energy else None,
+        'identify': _identify, 'lyric_for': _lyric_for,
+        'archive_get': _archive_get, 'archive_put': _archive_put,
+        'store_load': _store_load, 'store_save': _store_save,
+        'emit': emit,
+        'llm_assist': _llm_assist,
+    })
+    return deps
