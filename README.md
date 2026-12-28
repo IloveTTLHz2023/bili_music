@@ -8,7 +8,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20CPU%20friendly-lightgrey)
 
-> 当前仓库是 **v0.1.0 第一轮公开最小包**：包含首页前端、歌词生成/对齐核心模块和运行所需的主要后端源码；不包含用户 Cookie、个人歌单、模型权重、缓存与任何音视频内容。详细状态见 [CHANGELOG.md](CHANGELOG.md) 与 [docs/STATUS.md](docs/STATUS.md)。
+> 当前仓库是 **v0.10 第一轮公开最小包**：包含首页前端、歌词生成/对齐核心模块和运行所需的主要后端源码；不包含用户 Cookie、个人歌单、模型权重、缓存与任何音视频内容。详细状态见 [CHANGELOG.md](CHANGELOG.md) 与 [docs/STATUS.md](docs/STATUS.md)。
 
 ---
 
