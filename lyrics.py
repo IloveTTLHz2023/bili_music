@@ -4143,6 +4143,23 @@ def _match_lrclib(item, queries, want_alts=False):
     t0 = time.time()
     get_hit = False
     sig = _lrclib_get_params(item, queries, dur) if _lrclib_get_enabled() else None
+    # 显式两段查询（如 “WAVE niki”）：先用 LRCLIB 无时长精确 get(track_name/artist_name) 命中，避免同名曲排序干扰
+    try:
+        _qparts = str((queries or [''])[0] or '').split()
+        if 2 <= len(_qparts) <= 4 and len(queries or []) == 1:
+            _lrclib_rate_wait()
+            _oneq = _http_json_any('https://lrclib.net/api/get?' + urllib.parse.urlencode(
+                {'track_name': _qparts[0], 'artist_name': ' '.join(_qparts[1:])}),
+                headers={'User-Agent': UA, 'Accept': 'application/json'}, timeout=10.0)
+            if isinstance(_oneq, dict) and not _oneq.get('instrumental') and ((_oneq.get('syncedLyrics') or '').strip() or (_oneq.get('plainLyrics') or '').strip()):
+                _scq = _lrclib_pool_add(pool, _oneq, item, [queries[0], _qparts[0]], queries[0], dur) + 120.0
+                for _k, _v in list(pool.items()):
+                    if _v[1] is _oneq or (isinstance(_v[1], dict) and str(_v[1].get('id')) == str(_oneq.get('id'))):
+                        pool[_k] = (_scq, _v[1], _v[2]); break
+                if _scq >= 32.0:
+                    get_hit = True
+    except Exception as _eq:
+        app.log('lrclib q exact get failed:', repr(_eq)[:80])
     if sig:
         try:
             _lrclib_rate_wait()
@@ -4155,6 +4172,30 @@ def _match_lrclib(item, queries, want_alts=False):
                                                    or (one.get('plainLyrics') or '').strip()))
         except Exception as e:
             app.log('lrclib get failed:', sig.get('track_name'), repr(e)[:100])
+    # 手动/显式查询如 “WAVE niki”：额外按 track_name=首词 + artist_name=其余 精确检索一次，
+    # 避免 /api/search?q= 被同名曲（Wave - The Hit Co./Ocean wave 等）挤掉正确版本。
+    try:
+        if not get_hit:
+            for _q in queries[:2]:
+                _parts = str(_q or '').split()
+                if 2 <= len(_parts) <= 4:
+                    _lrclib_rate_wait()
+                    _arrx = _http_json_any('https://lrclib.net/api/search?' + urllib.parse.urlencode(
+                        {'track_name': _parts[0], 'artist_name': ' '.join(_parts[1:])}),
+                        headers={'User-Agent': UA, 'Accept': 'application/json'}, timeout=10.0)
+                    if isinstance(_arrx, list):
+                        _want_tn = _norm(_parts[0]); _want_an = _norm(' '.join(_parts[1:]))
+                        for _c in _arrx[:20]:
+                            _scx = _lrclib_pool_add(pool, _c, item, queries, _q, dur)
+                            try:
+                                if _norm(_c.get('trackName') or '') == _want_tn and _norm(_c.get('artistName') or '') == _want_an:
+                                    for _k, _v in list(pool.items()):
+                                        if _v[1] is _c or (isinstance(_v[1], dict) and str(_v[1].get('id')) == str(_c.get('id'))):
+                                            pool[_k] = (_v[0] + 80.0, _v[1], _v[2]); break
+                            except Exception:
+                                pass
+    except Exception as _ex:
+        app.log('lrclib split search failed:', repr(_ex)[:80])
     for q in ([] if get_hit else queries[:3]):
         try:
             remain = _LRCLIB_SEARCH_BUDGET - (time.time() - t0)

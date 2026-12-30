@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+### 2026-12-30 遗留问题收尾
+- 单曲翻唱保护避免误走 mashup；REMIX 少量噪声按 instrumental 处理；LRCLIB 两段查询精确 track/artist get；屏保歌词强制居中与 W50 屏保项核对完成。
+
 ### 2026-12-30 歌词生成迭代
 - L2/重负载下手动 force+allow_local_asr 不再静默跳过本地 ASR/重打轴（w56_degrade_policy.py 手动放行）；AIZO 重新生成恢复 lrclib 68 句；详细记录见工作区 `lyric_recent_iter_20261230.md`。
 

@@ -3012,6 +3012,16 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                     if r_mm.get('ok') and isinstance(r_mm.get('lines'), list) and r_mm.get('lines'):
                         r_mm['lines'] = [list(x) if isinstance(x, (list, tuple)) else (dict(x) if isinstance(x, dict) else x)
                                          for x in r_mm['lines']]
+                        # REMIX/纯音乐/伴奏：混剪只出极少行（如 2 句噪声）时按无人声处理，不再把噪声当歌词展示
+                        try:
+                            _ttl = str((item or {}).get('title') or '')
+                            if len(r_mm['lines']) < 4 and (_dur_of(item) >= 90) and re.search(r'(remix|re-mix|伴奏|纯音乐|instrumental|无人声|\bdj\b)', _ttl, re.I):
+                                return {'ok': True, 'key': key, 'lines': [], 'phonetics': [], 'has_time': True, 'time_ok': True,
+                                        'instrumental': True, 'source': 'instrumental', 'source_name': '纯音乐/无人声混音',
+                                        'match': _ttl, 'align_note': '检测为 REMIX/纯音乐且未识别到稳定人声歌词，已按无人声处理（不再输出少量噪声句）',
+                                        'path_id': 'M_mashup_instrumental', 'mashup': True, 'smart_pending': False, 'ok': True}
+                        except Exception:
+                            pass
                         if isinstance(r_mm.get('trans'), list) and r_mm['trans'] and len(r_mm['trans']) != len(r_mm.get('lines') or []):
                             r_mm.pop('trans', None)
                         try:

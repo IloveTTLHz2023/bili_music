@@ -692,6 +692,11 @@ def is_mashup_candidate(item, config=None):
     out = {'use': False, 'reason': '', 'signals': [], 'sources': [], 'artists': [], 'songs': [],
            'parsed': None, 'duration': dur}
     explicit = bool(item.get('mashup') or item.get('force_mashup'))
+    # 单曲翻唱保护：标题带翻唱/cover 且没有串烧/合集/多首等明确多曲特征时，不按多歌混剪路由，
+    # 避免「孤独摇滚×Kirara展翻唱企划」这类单曲翻唱被 × 误判成 mashup。
+    if (not explicit) and re.search(r'(翻唱|翻自|歌ってみた|cover)', title, re.I) and not re.search(r'(串烧|连唱|合集|组曲|medley|mashup|混剪|多首|\d+\s*首|整专|歌单|non[\s\-]?stop)', title, re.I):
+        out['reason'] = '单曲翻唱保护（标题含翻唱且无多曲特征，不走多歌混剪）'
+        return out
     parsed = parse_mashup_title(title, item)
     out['parsed'] = parsed
     if not parsed.get('is_mashup'):
