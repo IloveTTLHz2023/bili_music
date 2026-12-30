@@ -1074,7 +1074,21 @@ def policy_for_item(item: Optional[Dict[str, Any]] = None, probe: Optional[Dict[
     mem = probe_d.get("memory") or {}
     onl = probe_d.get("online") or {}
     allow_asr_intent = bool(allow_local_asr)
+    # 手动一键生成（force + allow_local_asr）：在 L1/L2（非性能过热）允许用户显式跑一次本地 ASR/重打轴，
+    # 不再被紧凑档静默跳过（否则用户点生成字幕只得到降级提示/空结果）。
+    try:
+        if bool(manual and allow_asr_intent and eff in ("L1", "L2") and not bool(rt.get("perf_hot"))):
+            flags["run_asr"] = True
+            if float(timeouts.get("asr_s") or 0) <= 0:
+                timeouts["asr_s"] = 45.0
+            flags["run_retime"] = True
+            if float(timeouts.get("retime_s") or 0) <= 0:
+                timeouts["retime_s"] = 12.0
+    except Exception:
+        pass
     budget_sec = float(cfg["budget_sec"] if (allow_asr_intent and flags.get("run_asr")) else cfg["budget_sec_no_asr"])
+    if bool(manual and allow_asr_intent and flags.get("run_asr")):
+        budget_sec = max(budget_sec, 60.0)
     if bool(rt.get("perf_hot")):
         budget_sec = min(budget_sec, 30.0 if eff in ("L0", "L1") else budget_sec)
     if 0 < int(mem.get("ram_avail_mb") or 0) < 2600 and eff in ("L0", "L1"):
