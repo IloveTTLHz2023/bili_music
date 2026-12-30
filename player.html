@@ -24149,7 +24149,9 @@ function fxShowStep(bins, t){
         : ((a * (1 - f) + b * f) / 255) * (0.86 + 0.55 * Math.pow(u, 0.72));
       v = Math.min(1, Math.pow(Math.max(0, rv), 1.08));
     } else {
-      v = 0.11 + 0.075 * Math.sin(t * 1.5 + i * 0.10) + 0.045 * Math.sin(t * 2.4 - i * 0.21 + 1.3);
+      /* W80：无音频/暂停时不再用正弦时间项驱动频谱柱，避免首页封面环绕（唱片/CD 尤其明显）
+         出现与音乐无关的缓慢“呼吸膨胀收缩”；保持静态低基线，只在实际播放时随音乐律动。 */
+      v = 0.10;
       if (i < 14) v *= 0.8;
     }
     rawArr[i] = v;
@@ -24178,6 +24180,7 @@ function fxShowStep(bins, t){
   const tb = sb / 18, tm = sm / 40, th = sh / 70, sk = 1 - Math.exp(-dt * 12);
   st.bass += (tb - st.bass) * sk; st.mid += (tm - st.mid) * sk; st.hi += (th - st.hi) * sk;
   st.pulse *= Math.exp(-dt * 6.2);
+  if (!live) st.pulse = 0;
   /* W63 统一节拍：环绕脉冲直接吃封面节拍引擎的同一包络（__bmCoverFxW21.ringBeat → RA.env / RA.pulseAt / RA.loudRel），
      不再在环里另写一套「bassAvg×1.22 / 250ms 冷却」阈值；节拍引擎关闭或未启用时原逻辑兜底。 */
   const _rb = (typeof window !== 'undefined' && window.__bmCoverFxW21 && typeof window.__bmCoverFxW21.ringBeat === 'function') ? window.__bmCoverFxW21.ringBeat() : null;
