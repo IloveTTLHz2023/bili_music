@@ -154,6 +154,7 @@ _CREDIT_ROLE_EXT_RE = re.compile(
     r'出品|发行|混音|母带|录音|音频编辑|打击乐|弹拨儿|和音|合音|和声|PGM|Program|Programming|'
     r'吉他|贝斯|鼓|键盘|钢琴|弦乐|笛子|二胡|古筝|统筹|企划|宣推|宣传|舞美|舞蹈|灯光|摄影|主唱|'
     r'艺人经纪|厂牌|专辑介绍|特别支持|特别鸣谢|鸣谢|字幕|翻译|版权|未经许可|许可|调教|故事背景|'
+    r'封面|素材|模板|作者|名称|校对|剪辑|后期|策划|出品方|出品人|来源|出处|声明|'
     r'OP|SP|Lyrics?|Composer|Arranger|Producer|Mixed|Mastered', re.I)
 _CREDIT_PREFIX_RE = re.compile(r'^\s*([^：:，,。！？!?、；;]{1,28})\s*[:：]\s*(\S.*)$')
 
@@ -167,19 +168,28 @@ def _is_credit_line_enh(txt):
               or re.fullmatch(r'[A-Za-z][A-Za-z0-9 /&._\-]{0,24}', m.group(1))):
         return True
     return bool(re.search(r'(?:本字幕由|AI语音识别|AI技术生成|未经著作权人许可|all rights reserved|'
-                          r'本(?:音乐)?作品.*(?:授权|著作权|版权)|正版授权|词曲著作权|未经授权|请勿.{0,6}翻唱|授权.{0,4}平台)', t, re.I))
+                          r'本(?:音乐)?作品.*(?:授权|著作权|版权)|正版授权|词曲著作权|未经授权|请勿.{0,6}翻唱|授权.{0,4}平台|'
+                          r'字幕(?:製作|制作)人?|字幕[:：]|封面[:：]|素材來源|素材来源|模板[:：])', t, re.I))
 
 
 _JUNK_TRACK_RE = re.compile(
     r'开车|学习|洗澡|睡觉|爬坡|必备|无损|Hi-Res|收藏|车载|高音质|完整版|清单|列表|播放列表|歌单|'
     r'超长|时长|分集|分P|合集|精选版|可后台播放|MP3|playlist|mix set', re.I)
+# W86：评论区机器人/口嗨/元信息行（如「@AI识片酱 视频总结」「作者：xxx」「迟到的儿童节快乐！！」）
+_JUNK_TRACK_META_RE = re.compile(
+    r'@|总结一下|视频总结|全文总结|听歌识曲|提取图片|笑点解析|课代表|传送门|本家|请标注|壁纸文件|手机/PC|'
+    r'迟到的|神了|封神|佩服|铁人大军|工具人|程序员|小助理|识片酱|沈阳美食家|StarZ|星崽|木几萌|'
+    r'^\s*歌词\s*[:：]|歌词\s*[:：]\s*$|^\s*作\s*者\s*[:：]|^\s*名称\s*[:：]|^\s*封面|^\s*素材|^\s*模板|'
+    r'！{2,}|！\?|\?{2,}…{2,}|歌单模板|素材来源|背景素材', re.I)
 
 
 def _is_junk_track_name(nm):
     t = str(nm or '').strip()
     if not t or len(t) > 32:
         return True
-    return bool(_JUNK_TRACK_RE.search(t))
+    if _JUNK_TRACK_RE.search(t) or _JUNK_TRACK_META_RE.search(t):
+        return True
+    return False
 
 
 _NOISE_LINE_RE = re.compile(r'^[\W_♪♫~～.…。、・\-—]+$')
@@ -3622,7 +3632,13 @@ class LongMixScheduler:
 # 六、线程 runner / 单例注册表 / 便捷驱动
 # ============================================================================
 def _ex_norm_txt(s):
-    return ''.join(ch.lower() for ch in str(s or '') if ch.isalnum())
+    t = str(s or '')
+    try:
+        import lyrics as _lyr_simp
+        t = _lyr_simp._to_simp(t)
+    except Exception:
+        pass
+    return ''.join(ch.lower() for ch in t if ch.isalnum())
 
 
 def _ex_clean_txt(s):
@@ -4222,6 +4238,7 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
 
     def _asr_read_cached(it):
         dur = _fnum((it or {}).get('page_duration') or (it or {}).get('duration'), 0.0)
+        local = None
         try:
             import smart_lyric as _sm
             d = _sm.read_cached_asr(it, max_sec=0)
@@ -4229,12 +4246,12 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                 cov = _fnum(d.get('covered_to'), 0.0)
                 if cov <= 0:
                     cov = max(_fnum(x[0]) for x in d['lines'] if x) + 2.0
-                # 只有覆盖全片（>=85%）的本地 ASR 才作为整片证据；残缺片段缓存不能阻断全片字幕证据
+                local = {'lines': d.get('lines') or [], 'chars': d.get('chars') or [],
+                         'covered_to': cov, 'lang': d.get('lang') or '', 'source': 'local_asr_cache'}
                 if dur <= 0 or cov >= 0.85 * dur:
-                    return {'lines': d.get('lines') or [], 'chars': d.get('chars') or [],
-                            'covered_to': cov, 'lang': d.get('lang') or '', 'source': 'local_asr_cache'}
+                    return local
         except Exception:
-            pass
+            local = None
         # B站平台 AI 字幕：1~2s 获取、覆盖全片真实人声时间轴，仅作「唱没唱/唱到哪句」的证据；
         # 最终文本仍由 align_sung_excerpt 从官方原词 LRC 中裁剪，不直接输出平台 AI 错字。
         try:
@@ -4262,7 +4279,40 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                             'source': 'bili_ai_sub_asr'}
         except Exception:
             pass
-        return None
+        # W86 多语言/无字幕兜底：复用既有全片 ASR（smart_lyric.run_asr_full，唯一 GPU 槽位 + 分段缓存）。
+        # 仅当无平台字幕、且本地无全片缓存时触发一次；结果落原生 ASR 缓存，之后零开销复用。不新增守护/定时器。
+        try:
+            import smart_lyric as _sm2
+            try:
+                import media_tier_policy as _mtp
+                _bdg = _mtp.get_budget() or 'auto'
+            except Exception:
+                _bdg = 'auto'
+            try:
+                import lyric_task_manager as _tm_ab
+                _k = _item_key(it)
+                _ab = (lambda: _tm_ab.is_current_thread_cancelled(_k))
+            except Exception:
+                _ab = None
+            _res = None
+            try:
+                _res = _sm2.run_asr_full(it, lang=None, max_sec=0, budget=_bdg, manual_fast=False,
+                                         force=False, should_abort=_ab)
+            except TypeError:
+                _res = _sm2.run_asr_full(it, lang=None, max_sec=0, budget=_bdg, manual_fast=False, force=False)
+            if isinstance(_res, dict) and _res.get('lines') and len(_res.get('lines') or []) >= 2:
+                _cov2 = _fnum(_res.get('covered_to'), 0.0)
+                if _cov2 <= 0:
+                    _cov2 = min(dur, max(_fnum(x[0]) for x in _res['lines'] if x) + 2.0) if dur > 0 else (
+                        max(_fnum(x[0]) for x in _res['lines'] if x) + 2.0)
+                return {'lines': _res.get('lines') or [], 'chars': _res.get('chars') or [],
+                        'covered_to': _cov2, 'lang': _res.get('lang') or '', 'source': 'local_asr_full'}
+            if local and local.get('lines'):
+                return local
+        except Exception:
+            if local and local.get('lines'):
+                return local
+        return local if (local and local.get('lines')) else None
 
     def _asr_transcribe(it, start, end, tier):
         """分段 ASR：优先复用 smart_lyric 的分段缓存/唯一 GPU 槽位，串行识别 [start,end)。"""

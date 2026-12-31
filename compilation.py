@@ -106,6 +106,23 @@ def _norm_simple(s):
     return re.sub(r'[\W_]+', '', (s or '').lower())
 
 
+# W86：评论区/简介歌单里混入的机器人 @、元信息与口嗨行过滤（与 long_mix_lyric._JUNK_TRACK_META_RE 同口径）
+_PLAYLIST_JUNK_RE = re.compile(
+    r'@|总结一下|视频总结|全文总结|听歌识曲|提取图片|笑点解析|课代表|传送门|本家|请标注|壁纸文件|手机/PC|'
+    r'迟到的|神了|封神|佩服|铁人大军|工具人|程序员|小助理|识片酱|沈阳美食家|StarZ|星崽|木几萌|'
+    r'^\s*歌词\s*[:：]|^\s*作\s*者\s*[:：]|^\s*名称\s*[:：]|^\s*封面|^\s*素材|^\s*模板|'
+    r'！{2,}|！\?|\?{2,}|歌单模板|素材来源|背景素材|https?://|www\.', re.I)
+
+
+def _playlist_name_ok(p):
+    s = str(p or '').strip()
+    if not s or _PLAYLIST_JUNK_RE.search(s):
+        return False
+    if not (1 <= len(_norm_simple(s)) <= 22):
+        return False
+    return True
+
+
 def _extract_playlist(text):
     """从「歌单：A、B、C」或换行/编号列表提取有序歌名"""
     if not text:
@@ -122,11 +139,12 @@ def _extract_playlist(text):
                 continue
             ln2 = re.sub(r'^\s*\d{1,3}\s*[.、)）:：]\s*', '', ln).strip()
             ln2 = _clean_song_name(ln2)
-            if ln2 and 1 <= len(_norm_simple(ln2)) <= 22 and not _NOISE_ITEM_RE.search(ln2):
+            if ln2 and _playlist_name_ok(ln2) and not _NOISE_ITEM_RE.search(ln2):
                 names.append(ln2)
     if len(names) < 3:
         parts = re.split(r'[、，,；;|/／｜\n]+|(?<=[\u4e00-\u9fffA-Za-z])\s{2,}(?=[\u4e00-\u9fffA-Za-z])', blob)
         cand = []
+        dropped = 0
         for p in parts:
             cp = _clean_song_name(p)
             if not cp or _TS_RE.search(cp):
@@ -135,7 +153,13 @@ def _extract_playlist(text):
                 continue
             if _NOISE_ITEM_RE.search(cp) or re.fullmatch(r'[\d\s.]+', cp):
                 continue
+            if not _playlist_name_ok(cp):
+                dropped += 1
+                continue
             cand.append(cp)
+        # 机器人 @ 名单/口嗨长句：被丢弃项过多时整段不当作歌单
+        if dropped > len(cand):
+            cand = []
         if len(cand) > len(names):
             names = cand
     out, seen = [], set()

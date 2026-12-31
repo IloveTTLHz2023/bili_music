@@ -5405,6 +5405,36 @@ function fxCats(){
   if (rest.length) out.push({ key: 'other', label: '其他款式', ids: rest });
   return out;
 }
+
+/* W86 环绕白名单（唯一真源）：
+   - 专属渲染（fxShowDrawCircle）：raiden_storm / mc_ring / ncs_neon / avee_mirror / audio_smooth / orbit_burst
+   - 环族渲染（drawRingOn 通用环族 fam）：ncs_prism / luma_web / spiral_tower / v1_ripple_orbs / luma_ice / luma_cyan / luma_violet
+   - 轻量纯 Canvas 环（W2 片段）：w2_light_rings
+   其余 34 款「全屏艺术款」只进背景特效下拉，不再混进环绕下拉。 */
+const FX_RING_IDS = ['raiden_storm', 'mc_ring', 'ncs_neon', 'avee_mirror', 'audio_smooth', 'orbit_burst',
+  'ncs_prism', 'luma_web', 'spiral_tower', 'v1_ripple_orbs', 'luma_ice', 'luma_cyan', 'luma_violet', 'w2_light_rings'];
+const FX_RING_EXTRA = { w2_light_rings: '极光涟漪环 · 轻量纯 Canvas 环' };
+const FX_RING_GROUPS = [
+  { label: '雷罚战曲 · 节拍史诗', ids: ['raiden_storm'] },
+  { label: '环形律动 · 贴封面节拍光环（真环绕）', ids: ['mc_ring', 'ncs_neon', 'avee_mirror', 'audio_smooth', 'orbit_burst', 'ncs_prism', 'luma_web', 'spiral_tower', 'v1_ripple_orbs', 'luma_ice', 'luma_cyan', 'luma_violet'] },
+  { label: '轻量纯 Canvas 环', ids: ['w2_light_rings'] }
+];
+function fxRingName(id){ return FX_NAMES[id] || FX_RING_EXTRA[id] || String(id == null ? '' : id); }
+function fxRingIds(){ return FX_RING_IDS.slice(); }
+function fxRingOptionsHtml(cur, allowAuto){
+  let h = '';
+  if (allowAuto) h += '<option value="auto_mix"' + (cur === 'auto_mix' ? ' selected' : '') + '>' + esc(FX_NAMES.auto_mix || '自动轮换') + '</option>';
+  const seen = {};
+  for (const g of FX_RING_GROUPS){
+    const ks = g.ids.filter(k => FX_NAMES[k] || FX_RING_EXTRA[k]);
+    if (!ks.length) continue;
+    h += '<optgroup label="' + esc(g.label) + '">' + ks.map(k => { seen[k] = 1; return '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(fxRingName(k)) + '</option>'; }).join('') + '</optgroup>';
+  }
+  return h;
+}
+function fxLightRingGroupHtml(cur){
+  return '<optgroup label="轻量纯 Canvas 环（背景可用）"><option value="w2_light_rings"' + (cur === 'w2_light_rings' ? ' selected' : '') + '>' + esc(FX_RING_EXTRA.w2_light_rings) + '</option></optgroup>';
+}
 /* W64 旧 id / 历史短名 → 现行 id 别名表（旧存档里的 bars/wave/particles 等继续可用；新动效兼容早期别名） */
 const FX_ALIASES = {
   bars: 'wmp_bars_waves', wave: 'wmp_bars_waves', particles: 'wmp_battery',
@@ -15394,13 +15424,17 @@ function cycleFxCoverModeNew(){
   fxsTip('封面样式：' + (COVER_NAMES[fxLayers.coverStyle] || '纯封面'));
 }
 
-function layerFxOptionsHtml(cur, allowAuto){
-  /* W64：动效重新分类改名 —— 分组统一由 fxCats() 提供（与 fxPopulateArtSelects 同一份分类表） */
+function layerFxOptionsHtml(cur, allowAuto, kind){
+  /* W64：动效重新分类改名 —— 分组统一由 fxCats() 提供（与 fxPopulateArtSelects 同一份分类表）。
+     W86：kind==='ring' 只输出环绕白名单；其余（背景 / 未指定）输出全部 47 款 + 轻量纯 Canvas 环，背景尽可能丰富。 */
+  if (kind === 'ring') return fxRingOptionsHtml(cur, allowAuto);
   let h = allowAuto ? '<option value="auto_mix"' + (cur === 'auto_mix' ? ' selected' : '') + '>' + esc(FX_NAMES.auto_mix || '自动轮换') + '</option>' : '';
   for (const g of fxCats()){
     const ks = g.ids;
     if (ks.length) h += '<optgroup label="' + esc(g.label) + '">' + ks.map(k => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(FX_NAMES[k]) + '</option>').join('') + '</optgroup>';
   }
+  h += fxLightRingGroupHtml(cur);
+  if (cur && cur !== 'off' && cur !== 'auto_mix' && cur !== 'w2_light_rings' && !FX_NAMES[cur]) h += '<optgroup label="当前款（兼容旧值）"><option value="' + esc(cur) + '" selected>' + esc(cur) + '（当前）</option></optgroup>';
   return h;
 }
 /* W73 外观中心桥：暴露真实图层对象与写入函数（复用 saveLayers / applyMainLayers / applyFxLayers / fxCats，不新建影子状态） */
@@ -15423,7 +15457,7 @@ window.__bmLayers = {
     if (scope === 'fx' || scope === 'ktv') applyFxLayers(); else applyMainLayers();
     try{ if (typeof syncLayerPanelUi === 'function') syncLayerPanelUi(); }catch(e){}
   },
-  fxOptionsHtml: function(cur, allowAuto){ return layerFxOptionsHtml(cur || '', !!allowAuto); },
+  fxOptionsHtml: function(cur, allowAuto, kind){ return layerFxOptionsHtml(cur || '', !!allowAuto, kind); },
   blendOptionsHtml: function(cur){ return bgFxBlendOptionsHtml(cur || 'screen'); },
   fxCats: function(){ return fxCats(); },
   fxNames: function(){ return FX_NAMES; }
@@ -15449,11 +15483,11 @@ function layerCardHtml(scope, meta){
       + '<div class="lyr-subrow" data-lsub="mv"><span>模糊强度</span><input type="range" min="0" max="60" value="28" data-lrng="mvBlur" data-lscope="' + scope + '"><b data-lval="mvBlur"></b></div>'
       + '<div class="lyr-subrow" data-lsub="mv"><span>画面亮度</span><input type="range" min="15" max="100" value="90" data-lrng="mvAlpha" data-lscope="' + scope + '"><b data-lval="mvAlpha"></b></div>';
   } else if (meta.key === 'bgfx'){
-    body += '<div class="lyr-subrow" data-lsub="bgfx"><span>背景特效款</span><select data-lsel="bgFxStyle" data-lscope="' + scope + '">' + layerFxOptionsHtml('wmp_bars_waves', true) + '</select></div>'
+    body += '<div class="lyr-subrow" data-lsub="bgfx"><span>背景特效款</span><select data-lsel="bgFxStyle" data-lscope="' + scope + '">' + layerFxOptionsHtml('wmp_bars_waves', true, 'bg') + '</select></div>'
       + '<div class="lyr-subrow" data-lsub="bgfx"><span>特效不透明度</span><input type="range" min="10" max="100" value="70" data-lrng="bgFxAlpha" data-lscope="' + scope + '"><b data-lval="bgFxAlpha"></b></div>'
       + '<div class="lyr-subrow" data-lsub="bgfx"><span>MV 融合方式</span><select data-lsel="bgBlend" data-lscope="' + scope + '">' + bgFxBlendOptionsHtml('screen') + '</select></div>';
   } else {
-    body += '<div class="lyr-subrow" data-lsub="ring"><span>外圈特效款</span><select data-lsel="ringStyle" data-lscope="' + scope + '">' + layerFxOptionsHtml('wmp_bars_waves', true) + '</select></div>'
+    body += '<div class="lyr-subrow" data-lsub="ring"><span>外圈特效款</span><select data-lsel="ringStyle" data-lscope="' + scope + '">' + layerFxOptionsHtml('wmp_bars_waves', true, 'ring') + '</select></div>'
       + '<div class="lyr-subrow" data-lsub="ring"><span>律动长度</span><input type="range" min="12" max="90" value="36" data-lrng="ringLen" data-lscope="' + scope + '"><b data-lval="ringLen"></b></div>';
   }
   body += '</div>';
@@ -20575,29 +20609,48 @@ function applyLook(){
   ensureFxLoop();
 }
 function fxPopulateArtSelects(){
-  const fill = (el, allowOff) => {
+  /* W86：环绕类下拉只建环绕白名单（+ off / auto_mix / 当前旧值兼容项）；所有列表共用同一份白名单。 */
+  const ensureCur = (el, cur) => {
+    if (!cur || cur === 'off' || cur === 'auto_mix') return;
+    let has = false;
+    for (let i = 0; i < el.options.length; i++){ if (el.options[i].value === cur){ has = true; break; } }
+    if (has) return;
+    const og = document.createElement('optgroup'); og.label = '当前款（兼容旧值）'; og.setAttribute('data-legacy-cur', '1');
+    const op = document.createElement('option'); op.value = cur; op.textContent = fxRingName(cur) + '（当前）';
+    og.appendChild(op); el.appendChild(og);
+  };
+  const fill = (el, allowOff, kind) => {
     if (!el) return;
     const cur = el.value;
-    const keys = Object.keys(FX_NAMES).filter(k => allowOff || k !== 'off');
     if (!el.dataset.built){
-      if (keys.indexOf('off') < 0) keys.unshift('off');
-      /* W64：分组统一取 fxCats()（与图层面板 layerFxOptionsHtml 同一份分类表），不再按 id 前缀临时分组 */
-      const groups = fxCats().map(c => [c.label, k => c.ids.indexOf(k) >= 0]);
-      let html = keys.indexOf('off') >= 0 ? '<option value="off">' + esc(FX_NAMES.off) + '</option>' : '';
-      if (keys.indexOf('auto_mix') >= 0) html += '<option value="auto_mix">' + esc(FX_NAMES.auto_mix) + '</option>';
-      for (const [label, pred] of groups){
-        const ks = keys.filter(k => k !== 'off' && k !== 'auto_mix' && pred(k));
-        if (!ks.length) continue;
-        html += '<optgroup label="' + esc(label) + '">' + ks.map(k => '<option value="' + esc(k) + '">' + esc(FX_NAMES[k]) + '</option>').join('') + '</optgroup>';
+      let html;
+      if (kind === 'ring'){
+        html = '<option value="off">' + esc(FX_NAMES.off) + '</option>' + fxRingOptionsHtml('', false);
+      } else {
+        const keys = Object.keys(FX_NAMES).filter(k => allowOff || k !== 'off');
+        if (keys.indexOf('off') < 0) keys.unshift('off');
+        /* W64：分组统一取 fxCats()（与图层面板 layerFxOptionsHtml 同一份分类表），不再按 id 前缀临时分组 */
+        const groups = fxCats().map(c => [c.label, k => c.ids.indexOf(k) >= 0]);
+        html = keys.indexOf('off') >= 0 ? '<option value="off">' + esc(FX_NAMES.off) + '</option>' : '';
+        if (keys.indexOf('auto_mix') >= 0) html += '<option value="auto_mix">' + esc(FX_NAMES.auto_mix) + '</option>';
+        for (const [label, pred] of groups){
+          const ks = keys.filter(k => k !== 'off' && k !== 'auto_mix' && pred(k));
+          if (!ks.length) continue;
+          html += '<optgroup label="' + esc(label) + '">' + ks.map(k => '<option value="' + esc(k) + '">' + esc(FX_NAMES[k]) + '</option>').join('') + '</optgroup>';
+        }
+        html += fxLightRingGroupHtml('');
       }
       el.innerHTML = html;
       el.dataset.built = '1';
+      el.dataset.builtKind = kind || 'bg';
     }
-    if (keys.indexOf(cur) >= 0) el.value = cur;
+    if (cur) ensureCur(el, cur);
+    if (cur) el.value = cur;
+    if (cur && el.value !== cur) el.value = cur;
   };
-  fill($('#selFxStyle'), true);
-  fill($('#selStageArt'), false);
-  fill($('#fxStageArtSel'), false);
+  fill($('#selFxStyle'), true, 'ring');
+  fill($('#selStageArt'), false, 'ring');
+  fill($('#fxStageArtSel'), false, 'ring');
   const syncVal = (id, v) => { const el = $('#' + id); if (el) el.value = v; };
   syncVal('selFxStyle', fxStyle);
   syncVal('selStageArt', fxStageArt); syncVal('fxStageArtSel', fxStageArt);
@@ -25012,6 +25065,10 @@ function hslToRgbArr(h, s, l){
 function drawRingOn(ctx, cx, cy, inner, maxLen, bins, t, style, pulse, coverHalf, coverShape, cornerR, budgetR, isStage){
   /* W63 统一环绕：首页 / 全屏 / K 歌共用本函数（全屏 drawStageFx 也走这里），同一套拍点步进与情绪色 fxPal */
   fxShowStep(bins, t);
+  if (style === 'auto_mix'){
+    const _R = (typeof fxRingIds === 'function') ? fxRingIds() : ['mc_ring'];
+    return drawRingOn(ctx, cx, cy, inner, maxLen, bins, t, _R[Math.floor(t / 10) % _R.length], pulse, coverHalf, coverShape, cornerR, budgetR, isStage);
+  }
   const _rq = (window.__bmAnim && typeof window.__bmAnim.ringScale === 'function') ? window.__bmAnim.ringScale() : 1;
   if (typeof FX_SHOW_STYLES !== 'undefined' && FX_SHOW_STYLES[style]){
     fxShowDrawCircle(ctx, cx, cy, inner, maxLen, style, !!isStage, bins, coverHalf, coverShape, cornerR, budgetR);
@@ -69818,7 +69875,7 @@ html body #bmW10SetPanel .w10-pholder{
      - 已保存的 auto_mix 迁移成固定款（外圈→wmp_bars_waves，背景→ncs_neon），并同步下拉与内存状态；
      - 之后在任何下拉里再选 auto_mix 都会被拦下改成固定款；选项文案不再提示 20 秒轮换。
      ====================================================================== */
-  var AUTO_FIX = { ringStyle: 'wmp_bars_waves', bgFxStyle: 'ncs_neon', style: 'wmp_bars_waves', stage_art: 'wmp_bars_waves' };
+  var AUTO_FIX = { ringStyle: 'mc_ring', bgFxStyle: 'ncs_neon', style: 'mc_ring', stage_art: 'mc_ring' };
   function rewriteAutoMixOptionLabels(){
     qsa('select option[value="auto_mix"]').forEach(function(opt){
       var nt = '精选与经典（自动轮换已取消，固定精选款）';
@@ -145187,9 +145244,9 @@ html body.w73-hover-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#s
   }
 
   /* ------------------------------ 面板 HTML ------------------------------ */
-  function fxOptsHtml(cur, allowAuto){
-    try{ var api = window.__bmLayers; if (api && api.fxOptionsHtml) return api.fxOptionsHtml(cur || '', !!allowAuto); }catch(e){}
-    try{ if (typeof window.layerFxOptionsHtml === 'function') return window.layerFxOptionsHtml(cur || '', !!allowAuto); }catch(e){}
+  function fxOptsHtml(cur, allowAuto, kind){
+    try{ var api = window.__bmLayers; if (api && api.fxOptionsHtml) return api.fxOptionsHtml(cur || '', !!allowAuto, kind); }catch(e){}
+    try{ if (typeof window.layerFxOptionsHtml === 'function') return window.layerFxOptionsHtml(cur || '', !!allowAuto, kind); }catch(e){}
     var h = allowAuto ? '<option value="auto_mix">自动轮换（每 20 秒换一款）</option>' : '';
     try{
       var api2 = window.__bmLayers;
@@ -145294,7 +145351,7 @@ html body.w73-hover-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#s
       +       '<div class="w73-sec-h"><span class="w73-layer">L2</span><span class="w73-sec-t">背景特效</span><span class="w73-sec-d">#bgFx（首页）/ #fxBgArtCanvas（K歌）</span></div>'
       +       '<div class="w73-sec-b">'
       +         rowSw('bgFxOn', '启用背景特效')
-      +         '<div class="w73-row"><label class="w73-row-l" for="w73CtlBgFxStyle">款式</label><select class="w73-sel" id="w73CtlBgFxStyle" data-w73-ctl="bgFxStyle" aria-label="背景特效款式">' + fxOptsHtml('', false) + '</select></div>'
+      +         '<div class="w73-row"><label class="w73-row-l" for="w73CtlBgFxStyle">款式</label><select class="w73-sel" id="w73CtlBgFxStyle" data-w73-ctl="bgFxStyle" aria-label="背景特效款式">' + fxOptsHtml('', false, 'bg') + '</select></div>'
       +         rowRange('bgFxAlpha', '浓度', 10, 100, 1, '%', 'w73CtlBgFxAlpha')
       +         '<div class="w73-row"><label class="w73-row-l" for="w73CtlBgBlend">混合模式</label><select class="w73-sel" id="w73CtlBgBlend" data-w73-ctl="bgBlend" aria-label="混合模式">' + blendOptsHtml('') + '</select></div>'
       +         '<div class="w73-note">写 <code>' + 'layers_main' + '</code>/<code>layers_fx</code> 的 <code>bgFxOn / bgFxStyle / bgFxAlpha / bgBlend</code>；混合模式仅在引擎真正支持的 6 种（screen / difference / exclusion / lighten / overlay / normal）中选。</div>'
@@ -145305,7 +145362,7 @@ html body.w73-hover-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#s
       +       '<div class="w73-sec-h"><span class="w73-layer">L3</span><span class="w73-sec-t">环绕频谱特效</span><span class="w73-sec-d">#coverFx（首页）/ #fxCanvas（K歌）</span></div>'
       +       '<div class="w73-sec-b">'
       +         rowSw('ringOn', '启用环绕特效')
-      +         '<div class="w73-row"><label class="w73-row-l" for="w73CtlRingStyle">款式</label><select class="w73-sel" id="w73CtlRingStyle" data-w73-ctl="ringStyle" aria-label="环绕特效款式">' + fxOptsHtml('', true) + '</select></div>'
+      +         '<div class="w73-row"><label class="w73-row-l" for="w73CtlRingStyle">款式</label><select class="w73-sel" id="w73CtlRingStyle" data-w73-ctl="ringStyle" aria-label="环绕特效款式">' + fxOptsHtml('', true, 'ring') + '</select></div>'
       +         rowRange('ringLen', '律动长度', 12, 90, 1, '', 'w73CtlRingLen')
       +         '<div class="w73-note">环绕款式下拉列出引擎 <code>FX_NAMES</code> 全部真正可绘制的款式（首页 <code>drawRingOn</code> 与 K歌 <code>drawStageFx</code> 均支持全量，并不限于旧面板白名单 13 款）。</div>'
       +       '</div>'
