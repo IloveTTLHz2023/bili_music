@@ -150,7 +150,7 @@ _CREDIT_RE = re.compile(
     r'.*(?:本字幕由|AI语音识别|AI技术生成|智能字幕由|字幕志愿者|感谢.*字幕|请订阅|点赞.*关注).*$', re.I)
 # W79-LongMix：结构式制作名单增强判定（真实 1689 行 35/35 命中、0 误伤；保留「吉他声/许可」等真唱词）
 _CREDIT_ROLE_EXT_RE = re.compile(
-    r'原唱|原曲|翻唱|填词|作词|作曲|谱曲|词曲|编曲|制作|音乐总监|音响总监|舞台总监|总监|监制|'
+    r'原唱|原曲|翻唱|填词|作词|作曲|谱曲|词曲|编曲|制作|音乐总监|音响总监|舞台总监|总监|监制|监棚|录音棚|录音室|录音师|'
     r'出品|发行|混音|母带|录音|音频编辑|打击乐|弹拨儿|和音|合音|和声|PGM|Program|Programming|'
     r'吉他|贝斯|鼓|键盘|钢琴|弦乐|笛子|二胡|古筝|统筹|企划|宣推|宣传|舞美|舞蹈|灯光|摄影|主唱|'
     r'艺人经纪|厂牌|专辑介绍|特别支持|特别鸣谢|鸣谢|字幕|翻译|版权|未经许可|许可|调教|故事背景|'
@@ -166,7 +166,8 @@ def _is_credit_line_enh(txt):
     if m and (_CREDIT_ROLE_EXT_RE.search(m.group(1))
               or re.fullmatch(r'[A-Za-z][A-Za-z0-9 /&._\-]{0,24}', m.group(1))):
         return True
-    return bool(re.search(r'(?:本字幕由|AI语音识别|AI技术生成|未经著作权人许可|all rights reserved)', t, re.I))
+    return bool(re.search(r'(?:本字幕由|AI语音识别|AI技术生成|未经著作权人许可|all rights reserved|'
+                          r'本(?:音乐)?作品.*(?:授权|著作权|版权)|正版授权|词曲著作权|未经授权|请勿.{0,6}翻唱|授权.{0,4}平台)', t, re.I))
 
 
 _JUNK_TRACK_RE = re.compile(
@@ -1669,6 +1670,7 @@ class LongMixScheduler:
             self.asr_chars.extend(list(d['chars']))
         if d.get('lang'):
             self.asr_lang = str(d.get('lang'))
+        self._asr_platform = (str(d.get('source') or '') == 'bili_ai_sub_asr')
         self._add_range(0.0, cov)
         if not self.done:
             self._refresh_segments()
@@ -2244,14 +2246,18 @@ class LongMixScheduler:
 
     # ---------- 对齐参数 / 连唱拆分 ----------
     def _align_opts(self):
+        _plat = bool(getattr(self, '_asr_platform', False))
         return {
             'allow_scale': bool(self.cfg['allow_scale']) and self.tier != 'survival',
             'scale_range': tuple(self.cfg['align_scale_range']),
-            'match_sim': float(self.cfg['align_match_sim']),
+            # W84：B站平台AI字幕作为证据时文本噪声大（同音错字多），降低相似/覆盖率门槛，
+            # 仍要求至少 2 个可靠锚点并只截取命中区间，以保留原词并定位实际被唱的片段。
+            'match_sim': (0.50 if _plat else float(self.cfg['align_match_sim'])),
             'min_matched': int(self.cfg['align_min_matched']),
-            'min_ratio': float(self.cfg['align_min_ratio']),
+            'min_ratio': (0.08 if _plat else float(self.cfg['align_min_ratio'])),
             'min_line_gap': float(self.cfg['min_line_gap']),
-            'fill_interior_asr': bool(self.cfg['align_fill_interior_asr']),
+            # 平台AI字幕噪声大：绝不把其错字当原词插入最终歌词（只用于定位锚点/匹配原词）
+            'fill_interior_asr': (False if _plat else bool(self.cfg['align_fill_interior_asr'])),
         }
 
     def _do_align(self, seg, cand_lines, asr_lines, win_start, win_end, partial):
@@ -3070,22 +3076,26 @@ class LongMixScheduler:
                             _shift = seg_start + 0.4 - float(cand[0][0])
                             _shifted = [[round(float(t) + _shift, 2), txt] for t, txt in cand]
                             _shifted = [x for x in _shifted if seg_start - 0.5 <= x[0] <= seg_end + 0.5]
-                            if len(_shifted) >= max(3, int(len(cand) * 0.5)):
+                            if len(_shifted) >= 3:
                                 lines = _shifted
                                 seg['timed_shift'] = True
                                 _used_shift = True
                         except Exception:
                             _used_shift = False
                     if not _used_shift:
-                        # W79-LongMix：对齐失败时用真实 ASR 实证行（时间对得上），避免把候选原词硬铺满整窗
-                        asr_clean = clean_asr_lines(asr_lines, seg_start, seg_end,
-                                                    {'min_line_gap': float(self.cfg['min_line_gap'])})
-                        if len(asr_clean) >= 3:
-                            lines = asr_clean
-                            source = source or 'asr_fallback'
-                            seg['asr_only'] = True
-                        else:
+                        if self.timed_fixed:
+                            # 有精确分段起点：保留原词文本，比例铺在精确段内；绝不把B站AI错字当最终歌词
                             lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
+                        else:
+                            # 非精确时间轴：对齐失败时用真实 ASR 实证行，避免把候选原词硬铺满整窗
+                            asr_clean = clean_asr_lines(asr_lines, seg_start, seg_end,
+                                                        {'min_line_gap': float(self.cfg['min_line_gap'])})
+                            if len(asr_clean) >= 3:
+                                lines = asr_clean
+                                source = source or 'asr_fallback'
+                                seg['asr_only'] = True
+                            else:
+                                lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
                     info = fit
                     low = True
                     self.timeline_suspect = True
@@ -3928,6 +3938,27 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                     cov = max(_fnum(x[0]) for x in d['lines'] if x) + 2.0
                 return {'lines': d.get('lines') or [], 'chars': d.get('chars') or [],
                         'covered_to': cov, 'lang': d.get('lang') or ''}
+        except Exception:
+            pass
+        # W84：无本地 ASR 缓存时，借用 B站平台 AI 字幕（含真实人声时间轴）作为“唱到哪些句”的证据；
+        # 仅用于把候选原词对齐到本段真实演唱片段（最终歌词文本仍用原词，不直接输出 AI 错字）。
+        try:
+            import lyrics as _lyr_bili
+            _sub = _lyr_bili._fetch_bili_subtitle(it, 'orig')
+            _lines = (_sub or {}).get('lines') if isinstance(_sub, dict) else None
+            if isinstance(_lines, list) and len(_lines) >= 6:
+                _norm = []
+                _maxe = 0.0
+                for _x in _lines:
+                    if isinstance(_x, (list, tuple)) and len(_x) >= 2:
+                        _t0 = _fnum(_x[0], -1.0)
+                        if _t0 < 0: continue
+                        _te = _fnum(_x[2], 0.0) if len(_x) >= 3 else (_t0 + _est_line_dur(str(_x[1])))
+                        if _te <= _t0: _te = _t0 + _est_line_dur(str(_x[1]))
+                        _norm.append([round(_t0, 2), str(_x[1] or '').strip(), round(_te, 2)])
+                        if _te > _maxe: _maxe = _te
+                if len(_norm) >= 6:
+                    return {'lines': _norm, 'chars': [], 'covered_to': _fnum((it or {}).get('page_duration') or (it or {}).get('duration'), 0.0) or _maxe, 'lang': str((_sub or {}).get('lan_doc') or 'zh'), 'source': 'bili_ai_sub_asr'}
         except Exception:
             pass
         return None
