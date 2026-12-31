@@ -120,7 +120,8 @@ bili_music/
 │  ├─ platform/             # 硬件检测、便携包、监控等平台能力
 │  └─ server/               # 服务与 API 模块
 ├─ *.py                     # 仍留在根目录的入口/重模块 + 兼容 shim
-├─ docs/                    # 架构、歌词来源、维护计划、状态说明
+├─ tools/                   # 构建/发布辅助脚本（build_exe / pack_release）
+├─ docs/                    # 架构、歌词来源、维护计划、状态说明、结构重整进度
 ├─ tests/                   # 离线自检
 ├─ requirements.txt
 ├─ CHANGELOG.md             # 版本更新日志
@@ -130,7 +131,7 @@ bili_music/
 
 > 说明：第一阶段先把不依赖 `__file__`、动态导入且不会被作为脚本直接执行的 31 个模块移入 `bili_music/<domain>/`，根目录保留同名兼容 shim，旧 `import xxx` 写法保持不变；依赖 `__file__` 的路径敏感模块、CLI 入口与超大历史模块暂留根目录，后续按依赖图逐步迁移。完整拆分仍在进行中。
 
-完整模块关系见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，歌词来源与引用见 [docs/SOURCES_AND_REFERENCES.md](docs/SOURCES_AND_REFERENCES.md)。
+结构重整进度见 [docs/REFACTOR_PROGRESS.md](docs/REFACTOR_PROGRESS.md)；完整模块关系见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，歌词来源与引用见 [docs/SOURCES_AND_REFERENCES.md](docs/SOURCES_AND_REFERENCES.md)。
 
 ---
 
