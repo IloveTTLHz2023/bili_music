@@ -70,7 +70,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 MODULE_VERSION = "aiab-2.2"
 
-_MOD_DIR = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    _MOD_DIR = _paths.project_root()
+except Exception:
+    _MOD_DIR = os.path.dirname(os.path.abspath(__file__))
 _LOCK = threading.RLock()
 
 MODELS_DIR = os.environ.get("BM_AI_MODELS_DIR") or r"D:\AI\models_small"

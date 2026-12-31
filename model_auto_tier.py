@@ -22,7 +22,11 @@ import time
 import urllib.request
 from typing import Any, Dict, List, Optional
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    BASE = _paths.project_root()
+except Exception:
+    BASE = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(BASE, 'model_tier_state.json')
 SCORES_PATH = os.path.join(BASE, 'model_tier_mcp_scores.json')
 SUBSET_CFG_PATH = os.path.join(BASE, 'lyric_llm_subset_cfg.json')

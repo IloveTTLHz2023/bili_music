@@ -39,7 +39,11 @@ import threading
 import time
 
 VERSION = "w56-skill-router-2.0.0"
-_MOD_DIR = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    _MOD_DIR = _paths.resource_root()
+except Exception:
+    _MOD_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SCENES = ("lyric", "playlist", "playback", "ui", "settings", "ai", "chat", "multimodal")
 TASKS = ("console_route", "lyric_select", "lyric_align", "lyric_proofread",

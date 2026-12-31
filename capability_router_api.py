@@ -55,7 +55,11 @@ MODULE_VERSION = "w56-router-1.0"
 CATALOG_VERSION = "w56-1.0"
 CACHE_VER = "w56-cat-1"
 _ROUTER_FLAG = "BM_W56_ROUTER"
-_MOD_DIR = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    _MOD_DIR = _paths.project_root()
+except Exception:
+    _MOD_DIR = os.path.dirname(os.path.abspath(__file__))
 _LOCK = threading.RLock()
 _HW_CACHE: Dict[str, Any] = {"at": 0.0, "hw": None}
 _INV_CACHE: Dict[str, Any] = {"at": 0.0, "data": None}

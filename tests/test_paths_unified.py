@@ -66,6 +66,25 @@ class PathsUnifiedTest(unittest.TestCase):
         self.assertEqual(os.path.normcase(os.path.abspath(asr_worker.HERE)),
                          os.path.normcase(os.path.abspath(paths.resource_root())))
 
+    def test_w88_migrated_module_dirs_round3(self):
+        """W88 第 3 小步：ai_ability_api/capability_router_api/skill_router/daily_job/model_auto_tier 目录常量统一。"""
+        import paths
+        import ai_ability_api
+        import capability_router_api
+        import skill_router
+        import daily_job
+        import model_auto_tier
+        self.assertEqual(os.path.normcase(os.path.abspath(ai_ability_api._MOD_DIR)),
+                         os.path.normcase(os.path.abspath(paths.project_root())))
+        self.assertEqual(os.path.normcase(os.path.abspath(capability_router_api._MOD_DIR)),
+                         os.path.normcase(os.path.abspath(paths.project_root())))
+        self.assertEqual(os.path.normcase(os.path.abspath(skill_router._MOD_DIR)),
+                         os.path.normcase(os.path.abspath(paths.resource_root())))
+        self.assertEqual(os.path.normcase(os.path.abspath(daily_job.BASE)),
+                         os.path.normcase(os.path.abspath(paths.project_root())))
+        self.assertEqual(os.path.normcase(os.path.abspath(model_auto_tier.BASE)),
+                         os.path.normcase(os.path.abspath(paths.project_root())))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -11,7 +11,11 @@ import time
 import socket
 import urllib.request
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    BASE = _paths.project_root()
+except Exception:
+    BASE = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(BASE, 'daily_job.log')
 PORT_FILE = os.path.join(BASE, 'port.txt')
 APP = os.path.join(BASE, 'app.py')
