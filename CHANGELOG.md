@@ -4,6 +4,15 @@
 
 ## Unreleased
 
+### 2027-01-01 W92：长/短多曲串烧专项治理（子代理第 3 期）——书名号计数、弹幕名过滤、头部空洞守卫；38 串烧 full/excerpt 实测对照
+- **样本集 19 key**（`runs/w92/sample_set.json`）：长串烧-剪辑拼接 3（含 kpop 韩语）、长串烧-完整串播 9（中/日/粤）、短 mashup 4、语言补充 3（粤/韩），覆盖中/日/韩/英/粤五种语言。
+- **根因 top3 与通用修复**（均有真实数据重放对照 + 单测，备份 `*.bak_before_w92_medleyfix_20270101`）：
+  1. **F1 `medley_router.parse_claimed_count`**：书名号串烧标题（如《A》《B》《C》…）无「N首」字样时解析不出段数 → 走旧版单曲硬铺（10 首古风串烧 recall 0.027，整份缓存只是第一首线性拉伸）。修复：书名号计数兜底（null→10）。接入 `compilation.py`。
+  2. **F2 弹幕吐槽名过滤**：kpop 30 首串烧的 11 个段落名全是「纯路人刷到了」类弹幕 → 选源必失败。修复：compilation 与 long_mix_lyric 双层过滤弹幕吐槽名。
+  3. **F3 `LongMixScheduler._guard_head_gap`**：评论区歌单无时间轴 → 头部 240s 整块无词（79% 缺句）。修复：收尾头部空洞守卫，补回实证可唱段（kpop 案例补 56 行；已覆盖时零影响）。
+- **38 串烧档位实测对照（`BV1CGZxBpEpX`）**：full 档（用户选定）重生成 1284 句 / ASR 召回 0.588 / 支持 0.813；W87 excerpt 档离线 1463 句 / 0.846——**full 档本次实测劣于 excerpt 档**（V1 的 1740 依赖当日选源状态不可复现；风筝/不染/炫境/天若有情等 10 段召回 <0.4，这些段 excerpt 档曾修到 0.74~0.86）。档位选择留待用户决定（`BM_LONGMIX_LYRIC_MODE` 环境变量，启动脚本已带 `full`）。
+- **测试**：unittest 27 OK（新增 `tests/test_w92_medley_fixes.py` 12 例）、5/5、13/13、5/5。未重启服务、未写任何歌词缓存（除 38 串烧由主代理触发的重生成）。
+
 ### 2026-12-31 W91：动次打次卡顿修复 + 「跟歌曲节拍 / 跟低音」双模式；歌词线 AIZO 选源修复 + 38 首串烧 `lyric_mode` 回退开关
 - **动次打次性能修复（`static/player/bmCoverFxW21Js.js`，备份 `*.bak_before_w91_perf_20261231`）**
   - 删除被覆盖的历史重复 `installBeatEvents`/`init` 死代码块（约 1.4KB 每次加载白跑的重复监听器注册）。

@@ -184,7 +184,10 @@ _JUNK_TRACK_META_RE = re.compile(
     r'@|总结一下|视频总结|全文总结|听歌识曲|提取图片|笑点解析|课代表|传送门|本家|请标注|壁纸文件|手机/PC|'
     r'迟到的|神了|封神|佩服|铁人大军|工具人|程序员|小助理|识片酱|沈阳美食家|StarZ|星崽|木几萌|'
     r'^\s*歌词\s*[:：]|歌词\s*[:：]\s*$|^\s*作\s*者\s*[:：]|^\s*名称\s*[:：]|^\s*封面|^\s*素材|^\s*模板|'
-    r'！{2,}|！\?|\?{2,}…{2,}|歌单模板|素材来源|背景素材', re.I)
+    r'！{2,}|！\?|\?{2,}…{2,}|歌单模板|素材来源|背景素材|'
+    # W92：弹幕吐槽型伪歌名（评论区歌单），防止拿吐槽当歌名去选源（选源必失败→段级塌方）
+    r'没看懂|横线|歌好多|好像还听过|这是啥歌|什么情况|刷到|路人|弹幕|'
+    r'听过\s*$|什么歌|啥歌|哪首|求.{0,4}歌名', re.I)
 
 
 def _is_junk_track_name(nm):
@@ -3436,11 +3439,59 @@ class LongMixScheduler:
                 return True
         return False
 
+    def _guard_head_gap(self, min_gap=30.0):
+        """W92 收尾守卫（缺句治理）：若 ASR 有明确唱段、但首段/首行歌词之前有大空洞
+        （如评论区歌单比例定位把开头 0~240s 整块丢了），用头部 ASR 实证行兜底补一段，
+        避免「整块开头无词」。只补明显空洞（>min_gap 秒），正常结果零影响。
+        返回补入行数（0=未触发）。"""
+        if not getattr(self, 'asr_lines', None) or not getattr(self, 'segments', None):
+            return 0
+        song_segs = [s for s in self.segments if s.get('kind', 'song') == 'song']
+        if not song_segs:
+            return 0
+        first_start = min(float(s.get('start') or 0.0) for s in song_segs)
+        if first_start < min_gap:
+            return 0
+        head_raw = [x for x in self.asr_lines if float(x[0]) < first_start - 2.0]
+        if not head_raw:
+            return 0
+        head_lines = clean_asr_lines(head_raw, 0.0, first_start,
+                                     {'min_line_gap': float(self.cfg.get('min_line_gap', 0.2))})
+        if len(head_lines) < 4:
+            return 0
+        covered = len([l for l in self.lines if float(l[0]) < first_start + 0.5])
+        if covered >= max(3, int(len(head_lines) * 0.5)):
+            return 0
+        seg = self._new_segment(head_lines[0][0], first_start, True)
+        seg['asr_only'] = True
+        seg['low_confidence'] = True
+        seg['status'] = 'done'
+        seg['finalized'] = True
+        seg['source'] = 'asr_fallback'
+        seg['error'] = '头部空洞守卫：ASR 实证补洞'
+        seg['lines'] = [[round(float(t), 2), str(tx)] for t, tx in head_lines][:400]
+        seg['lines_count'] = len(seg['lines'])
+        added = self._append_lines(seg['lines'])
+        if not added:
+            return 0
+        self.segments.append(seg)
+        self._reindex_segments()
+        self.stats['asr_only_segments'] = int(self.stats.get('asr_only_segments') or 0) + 1
+        self.stats['low_confidence_segments'] = int(self.stats.get('low_confidence_segments') or 0) + 1
+        self.stats['head_gap_repaired'] = len(added)
+        self._emit({'type': 'long_mix_head_gap_repaired', 'lines': len(added),
+                    'from': round(float(seg['lines'][0][0]), 2), 'to': round(first_start, 2)})
+        return len(added)
+
     def _finish(self):
         if self.done:
             return
         self.done = True
         self.done_at = self._now()
+        try:
+            self._guard_head_gap()
+        except Exception:
+            pass
         self._publish()
         wall = max(1e-6, self.done_at - self.started_at)
         self.stats['done_wall'] = round(wall, 3)

@@ -57,6 +57,13 @@ def parse_claimed_count(title):
             continue
         if 2 <= n <= 300 and (best is None or n > best):
             best = n
+    # W92：书名号串烧标题（《A》《B》《C》… ≥2 个书名号歌名）→ 数量=书名号个数。
+    # 该类标题（如「《鸳鸯戏》《探故知》《琵琶行》…」）没有「N 首」字样，
+    # 不解析会让长串烧退化为普通剪辑/单曲流程（案例 BV1C5gf6PE7X 曾被单曲硬铺）。
+    books = re.findall(r'《[^《》]{1,40}》', str(title or ''))
+    uniq_books = {b.strip('《》') for b in books if b.strip('《》')}
+    if len(uniq_books) >= 2 and (best is None or len(uniq_books) > best):
+        best = min(300, len(uniq_books))
     return best
 
 
