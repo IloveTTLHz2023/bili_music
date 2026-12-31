@@ -30,6 +30,13 @@ except Exception:
 STATE_PATH = os.path.join(BASE, 'model_tier_state.json')
 SCORES_PATH = os.path.join(BASE, 'model_tier_mcp_scores.json')
 SUBSET_CFG_PATH = os.path.join(BASE, 'lyric_llm_subset_cfg.json')
+# W93D 懒加载：非驻留模型闲置自动卸载配置（低频调用，默认 20 分钟闲置即回收）
+LAZY_CFG_PATH = os.path.join(BASE, 'lazy_model_cfg.json')
+LAZY_CFG_DEFAULTS: Dict[str, Any] = {
+    'enabled': True,           # 总开关
+    'idle_ttl_min': 20.0,      # 闲置多少分钟后回收非驻留 llama-server
+    'check_interval_sec': 60,  # 守护线程巡检间隔
+}
 LLAMA_EXE = r'D:\AI\llama12974\llama-server.exe'
 MODEL_DIRS = [r'D:\AI\models_small', r'D:\AI\models_matrix_new']
 PROTECTED_PORTS = (18205, 18206, 8091)
@@ -494,6 +501,7 @@ def ensure_llm_running(key: str, wait_s: float = 75.0, backend: Optional[str] = 
     port = int(t['port'])
     rb0 = resolve_backend(backend)
     if _tcp_open(port, 0.3):
+        record_tier_usage(t['key'])
         return {'ok': True, 'id': t['pid'], 'port': port, 'already_running': True,
                 'backend': rb0.get('effective') or '',
                 'note': '端口 %d 已在监听，直接复用（未重复启动进程）' % port}
@@ -573,6 +581,8 @@ def ensure_llm_running(key: str, wait_s: float = 75.0, backend: Optional[str] = 
                 'note': '等待模型就绪超时（%ds，%s）' % (int(wait_use), rb_use.get('label') or eff)}
 
     r = _spawn(rb0, wait_s)
+    if r.get('ok'):
+        record_tier_usage(key)
     if (not r.get('ok')) and allow_cpu_degrade and str(rb0.get('effective')) != 'cpu':
         cpu_exe = _find_exe_for('cpu')
         if cpu_exe:
@@ -581,6 +591,7 @@ def ensure_llm_running(key: str, wait_s: float = 75.0, backend: Optional[str] = 
                            'label': _BACKEND_LABELS.get('cpu', 'CPU')})
             r_cpu = _spawn(rb_cpu, min(float(wait_s), 90.0))
             if r_cpu.get('ok'):
+                record_tier_usage(key)
                 r_cpu['degraded'] = 'gpu_to_cpu'
                 r_cpu['degrade_reason'] = '显卡后端（%s）启动失败：%s' % (
                     rb0.get('label') or rb0.get('effective'), (r.get('note') or r.get('error') or '')[:140])
@@ -1322,3 +1333,268 @@ def get_job(job_id: str = '') -> Dict[str, Any]:
         return {'ok': True, 'job': running[0]}
     recent = sorted(_JOBS.values(), key=lambda x: x.get('started_at') or 0, reverse=True)
     return {'ok': True, 'job': recent[0] if recent else None}
+
+
+# ============================================================================
+# W93D 懒加载：非驻留本地模型「闲置自动卸载」
+# 设计边界（与模块头部一致）：
+# - 只回收本模块登记过（state.managed_pids）、命令行核实为对应 llama-server 的
+#   非驻留档进程；18205/18206（1B/1.7B 驻留）与 8091 永不触碰。
+# - 不确定的一律不动：PID 核实失败 / 从未记录使用时间 / 模型缺失 → 跳过本巡检。
+# - 可一键关闭（lazy_model_cfg.json: {"enabled": false}），行为完全可回退。
+# ============================================================================
+
+_LAZY_LOCK = threading.Lock()
+_LAST_USED: Dict[str, float] = {}   # tier key -> 最后一次确认使用的 monotonic 时间
+_REAPER_THREAD: Optional[threading.Thread] = None
+_REAPER_STOP = threading.Event()
+
+
+def _coerce_bool(v: Any, default: bool = True) -> bool:
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)):
+        return bool(v)
+    if isinstance(v, str):
+        return v.strip().lower() in ('1', 'true', 'yes', 'on', 'y', '开')
+    return default
+
+
+def _coerce_float(v: Any, default: float, floor: float) -> float:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return float(default)
+    return max(float(floor), f)
+
+
+def _coerce_int(v: Any, default: int, floor: int) -> int:
+    try:
+        n = int(float(v))
+    except (TypeError, ValueError):
+        return int(default)
+    return max(int(floor), n)
+
+
+def load_lazy_cfg(path: Optional[str] = None) -> Dict[str, Any]:
+    """读取懒加载配置（缺失/损坏时回退默认值；字段做类型收敛与下限钳制）。"""
+    p = str(path or LAZY_CFG_PATH)
+    raw = _read_json(p, {}) or {}
+    if not isinstance(raw, dict):
+        raw = {}
+    merged = dict(LAZY_CFG_DEFAULTS)
+    merged.update({k: raw[k] for k in LAZY_CFG_DEFAULTS if k in raw})
+    cfg = {
+        'enabled': _coerce_bool(merged.get('enabled'), True),
+        'idle_ttl_min': _coerce_float(merged.get('idle_ttl_min'), LAZY_CFG_DEFAULTS['idle_ttl_min'], 1.0),
+        'check_interval_sec': _coerce_int(merged.get('check_interval_sec'), LAZY_CFG_DEFAULTS['check_interval_sec'], 15),
+    }
+    return cfg
+
+
+def save_lazy_cfg(cfg: Dict[str, Any], path: Optional[str] = None) -> Dict[str, Any]:
+    """合并保存懒加载配置（只覆盖已知键），返回收敛后的配置。"""
+    cur = load_lazy_cfg(path)
+    for k in LAZY_CFG_DEFAULTS:
+        if k in (cfg or {}):
+            cur[k] = cfg[k]
+    out = {
+        'enabled': _coerce_bool(cur.get('enabled'), True),
+        'idle_ttl_min': _coerce_float(cur.get('idle_ttl_min'), 20.0, 1.0),
+        'check_interval_sec': _coerce_int(cur.get('check_interval_sec'), 60, 15),
+    }
+    try:
+        _write_json_atomic(str(path or LAZY_CFG_PATH), out)
+    except Exception:
+        pass
+    return out
+
+
+def record_tier_usage(key: str, now: Optional[float] = None) -> None:
+    """记录某档模型「刚刚被用到」；由 ensure_llm_running 成功路径与外部调用方触发。"""
+    k = str(key or '')
+    if not k:
+        return
+    with _LAZY_LOCK:
+        _LAST_USED[k] = float(now if now is not None else time.time())
+    try:
+        s = load_state()
+        lu = s.setdefault('last_used', {})
+        if lu.get(k) != _LAST_USED[k]:
+            lu[k] = _LAST_USED[k]
+            save_state(s)
+    except Exception:
+        pass
+
+
+def _get_last_used(key: str) -> Optional[float]:
+    with _LAZY_LOCK:
+        v = _LAST_USED.get(str(key))
+        if v is not None:
+            return float(v)
+    s = load_state()
+    try:
+        v = (s.get('last_used') or {}).get(str(key))
+        return float(v) if v else None
+    except Exception:
+        return None
+
+
+def lazy_unload_candidates(now: Optional[float] = None, cfg: Optional[Dict[str, Any]] = None,
+                           tiers: Optional[List[Dict[str, Any]]] = None,
+                           last_used_map: Optional[Dict[str, float]] = None) -> List[Dict[str, Any]]:
+    """纯决策函数（便于单测）：返回「端口在监听 + 已闲置超 TTL + 非驻留」的候选档位。
+
+    决策只看数据，不做任何 IO 副作用；是否真的 kill 由 reap_once 决定。
+    """
+    c = cfg or load_lazy_cfg()
+    now_v = float(now if now is not None else time.time())
+    ttl = float(c.get('idle_ttl_min') or 20.0) * 60.0
+    out: List[Dict[str, Any]] = []
+    for t in (tiers if tiers is not None else _LLM_TIERS):
+        if not t or t.get('resident') or t.get('placeholder'):
+            continue
+        port = int(t.get('port') or 0)
+        if port <= 0 or int(port) in PROTECTED_PORTS:
+            continue
+        if last_used_map is not None:
+            lu = last_used_map.get(str(t.get('key')))
+        else:
+            lu = _get_last_used(str(t.get('key')))
+        if lu is None:
+            continue  # 从未记录使用时间的一律不动（保守）
+        if now_v - float(lu) > ttl:
+            out.append({'key': t['key'], 'pid_id': t['pid'], 'port': port, 'name': t.get('name')})
+    return out
+
+
+def reap_once(now: Optional[float] = None, cfg: Optional[Dict[str, Any]] = None,
+              port_probe: Optional[Any] = None, verify: Optional[Any] = None,
+              kill: Optional[Any] = None, tiers: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """执行一轮闲置回收。注入点便于单测；默认使用真实 TCP 探测 / PID 核实 / taskkill。
+
+    返回 {'enabled', 'stopped': [..], 'skipped': [..]}；任何异常都不外抛。
+    """
+    c = cfg or load_lazy_cfg()
+    res: Dict[str, Any] = {'enabled': bool(c.get('enabled')), 'stopped': [], 'skipped': []}
+    if not c.get('enabled'):
+        return res
+    probe = port_probe if port_probe is not None else _tcp_open
+    verify_fn = verify if verify is not None else _verify_llama_pid_for_port
+    kill_fn = kill if kill is not None else _kill_pid
+    s = load_state()
+    mp = dict(s.get('managed_pids') or {})
+    cand_list = lazy_unload_candidates(now=now, cfg=c, tiers=tiers)
+    cands = {str(c['key']): c for c in cand_list}
+    dirty = False
+    # 先无条件清理登记表里「端口已不在监听」的陈旧 PID（仅限本模块可管理的非驻留档）
+    for k in list(mp.keys()):
+        if str(k) in cands:
+            continue
+        t = tier_by_key(str(k))
+        if t is None or t.get('resident') or t.get('placeholder'):
+            continue
+        port = int(t.get('port') or 0)
+        if port <= 0 or int(port) in PROTECTED_PORTS:
+            continue
+        try:
+            listening = bool(probe(port, 0.25))
+        except Exception:
+            listening = True
+        if not listening:
+            mp.pop(k, None)
+            dirty = True
+            res['skipped'].append('%s: 端口 %d 未监听，清理登记' % (k, port))
+    for key, cnd in cands.items():
+        port = int(cnd['port'])
+        pid = int(mp.get(key) or 0)
+        try:
+            listening = bool(probe(port, 0.25))
+        except Exception:
+            listening = True  # 探测失败按“在监听”处理（保守，不误判）
+        if not listening:
+            if key in mp:
+                mp.pop(key, None)
+                dirty = True
+            res['skipped'].append('%s: 端口 %d 未监听，清理登记' % (key, port))
+            continue
+        if not pid or not verify_fn(pid, port):
+            res['skipped'].append('%s: 端口 %d 在监听但 PID 未登记/核实失败，不动' % (key, port))
+            continue
+        try:
+            ok = bool(kill_fn(pid))
+        except Exception:
+            ok = False
+        if ok:
+            mp.pop(key, None)
+            dirty = True
+            with _LAZY_LOCK:
+                _LAST_USED.pop(key, None)
+            res['stopped'].append('%s（端口 %d，PID %d）' % (cnd.get('name') or key, port, pid))
+            try:
+                app_log_lazy('idle unload: %s port=%d pid=%d' % (key, port, pid))
+            except Exception:
+                pass
+        else:
+            res['skipped'].append('%s: 停止失败，保留登记' % key)
+    if dirty:
+        s['managed_pids'] = mp
+        save_state(s)
+    return res
+
+
+def app_log_lazy(msg: str) -> None:
+    """写一条到 server.log（复用 app.log，失败静默）。"""
+    try:
+        import app as _app
+        _app.log('model_lazy:', msg)
+    except Exception:
+        pass
+
+
+def _kill_pid(pid: int) -> bool:
+    try:
+        r = subprocess.run(['taskkill', '/PID', str(int(pid)), '/F'], capture_output=True, timeout=10)
+        return int(getattr(r, 'returncode', 1) or 1) == 0
+    except Exception:
+        return False
+
+
+def _reaper_loop(cfg_path: Optional[str]) -> None:
+    while not _REAPER_STOP.wait(5.0):
+        try:
+            c = load_lazy_cfg(cfg_path)
+        except Exception:
+            continue
+        try:
+            reap_once(cfg=c)
+        except Exception:
+            pass
+        # 按配置的巡检间隔睡（wait 5s 是为了快速响应 stop）
+        left = float(c.get('check_interval_sec') or 60)
+        while left > 0 and not _REAPER_STOP.wait(min(5.0, left)):
+            left -= 5.0
+
+
+def ensure_reaper_started(cfg_path: Optional[str] = None) -> Dict[str, Any]:
+    """启动闲置回收守护线程（幂等；daemon，不阻塞主服务）。"""
+    global _REAPER_THREAD
+    with _LAZY_LOCK:
+        if _REAPER_THREAD is not None and _REAPER_THREAD.is_alive():
+            return {'ok': True, 'already_running': True}
+        _REAPER_STOP.clear()
+        _REAPER_THREAD = threading.Thread(target=_reaper_loop, args=(cfg_path,),
+                                          name='bm-model-lazy-reaper', daemon=True)
+        _REAPER_THREAD.start()
+        return {'ok': True, 'started': True}
+
+
+def stop_reaper(timeout: float = 2.0) -> None:
+    """停止守护线程（测试/回退用）。"""
+    _REAPER_STOP.set()
+    t = _REAPER_THREAD
+    if t is not None and t.is_alive():
+        try:
+            t.join(timeout=max(0.1, float(timeout)))
+        except Exception:
+            pass

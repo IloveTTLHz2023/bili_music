@@ -2003,6 +2003,50 @@ def _retime_dedupe_store(key, sig, result, now=None):
                                           'result': dict(result)}
 
 
+def _w53_manual_override_call(key, fn, *args, **kwargs):
+    """W53：手动点击生成/选源/打轴等入口统一包装（手动优先级高于固化缓存，但不覆盖固化缓存）。
+
+    在 lyrics 手动覆盖作用域内执行 fn：作用域内 lyrics._write_cache 遇到已固化（confirmed_by_user）/
+    手动对轴（manual_aligned）缓存一律拒绝写入，因此手动生成的新歌词只返回当前会话显示，
+    固化缓存文件原样保留（下次重播仍用原固化歌词）；仅用户再次显式「固化」
+    （/api/lyrics/confirm → lyrics.confirm_lyrics）才覆盖固化缓存。
+    返回结果补 manual_override=True；若本次确有固化缓存被保留，再补 solidified_preserved=True。
+    """
+    k = str(key or '')
+    was_solid = False
+    mo_on = False
+    try:
+        import lyrics as _lyr_mo
+    except Exception:
+        _lyr_mo = None
+    if _lyr_mo is not None and k:
+        try:
+            was_solid = bool(_lyr_mo._is_solidified_cache(_lyr_mo._read_cache(k)))
+        except Exception:
+            was_solid = False
+        try:
+            mo_on = bool(_lyr_mo.manual_override_enter(k))
+        except Exception:
+            mo_on = False
+    try:
+        res = fn(*args, **kwargs)
+    finally:
+        if _lyr_mo is not None and mo_on:
+            try:
+                _lyr_mo.manual_override_exit(k)
+            except Exception:
+                pass
+    if isinstance(res, dict) and k:
+        try:
+            res = dict(res)
+            res['manual_override'] = True
+            if was_solid:
+                res['solidified_preserved'] = True
+        except Exception:
+            pass
+    return res
+
+
 def start_lyric_prefetch(keys):
     """后台单线程串行预热普通歌词缓存（跳过已有合格缓存，不打断前台即时取词）"""
     clean_keys = []
@@ -3970,26 +4014,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if cands_pid:
                     res = lyrmod.get_candidates(item, cands_pid, q=q)
                 elif cand_id:
+                    # W53：手动选候选版本 = 手动点击生成：返回新歌词但不覆盖固化缓存
                     try:
-                        res = lyrmod.get_lyric_by_candidate(item, src, cand_id, q=q)
+                        res = _w53_manual_override_call(key, lyrmod.get_lyric_by_candidate, item, src, cand_id, q=q)
                     except TypeError:
-                        res = lyrmod.get_lyric_by_candidate(item, src, cand_id)
+                        res = _w53_manual_override_call(key, lyrmod.get_lyric_by_candidate, item, src, cand_id)
                 elif do_linewise or do_align:
                     lang_v = (qs.get('lang') or [''])[0].strip()
                     rebuild_v = (qs.get('rebuild') or ['0'])[0] in ('1', 'true', 'yes')
+                    # W53：手动点「对轴/逐句打轴」= 手动生成：返回新时间轴但不覆盖固化缓存
                     if do_linewise:
                         try:
-                            res = lyrmod.linewise_align_current(item, q=q, lang=lang_v or None, rebuild=rebuild_v)
+                            res = _w53_manual_override_call(key, lyrmod.linewise_align_current, item, q=q, lang=lang_v or None, rebuild=rebuild_v)
                         except TypeError:
-                            res = lyrmod.linewise_align_current(item, q=q)
+                            res = _w53_manual_override_call(key, lyrmod.linewise_align_current, item, q=q)
                     else:
                         try:
-                            res = lyrmod.align_current_lyric(item, src=src, q=q, lang=lang_v or None, rebuild=rebuild_v)
+                            res = _w53_manual_override_call(key, lyrmod.align_current_lyric, item, src=src, q=q, lang=lang_v or None, rebuild=rebuild_v)
                         except TypeError:
-                            res = lyrmod.align_current_lyric(item, src=src, q=q)
+                            res = _w53_manual_override_call(key, lyrmod.align_current_lyric, item, src=src, q=q)
                 elif (src or 'auto') in ('', 'auto') and not q:
                     # W24 唯一主流程：普通自动获取、长混剪、多歌混剪、纯音乐保护全部走 lyric_orchestrator.get_unified_lyrics，
                     # 分支互斥、单 key 单任务、缓存优先；不再先跑 smart_lyric 再回退 run_auto_pipeline 造成双跑。
+                    # W53：force=1（用户手动点「重新匹配」）→ manual_override=True：绕过固化锁生成新歌词但不覆盖固化缓存；
+                    # 非 force 的自动请求保持 P0 固化保护原样。
                     import lyric_orchestrator as _orch_u
                     _al_auto = (allow_asr_v in ('1', 'true', 'yes')) if allow_asr_v else False
                     _al_bg = False
@@ -4002,9 +4050,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     res = _orch_u.get_unified_lyrics(
                         item, force_refresh=force, allow_local_asr=bool(_al_auto or _al_bg),
                         async_asr=True, bgm_rhythm=bgm_rhythm_v, bgm_rhythm_opts=_bgm_r_opts,
-                        budget_sec=40.0, write_cache=True)
+                        budget_sec=40.0, write_cache=True, manual_override=bool(force))
                 else:
-                    res = lyrmod.get_lyrics(item, src=src, q=q, force=force)
+                    # W53：显式指定源/手动搜索词 = 手动点击生成/选源：返回新歌词但不覆盖固化缓存
+                    res = lyrmod.get_lyrics(item, src=src, q=q, force=force, manual_override=True)
             except Exception as e:
                 log('lyrics error:', traceback.format_exc()[-400:])
                 res = {'ok': False, 'error': '歌词服务出错：' + str(e)[:100]}
@@ -5241,7 +5290,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 item['title'] = body['item']['title']
             try:
                 import lyrics as _lyr_ot
-                r = _lyr_ot.build_orig_translation_lyrics(item, script=(body.get('script') or None), undo=bool(body.get('undo')))
+                # W53：手动「原词+译文」生成 = 手动生成：返回新结果但不覆盖固化缓存（undo 撤销恢复原样，不加覆盖保护）
+                if body.get('undo'):
+                    r = _lyr_ot.build_orig_translation_lyrics(item, script=(body.get('script') or None), undo=True)
+                else:
+                    r = _w53_manual_override_call(key, _lyr_ot.build_orig_translation_lyrics, item,
+                                                  script=(body.get('script') or None), undo=False)
                 send_json(self, 200, r)
             except Exception as e:
                 log('orig_tr error:', traceback.format_exc()[-300:])
@@ -5276,7 +5330,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 _ctx_rs = _tm_rs.begin(key, kind='retime_song', cancel_same_key=bool(body.get('force')))
                 try:
                     with _ctx_rs.use():
-                        r = _lyr_sr.retime_song_by_name(item, song_query=sq, lrc_text=body.get('lrc_text'), lines=body.get('lines'))
+                        # W53：手动「搜原词/改词重打轴」= 手动生成：返回新歌词但不覆盖固化缓存
+                        r = _w53_manual_override_call(key, _lyr_sr.retime_song_by_name, item,
+                                                      song_query=sq, lrc_text=body.get('lrc_text'), lines=body.get('lines'))
                 finally:
                     _tm_rs.finish_task(_ctx_rs)
                 if isinstance(r, dict) and r.get('cancelled'):
@@ -5289,13 +5345,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 except Exception:
                     pass
                 if r and r.get('ok') and r.get('lines'):
-                    # 接口返回精简字段，完整数据已写入歌词缓存
-                    send_json(self, 200, {
+                    # 接口返回精简字段，完整数据已写入歌词缓存（W53 固化缓存被保留时只返回当前会话显示）
+                    _rs_out = {
                         'ok': True, 'key': r.get('key'), 'match': r.get('match'), 'count': len(r['lines']),
                         'align_note': r.get('align_note'), 'elapsed_sec': r.get('elapsed_sec'),
                         'lines': r['lines'], 'live_detected': bool(r.get('live_detected')),
                         'live_reanchored': bool(r.get('live_reanchored')),
-                    })
+                    }
+                    if r.get('manual_override'):
+                        _rs_out['manual_override'] = True
+                    if r.get('solidified_preserved'):
+                        _rs_out['solidified_preserved'] = True
+                    send_json(self, 200, _rs_out)
                 else:
                     send_json(self, 200, r or {'ok': False, 'error': '重打轴失败'})
             except Exception as e:
@@ -5352,8 +5413,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                     pass
                         except Exception:
                             pass
-                        res = _rt.retime_lines(item, lines if _dur_rt >= 900.0 else lines[:600],
-                                               source=_sig_src, match=_sig_match)
+                        # W53：手动「按词重打轴」= 手动生成：返回新时间轴但不覆盖固化缓存
+                        res = _w53_manual_override_call(key, _rt.retime_lines, item,
+                                                        lines if _dur_rt >= 900.0 else lines[:600],
+                                                        source=_sig_src, match=_sig_match)
                 finally:
                     _tm_rt.finish_task(_ctx_rt)
                 _retime_dedupe_store(key, _sig_rt, res)
@@ -5820,7 +5883,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                 budget_sec=float(body.get('budget_sec') or (95.0 if allow_asr else 45.0)),
                                 asr_timeout=float(body.get('asr_timeout') or 60.0),
                                 write_cache=bool(body.get('write_cache', True)),
-                                exclude_sources=body.get('exclude_sources') or None)
+                                exclude_sources=body.get('exclude_sources') or None,
+                                manual_override=True)
                         r_rf['cancel_prev_summary'] = {
                             'cancelled_keys': canc_out.get('cancelled_keys'),
                             'cancelled_tasks': canc_out.get('cancelled_tasks'),
@@ -6000,7 +6064,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     _opts_sg = {'cand_id': str(_sb.get('cand_id'))}
                 _res_sg = _orch_sg.start_unified_smart_job(
                     _item_sg, force=bool(_force_sg), allow_local_asr=_al_sg,
-                    bgm_rhythm=_bg_sg, fast=bool(_fast_sg), bgm_rhythm_opts=_opts_sg)
+                    bgm_rhythm=_bg_sg, fast=bool(_fast_sg), bgm_rhythm_opts=_opts_sg,
+                    manual_override=bool(_force_sg))
                 # 跨硬件提示：无 NVIDIA/CUDA 时本地识别自动降级 CPU int8（速度较慢但功能完整），原词对轴/重打轴为纯 CPU
                 try:
                     _dev_sg = _smart_lyric.asr_device_label()
@@ -6617,6 +6682,13 @@ def main():
         _pgd.ensure_started()
     except Exception:
         log('perf_guard init error:', traceback.format_exc()[-300:])
+    try:
+        # W93D 懒加载：非驻留本地模型「闲置自动卸载」守护（默认 20 分钟闲置回收，只管理本模块拉起的进程；
+        # 18205/18206 常驻 1B/1.7B 与 8091 网关永不触碰；lazy_model_cfg.json 可关闭）
+        import model_auto_tier as _mat
+        _mat.ensure_reaper_started()
+    except Exception:
+        log('model lazy reaper init error:', traceback.format_exc()[-300:])
 
     # 本机识别已改为可选后置组件：不再在启动后自动预热 Whisper（避免后台偷跑占满 CPU / 下载本地模型）。
     # 在线云字幕队列预生成由前端根据「云字幕 · 队列预生成」配置调用 /api/cloud_asr/prefetch 触发。
