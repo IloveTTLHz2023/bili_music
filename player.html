@@ -147357,171 +147357,8 @@ html body .bm24-lyrics-box{
 </script>
 
 <!--w74QualityStart-->
-<style id="w74QualityCss">
-/* W74 质量档位/字幕服务/游戏开关 最小面板（不替换旧控件，只新增按钮与弹层） */
-#w74QualityBtn{white-space:nowrap}
-#w74QualityPop{position:fixed;z-index:100080;right:16px;top:64px;width:min(360px,calc(100vw - 24px));max-height:min(78vh,640px);overflow:auto;background:rgba(18,20,34,.96);color:#eef2ff;border:1px solid rgba(255,255,255,.16);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.48);padding:14px 14px 12px;font-size:13px;line-height:1.5;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-#w74QualityPop[hidden]{display:none !important}
-#w74QualityPop .w74-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:700;font-size:14px}
-#w74QualityPop .w74-x{cursor:pointer;border:0;background:rgba(255,255,255,.10);color:#fff;border-radius:8px;padding:2px 8px;font-size:14px}
-#w74QualityPop .w74-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px dashed rgba(255,255,255,.10)}
-#w74QualityPop .w74-row:first-of-type{border-top:0}
-#w74QualityPop .w74-row label{flex:1;min-width:0}
-#w74QualityPop select{background:#1b2033;color:#eef2ff;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:4px 6px;max-width:150px}
-#w74QualityPop input[type=checkbox]{width:16px;height:16px;accent-color:#7c9cff}
-#w74QualityPop .w74-sub{display:block;font-size:11px;color:#aab4d6;line-height:1.35}
-#w74QualityPop .w74-msg{min-height:18px;font-size:11px;color:#aab4d6;margin-top:6px;white-space:pre-wrap}
-#w74QualityPop .w74-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
-#w74QualityPop button.w74-b{cursor:pointer;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#eef2ff;border-radius:8px;padding:4px 10px;font-size:12px}
-#w74QualityPop button.w74-b:hover{background:rgba(255,255,255,.16)}
-body.bm-w74-q-open #w74QualityBtn{outline:2px solid rgba(124,156,255,.55)}
-
-</style>
-<script id="w74QualityJs">
-(function(){
-  if (window.__w74Quality && window.__w74Quality.__inited) return;
-  var API = '/api/lyric/auto_policy/quality_prefs';
-  var DEFAULT = {v:1, mode:'auto', scenes:{daily_listen:{mode:'auto'}, karaoke:{mode:'auto'}, display:{mode:'auto', pregen:true}},
-    allow_online_api:false, allow_heavy_in_game:false, game_mode:false, allow_background_upgrade:true, subtitle_service_mode:'visible_only'};
-  var MODES = ['auto','fast','enhanced','full','max'];
-  var SUBS = ['off','visible_only','always'];
-  var SCENES = ['daily_listen','karaoke','display'];
-  var MODE_LABEL = {auto:'自动（按场景）', fast:'快速（0模型）', enhanced:'增强（小模型1次）', full:'完整（4B/3B 分窗）', max:'最高（在线API/9B）'};
-  var SUB_LABEL = {off:'关闭（完全不生成/不显示）', visible_only:'仅可见时（后台/最小化关闭）', always:'常驻（隐藏时也预生成）'};
-  var SCENE_LABEL = {daily_listen:'日常听歌', karaoke:'K歌', display:'展示（屏保/桌面/大屏MV）'};
-  var state = {prefs:null, scene:'daily_listen', saving:false, source:'', migrated:false, schema:null};
-  function clone(o){ try{return JSON.parse(JSON.stringify(o));}catch(e){return cloneObj(o);} }
-  function cloneObj(o){ if(!o||typeof o!=='object') return o; if(Array.isArray(o)) return o.map(cloneObj); var r={}; for(var k in o){ if(Object.prototype.hasOwnProperty.call(o,k)) r[k]=cloneObj(o[k]); } return r; }
-  function norm(raw){
-    var d = clone(DEFAULT);
-    if(!raw || typeof raw !== 'object') return d;
-    if(MODES.indexOf(String(raw.mode||'').toLowerCase())>=0) d.mode = String(raw.mode).toLowerCase();
-    if(raw.scenes && typeof raw.scenes==='object'){
-      SCENES.forEach(function(s){
-        var it=raw.scenes[s];
-        if(it && typeof it==='object'){
-          if(MODES.indexOf(String(it.mode||'').toLowerCase())>=0) d.scenes[s].mode = String(it.mode).toLowerCase();
-          if(s==='display' && typeof it.pregen==='boolean') d.scenes.display.pregen = it.pregen;
-        }
-      });
-    }
-    ['allow_online_api','allow_heavy_in_game','game_mode','allow_background_upgrade'].forEach(function(k){
-      if(typeof raw[k]==='boolean') d[k]=raw[k];
-    });
-    if(SUBS.indexOf(String(raw.subtitle_service_mode||'').toLowerCase())>=0) d.subtitle_service_mode = String(raw.subtitle_service_mode).toLowerCase();
-    return d;
-  }
-  function patch(cur, field, value, scene){
-    var n = norm(cur);
-    if(field==='mode' || field==='subtitle_service_mode' || field==='allow_online_api' || field==='allow_heavy_in_game' || field==='allow_background_upgrade') n[field]=value;
-    if(field==='scene_mode' && SCENES.indexOf(scene)>=0) n.scenes[scene].mode=value;
-    if(field==='display_pregen') n.scenes.display.pregen=!!value;
-    if(field==='game_mode') n.game_mode = !!value;
-    return norm(n);
-  }
-  function qs(sel, root){ return (root||document).querySelector(sel); }
-  function mk(tag, attrs, text){ var e=document.createElement(tag); if(attrs){for(var k in attrs){ if(k==='className') e.className=attrs[k]; else if(k==='dataset'){for(var dk in attrs[k]) e.dataset[dk]=attrs[k][dk];} else e.setAttribute(k, attrs[k]); }} if(text!=null) e.textContent=text; return e; }
-  function msg(t){
-    var m=qs('#w74QMsg'); if(m) m.textContent=t||'';
-    if(typeof window.toastMsg==='function'){ try{ window.toastMsg(t, 1800); }catch(e){} }
-  }
-  function ensure(){
-    if(document.getElementById('w74QualityPop')) return;
-    var pop = mk('div',{id:'w74QualityPop'}); pop.hidden=true;
-    pop.innerHTML =
-      '<div class="w74-h"><span>歌词质量 / 字幕服务 / 游戏</span><button type="button" class="w74-x" id="w74QX" title="关闭">×</button></div>'+
-      '<div class="w74-row"><label>质量档位<span class="w74-sub">日常便宜快速；K歌/展示自动更高档</span></label><select id="w74QMode"></select></div>'+
-      '<div class="w74-row"><label>场景（编辑）<span class="w74-sub">只切换下面场景档位的编辑对象</span></label><select id="w74QScene"></select></div>'+
-      '<div class="w74-row"><label>当前场景档位<span class="w74-sub">可分场景覆盖全局档位</span></label><select id="w74QSceneMode"></select></div>'+
-      '<div class="w74-row" id="w74QPregenRow"><label>展示场景预生成<span class="w74-sub">屏保/桌面/大屏MV 提前缓存一次</span></label><input type="checkbox" id="w74QPregen"></div>'+
-      '<div class="w74-row"><label>字幕服务<span class="w74-sub">off 完全关闭（不生成/不预取/不显示）</span></label><select id="w74QSub"></select></div>'+
-      '<div class="w74-row"><label>游戏模式（限制重流程）<span class="w74-sub">开=游戏/开黑时只走 fast，不跑重流程；关=允许重流程</span></label><input type="checkbox" id="w74QGame"></div>'+
-      '<div class="w74-row"><label>空闲后台升级<span class="w74-sub">日常 enhanced 空闲时后台升 full，不阻塞播放</span></label><input type="checkbox" id="w74QBg"></div>'+
-      '<div class="w74-row"><label>允许在线 API（max档）<span class="w74-sub">默认关；需已配置官方 API key</span></label><input type="checkbox" id="w74QOnline"></div>'+
-      '<div class="w74-msg" id="w74QMsg"></div>'+
-      '<div class="w74-actions"><button type="button" class="w74-b" id="w74QReset">恢复默认</button><button type="button" class="w74-b" id="w74QClose">关闭</button></div>';
-    document.body.appendChild(pop);
-    function opts(sel, vals, labels){ sel.innerHTML=''; vals.forEach(function(v){ var o=mk('option',{value:v},labels[v]||v); sel.appendChild(o); }); }
-    opts(qs('#w74QMode'), MODES, MODE_LABEL);
-    opts(qs('#w74QSub'), SUBS, SUB_LABEL);
-    opts(qs('#w74QScene'), SCENES, SCENE_LABEL);
-    opts(qs('#w74QSceneMode'), MODES, MODE_LABEL);
-    qs('#w74QX').onclick = close; qs('#w74QClose').onclick = close;
-    qs('#w74QReset').onclick = function(){ post({reset:true}); };
-    qs('#w74QMode').onchange = function(){ fire('mode', this.value); };
-    qs('#w74QSub').onchange = function(){ fire('subtitle_service_mode', this.value); };
-    qs('#w74QScene').onchange = function(){ state.scene=this.value; render(); };
-    qs('#w74QSceneMode').onchange = function(){ fire('scene_mode', this.value, state.scene); };
-    qs('#w74QPregen').onchange = function(){ fire('display_pregen', !!this.checked); };
-    qs('#w74QGame').onchange = function(){ fire('game_mode', !!this.checked); };
-    qs('#w74QBg').onchange = function(){ fire('allow_background_upgrade', !!this.checked); };
-    qs('#w74QOnline').onchange = function(){ fire('allow_online_api', !!this.checked); };
-  }
-  function render(){
-    ensure(); var p = state.prefs || norm(null);
-    qs('#w74QMode').value = p.mode;
-    qs('#w74QScene').value = state.scene;
-    qs('#w74QSceneMode').value = (p.scenes[state.scene] && p.scenes[state.scene].mode) || 'auto';
-    qs('#w74QPregenRow').style.display = state.scene==='display' ? '' : 'none';
-    qs('#w74QPregen').checked = !!(p.scenes.display && p.scenes.display.pregen);
-    qs('#w74QSub').value = p.subtitle_service_mode;
-    qs('#w74QGame').checked = !!p.game_mode;
-    qs('#w74QBg').checked = !!p.allow_background_upgrade;
-    qs('#w74QOnline').checked = !!p.allow_online_api;
-    qs('#w74QMsg').textContent = state.saving ? '保存中…' : (state.migrated ? '当前按旧预算显示建议档位；修改保存后生效' : '');
-  }
-  function fire(field, value, scene){
-    if(state.saving) return;
-    var next = patch(state.prefs || norm(null), field, value, scene);
-    var prev = state.prefs;
-    state.prefs = next; state.saving = true; render();
-    fetch(API, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prefs:next})})
-      .then(function(r){ return r.json(); })
-      .then(function(d){
-        state.saving = false;
-        if(d && d.ok && d.prefs){ state.prefs = norm(d.prefs); state.migrated=false; render(); msg('质量档位已保存'); }
-        else { state.prefs = prev; render(); msg('保存失败：' + ((d&&d.error)||'未知错误')); }
-      }).catch(function(e){ state.saving=false; state.prefs=prev; render(); msg('保存失败：网络/服务不可用'); });
-  }
-  function post(body){
-    state.saving = true; render();
-    fetch(API,{method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
-      .then(function(r){ return r.json(); })
-      .then(function(d){ state.saving=false; if(d&&d.ok&&d.prefs){ state.prefs=norm(d.prefs); state.migrated=false; render(); msg('已恢复默认'); } else { render(); msg('操作失败：'+((d&&d.error)||'未知错误')); } })
-      .catch(function(){ state.saving=false; render(); msg('网络/服务不可用'); });
-  }
-  function load(){
-    return fetch(API, {credentials:'same-origin'}).then(function(r){ return r.json(); }).then(function(d){
-      if(!d || !d.ok) throw new Error((d&&d.error)||'load_failed');
-      state.prefs = norm(d.prefs || d.defaults); state.source = d.source||''; state.migrated = !!d.migrated; state.schema = d.schema||null;
-      render(); return d;
-    });
-  }
-  function open(){
-    ensure(); var pop=document.getElementById('w74QualityPop'); if(!pop) return;
-    pop.hidden=false; document.body.classList.add('bm-w74-q-open');
-    if(!state.prefs){ msg('读取中…'); load().catch(function(e){ msg('读取失败：'+String(e&&e.message||e)); }); } else render();
-  }
-  function close(){
-    var pop=document.getElementById('w74QualityPop'); if(pop) pop.hidden=true;
-    document.body.classList.remove('bm-w74-q-open');
-  }
-  function toggle(){ var pop=document.getElementById('w74QualityPop'); if(pop && !pop.hidden) close(); else open(); }
-  function mountBtn(){
-    if(document.getElementById('w74QualityBtn')) return;
-    var actions = document.querySelector('.top-actions'); if(!actions) return;
-    var b = mk('button',{id:'w74QualityBtn', className:'btn-ghost w74-qbtn', type:'button', title:'质量档位 / 字幕服务 / 游戏开关'},'画质/游戏');
-    b.onclick = toggle;
-    var anchor = document.getElementById('w73AppearBtn');
-    if(anchor && anchor.parentNode===actions){ actions.insertBefore(b, anchor.nextSibling); } else { actions.appendChild(b); }
-  }
-  document.addEventListener('keydown', function(e){ if(e && e.key==='Escape'){ var pop=document.getElementById('w74QualityPop'); if(pop && !pop.hidden) close(); } });
-  try{ mountBtn(); }catch(e){}
-  try{ setInterval(mountBtn, 1000); }catch(e){}
-  window.__w74Quality = {__inited:true, open:open, close:close, toggle:toggle, load:load, state:state, norm:norm, patch:patch, render:render};
-})();
-
-</script>
+<link id="w74QualityCss" rel="stylesheet" href="/player_assets/w74QualityCss.css" data-bm-split="1">
+<script id="w74QualityJs" src="/player_assets/w74QualityJs.js" data-bm-split="1"></script>
 <!--w74QualityEnd-->
 
 <script id="w75PregenSyncJs">
@@ -147974,61 +147811,8 @@ body.bm-w74-q-open #w74QualityBtn{outline:2px solid rgba(124,156,255,.55)}
 <script id="w77KtvPanelJs" src="/player_assets/w77KtvPanelJs.js" data-bm-split="1"></script>
 <!--w77KtvPanelEnd-->
 <!--w78MinHomeStart-->
-<style id="w78MinHomeCss">
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > *{ display:none !important; }
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #btnBigFxStage#btnBigFxStage,
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #w78DeskBtn#w78DeskBtn{
-  display:inline-flex !important; align-items:center; justify-content:center; gap:6px;
-  visibility:visible !important; opacity:1 !important; pointer-events:auto !important;
-  grid-column:span 1 !important; min-width:0 !important; height:44px !important; padding:0 12px !important;
-  border-radius:12px !important; font-weight:700 !important;
-}
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions{
-  display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
-  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
-  height:auto !important; max-height:none !important; overflow:visible !important;
-}
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #btnBigFxStage#btnBigFxStage{ order:1 !important; }
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #w78DeskBtn#w78DeskBtn{ order:2 !important; }
-html body.w78-min-home #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.now-card .now-actions.now-actions.now-actions > #btnMv#btnMv#btnMv{ display:none !important; }
-html body.w78-min-home #btnKtv, html body.w78-min-home #btnMv, html body.w78-min-home #btnInst, html body.w78-min-home #btnAccomp{ display:none !important; }
-</style>
-<script id="w78MinHomeJs">
-(function(){
-  if (window.__w78MinHome) return;
-  window.__w78MinHome = { on:true };
-  function init(){
-    document.body.classList.add('w78-min-home');
-    var acts = document.querySelector('#stage .now-card .now-actions');
-    if (!acts) return false;
-    var bf = document.getElementById('btnBigFxStage');
-    if (bf){
-      var sp = bf.querySelector('span'); if (sp) sp.textContent = '屏保听歌';
-      bf.title = '打开全屏屏保听歌（封面 + 律动 + 歌词）';
-    }
-    var mv = document.getElementById('btnMv');
-    if (mv){ mv.classList.add('hidden'); mv.style.setProperty('display','none','important'); }
-    var d = document.getElementById('w78DeskBtn');
-    if (!d){
-      d = document.createElement('button');
-      d.id = 'w78DeskBtn'; d.type = 'button'; d.className = 'btn-ghost';
-      d.title = '把屏保画面设为电脑桌面壁纸';
-      d.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>桌面背景</span>';
-      d.addEventListener('click', function(e){
-        e.preventDefault(); e.stopPropagation();
-        var old = document.getElementById('btnLiveWpToggle');
-        if (old && typeof old.click === 'function') old.click();
-        else if (typeof toggleLiveWallpaper === 'function') toggleLiveWallpaper();
-      });
-      acts.appendChild(d);
-    }
-    return true;
-  }
-  if (!init()){
-    var n = 0, t = setInterval(function(){ if (init() || ++n > 40) clearInterval(t); }, 250);
-  }
-})();
-</script>
+<link id="w78MinHomeCss" rel="stylesheet" href="/player_assets/w78MinHomeCss.css" data-bm-split="1">
+<script id="w78MinHomeJs" src="/player_assets/w78MinHomeJs.js" data-bm-split="1"></script>
 <!--w78MinHomeEnd-->
 <!--w79FixStart-->
 <link id="w79FixCss" rel="stylesheet" href="/player_assets/w79FixCss.css" data-bm-split="1">
@@ -148036,37 +147820,7 @@ html body.w78-min-home #btnKtv, html body.w78-min-home #btnMv, html body.w78-min
 <!--w79FixEnd-->
 
 <!--w34SubFillStart-->
-<style id="bmW34SubFillCss">
-/* ===== W34 修订（纯 CSS）：首页歌词（#lyricList）注音 / 译文 / 三行注音行 进度填色 =====
-   零 JS、零 observer、零定时器、零伪元素、零 DOM 属性；复用行级 --p（BmLyricCore 已写）做进度裁切；
-   填色色源与正文 fill 模式同源；前半（已唱）为填色，后半（未唱）为元素原字色 currentColor。 */
-html body[data-lyr-fill="accent"]{ --bm34-fill-c: var(--uni-accent, #5ef2ff); }
-html body[data-lyr-fill="custom"]{ --bm34-fill-c: var(--bf-c, #ff4f8b); }
-html body[data-lyr-fill="theme"]{ --bm34-fill-c: var(--fx-fill-c, rgb(251,114,153)); }
-html body[data-lyr-fill="invert"]{ --bm34-fill-c: var(--fx-fill-c, #fff); }
-
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .uni-phon,
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .uni-phon,
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .bm-tr-phon-line,
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .bm-tr-phon-line,
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .bm-lrc-tr,
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .bm-lrc-tr,
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .uni-phon .ph-t,
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .uni-phon .ph-t,
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .uni-phon .ph-b,
-html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .uni-phon .ph-b{
-  background-image: linear-gradient(90deg,
-    var(--bm34-fill-c, var(--uni-accent, #5ef2ff)) 0%,
-    var(--bm34-fill-c, var(--uni-accent, #5ef2ff)) var(--p, 0%),
-    currentColor var(--p, 0%),
-    currentColor 100%) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  -webkit-text-stroke: 0 transparent !important;
-  text-shadow: none !important;
-}
-</style>
+<link id="bmW34SubFillCss" rel="stylesheet" href="/player_assets/bmW34SubFillCss.css" data-bm-split="1">
 <!--w34SubFillEnd-->
 
 <!--w35PerfStart-->
@@ -148087,19 +147841,7 @@ html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.su
 <!--w41PerfEnd-->
 
 <!--w44NoBreathStart-->
-<style id="bmW44NoBreathCss">
-/* W44：取消所有“呼吸”自动胀缩/明暗循环（静态化同名 keyframes + 直接禁用两个动态插入的封面呼吸） */
-/* W46：JS 侧拍点包络写入封面 scale/translate/glow 的调用也已停用（见 bmCoverFxW21 onFrame），三层呼吸全部清零 */
-@keyframes pulseGlow{0%,100%{transform:none;opacity:1}50%{transform:none;opacity:1}}
-@keyframes w19pulse{0%,100%{transform:none;opacity:1}50%{transform:none;opacity:1}}
-@keyframes bm24pulse{0%,100%{transform:none;opacity:1}50%{transform:none;opacity:1}}
-@keyframes bmW23GlowBreath{0%,100%{opacity:1}50%{opacity:1}}
-#popCoverBox.m-pulse::after{animation:none!important}
-.bm24-pop-stage > #ukCoverBox .m-pulse::after{animation:none!important}
-.cover-wrap.m-pulse::before{animation:none!important}
-html.bm-cg-card-on body .now-card.now-card::after{animation:none!important}
-html.bm-cg-card-on body .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after{animation:none!important}
-</style>
+<link id="bmW44NoBreathCss" rel="stylesheet" href="/player_assets/bmW44NoBreathCss.css" data-bm-split="1">
 <!-- W45：撤销 W44 的 30fps 帧率上限（恢复 24~120 帧档位/自动切换），保留呼吸静态化 CSS -->
 <!--w44NoBreathEnd-->
 
@@ -148114,29 +147856,7 @@ html.bm-cg-card-on body .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after{anim
 <!--w49ColorPerfEnd-->
 
 <!--w50ScreenFixStart-->
-<style id="bmW50StageFixCss">
-/* W50：屏保（大屏舞台）歌词按用户对齐设置（默认 center），覆盖 bm-ktv2-on 的强制左对齐 */
-html body.screensaver-mode #fxStage #fxStageText,
-html body.screensaver-mode #fxStage.bm-ktv2-on #fxStageText,
-html body.screensaver-mode #fxStage #fxStageNextBlk,
-html body.screensaver-mode #fxStage.bm-ktv2-on #fxStageNextBlk,
-html body.screensaver-mode #fxStage #fxStageNext,
-html body.screensaver-mode #fxStage.bm-ktv2-on #fxStageNext,
-html body.screensaver-mode #fxStage #fxStageTitle,
-html body.screensaver-mode #fxStage.bm-ktv2-on #fxStageTitle{
-  text-align: center !important;
-}
-html body.screensaver-mode #fxStage .fxs-univ-textwrap,
-html body.screensaver-mode #fxStage #fxStageCur,
-html body.screensaver-mode #fxStage #fxStageBase{
-  text-align: center !important;
-}
-/* W50：舞台/屏保打开时首页被完全遮住：暂停 #app 内全部 CSS 动画，避免隐藏界面继续后台合成（画布/视频已由渲染总线跳过/暂停） */
-html body.bm-stage-on #app,
-html body.bm-stage-on #app *{
-  animation-play-state: paused !important;
-}
-</style>
+<link id="bmW50StageFixCss" rel="stylesheet" href="/player_assets/bmW50StageFixCss.css" data-bm-split="1">
 <!--w50ScreenFixEnd-->
 
 <!--w82PerfEndStart-->

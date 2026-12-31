@@ -1,0 +1,12 @@
+
+/* W44：取消所有“呼吸”自动胀缩/明暗循环（静态化同名 keyframes + 直接禁用两个动态插入的封面呼吸） */
+/* W46：JS 侧拍点包络写入封面 scale/translate/glow 的调用也已停用（见 bmCoverFxW21 onFrame），三层呼吸全部清零 */
+@keyframes pulseGlow{0%,100%{transform:none;opacity:1}50%{transform:none;opacity:1}}
+@keyframes w19pulse{0%,100%{transform:none;opacity:1}50%{transform:none;opacity:1}}
+@keyframes bm24pulse{0%,100%{transform:none;opacity:1}50%{transform:none;opacity:1}}
+@keyframes bmW23GlowBreath{0%,100%{opacity:1}50%{opacity:1}}
+#popCoverBox.m-pulse::after{animation:none!important}
+.bm24-pop-stage > #ukCoverBox .m-pulse::after{animation:none!important}
+.cover-wrap.m-pulse::before{animation:none!important}
+html.bm-cg-card-on body .now-card.now-card::after{animation:none!important}
+html.bm-cg-card-on body .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after{animation:none!important}

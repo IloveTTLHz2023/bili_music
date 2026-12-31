@@ -1,0 +1,22 @@
+
+/* W50：屏保（大屏舞台）歌词按用户对齐设置（默认 center），覆盖 bm-ktv2-on 的强制左对齐 */
+html body.screensaver-mode #fxStage #fxStageText,
+html body.screensaver-mode #fxStage.bm-ktv2-on #fxStageText,
+html body.screensaver-mode #fxStage #fxStageNextBlk,
+html body.screensaver-mode #fxStage.bm-ktv2-on #fxStageNextBlk,
+html body.screensaver-mode #fxStage #fxStageNext,
+html body.screensaver-mode #fxStage.bm-ktv2-on #fxStageNext,
+html body.screensaver-mode #fxStage #fxStageTitle,
+html body.screensaver-mode #fxStage.bm-ktv2-on #fxStageTitle{
+  text-align: center !important;
+}
+html body.screensaver-mode #fxStage .fxs-univ-textwrap,
+html body.screensaver-mode #fxStage #fxStageCur,
+html body.screensaver-mode #fxStage #fxStageBase{
+  text-align: center !important;
+}
+/* W50：舞台/屏保打开时首页被完全遮住：暂停 #app 内全部 CSS 动画，避免隐藏界面继续后台合成（画布/视频已由渲染总线跳过/暂停） */
+html body.bm-stage-on #app,
+html body.bm-stage-on #app *{
+  animation-play-state: paused !important;
+}

@@ -1,0 +1,30 @@
+
+/* ===== W34 修订（纯 CSS）：首页歌词（#lyricList）注音 / 译文 / 三行注音行 进度填色 =====
+   零 JS、零 observer、零定时器、零伪元素、零 DOM 属性；复用行级 --p（BmLyricCore 已写）做进度裁切；
+   填色色源与正文 fill 模式同源；前半（已唱）为填色，后半（未唱）为元素原字色 currentColor。 */
+html body[data-lyr-fill="accent"]{ --bm34-fill-c: var(--uni-accent, #5ef2ff); }
+html body[data-lyr-fill="custom"]{ --bm34-fill-c: var(--bf-c, #ff4f8b); }
+html body[data-lyr-fill="theme"]{ --bm34-fill-c: var(--fx-fill-c, rgb(251,114,153)); }
+html body[data-lyr-fill="invert"]{ --bm34-fill-c: var(--fx-fill-c, #fff); }
+
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .uni-phon,
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .uni-phon,
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .bm-tr-phon-line,
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .bm-tr-phon-line,
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .bm-lrc-tr,
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .bm-lrc-tr,
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .uni-phon .ph-t,
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .uni-phon .ph-t,
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.cur .uni-phon .ph-b,
+html body:not([data-lyr-sweep="0"]) #lyricBox#lyricBox #lyricList .lyric-line.sung .uni-phon .ph-b{
+  background-image: linear-gradient(90deg,
+    var(--bm34-fill-c, var(--uni-accent, #5ef2ff)) 0%,
+    var(--bm34-fill-c, var(--uni-accent, #5ef2ff)) var(--p, 0%),
+    currentColor var(--p, 0%),
+    currentColor 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  -webkit-text-stroke: 0 transparent !important;
+  text-shadow: none !important;
+}
