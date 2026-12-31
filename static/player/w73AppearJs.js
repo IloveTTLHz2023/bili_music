@@ -361,10 +361,13 @@
     try{
       if (m.w21){
         var p = m.w21.getScenePrefs(sceneKey(S.scope)) || {};
-        v.beatOn = !!(p.enabled != null ? p.enabled : p.manualEnabled);
-        var st = (p.manualEnabled && p.strength != null) ? p.strength : (p.effStrength != null ? p.effStrength : p.strength);
+        var syncNow = !!m.w21.getSyncScenes();
+        if (syncNow && S.scope !== 'ktv'){ var pFs = m.w21.getScenePrefs('fs') || {}; if (pFs.manualEnabled != null) p = pFs; }
+        /* W90/T1-S3：面板复选框只反映「手动开关」，不再被自动挡 effective enabled 顶亮 */
+        v.beatOn = !!p.manualEnabled;
+        var st = p.strength != null ? p.strength : (p.effStrength != null ? p.effStrength : 0.4);
         v.beatStrength = Math.round(clampNum(st != null ? st : 0.4, 0, 1) * 100);
-        v.beatSync = !!m.w21.getSyncScenes();
+        v.beatSync = syncNow;
       }
     }catch(e){}
     /* 自动挡（K歌） */
@@ -430,8 +433,80 @@
     }
   }
 
-  /* ------------------------------ 写入（唯一执行口） ------------------------------ */
+  /* ------------------------------ W90/T1-S3：外观场景参数登记进 __bmParams ------------------------------ */
+  /* 数据仍留在原处（layers_main / layers_fx / bm_w73_appear_v1.dim）；__bmParams 只做统一写入口 + 校验/审计（适配器型参数）。 */
+  var AP_FIELDS = {
+    bgFxOn: { type: 'bool1', def: false, label: '背景特效' },
+    bgFxStyle: { type: 'str', def: 'wmp_bars_waves', label: '背景特效款式' },
+    bgFxAlpha: { type: 'num', min: 10, max: 100, def: 65, label: '背景特效强度' },
+    bgBlend: { type: 'str', def: 'screen', label: '背景混合' },
+    ringOn: { type: 'bool1', def: false, label: '环绕特效' },
+    ringStyle: { type: 'str', def: 'wmp_bars_waves', label: '环绕款式' },
+    ringLen: { type: 'num', min: 12, max: 90, def: 36, label: '环绕长度' },
+    coverOn: { type: 'bool1', def: true, label: '封面显示' },
+    coverStyle: { type: 'str', values: ['plain', 'vinyl', 'cd'], def: 'plain', label: '封面形态' },
+    dim: { type: 'num', min: 0, max: 90, def: 0, label: '遮罩(压暗)' }
+  };
+  function apScope(){ return S.scope === 'ktv' ? 'ktv' : 'home'; }
+  function apId(field, sc){ return 'appear.' + field + '.' + (sc === 'ktv' ? 'ktv' : 'home'); }
+  function apGet(field, sc){
+    var v;
+    if (field === 'dim') return clampNum(Math.round(S.dim[sc === 'ktv' ? 'ktv' : 'home'] || 0), 0, 90);
+    var l = L(sc === 'ktv' ? 'ktv' : 'home') || {};
+    switch (field){
+      case 'bgFxOn': v = !!l.bgFxOn; break;
+      case 'bgFxStyle': v = l.bgFxStyle || 'wmp_bars_waves'; break;
+      case 'bgFxAlpha': v = clampNum(Math.round(l.bgFxAlpha != null ? l.bgFxAlpha : 65), 10, 100); break;
+      case 'bgBlend': v = l.bgBlend || 'screen'; break;
+      case 'ringOn': v = !!l.ringOn; break;
+      case 'ringStyle': v = l.ringStyle || 'wmp_bars_waves'; break;
+      case 'ringLen': v = clampNum(Math.round(l.ringLen != null ? l.ringLen : 36), 12, 90); break;
+      case 'coverOn': v = l.coverOn !== false; break;
+      case 'coverStyle': v = (l.coverStyle === 'vinyl' || l.coverStyle === 'cd') ? l.coverStyle : 'plain'; break;
+      default: v = undefined;
+    }
+    return v;
+  }
+  function apSet(field, sc, val){
+    var scN = sc === 'ktv' ? 'ktv' : 'home';
+    var prev = S.scope;
+    S.scope = scN;   /* applyField 按 S.scope 分支；写指定场景时临时切过去，写完立刻还原 */
+    try{ applyField(field, val, true); }catch(e){ logErr('paramSet:' + field, e); }
+    finally { S.scope = prev; }
+    return true;
+  }
+  function registerParams(){
+    var P = window.__bmParams;
+    if (!P || typeof P.register !== 'function' || typeof P.has !== 'function') return false;
+    if (P.has(apId('ringOn', 'home'))) return true;
+    ['home', 'ktv'].forEach(function(sc){
+      Object.keys(AP_FIELDS).forEach(function(field){
+        var d = AP_FIELDS[field];
+        P.register({
+          id: apId(field, sc), adapter: true, type: d.type, def: d.def, min: d.min, max: d.max, values: d.values,
+          scope: 'scoped', label: d.label + (sc === 'ktv' ? '(K歌)' : '(首页)'),
+          get: function(){ return apGet(field, sc); },
+          set: function(v){ return apSet(field, sc, v); }
+        });
+      });
+    });
+    return true;
+  }
   function applyCtl(name, val, final){
+    /* 已登记的场景参数统一经 __bmParams.set 写入（校验/钳制/范围拒绝都在注册表）；未登记或注册表缺失时走本地分支 */
+    if (AP_FIELDS.hasOwnProperty(name)){
+      var P = window.__bmParams;
+      var pid = apId(name, apScope());
+      if (P && typeof P.has === 'function' && P.has(pid) && typeof P.set === 'function'){
+        var okp = false;
+        try{ okp = P.set(pid, val) !== false; }catch(e){ okp = false; }
+        if (okp) return;
+      }
+    }
+    return applyField(name, val, final);
+  }
+  /* ------------------------------ 写入（唯一执行口） ------------------------------ */
+  function applyField(name, val, final){
     var m = M();
     try{
       switch(name){
@@ -542,7 +617,8 @@
           if (!m.w21) break;
           var sc = sceneKey(S.scope);
           var cur = m.w21.getScenePrefs(sc) || {};
-          var st = (cur.manualEnabled && cur.strength != null) ? cur.strength : (cur.effStrength != null ? cur.effStrength : 0.4);
+          if (m.w21.getSyncScenes && m.w21.getSyncScenes() && sc === 'home'){ var curF = m.w21.getScenePrefs('fs') || {}; if (curF.strength != null) cur = curF; }
+          var st = cur.strength != null ? cur.strength : 0.4;
           m.w21.setScenePrefs(sc, { enabled: !!val, strength: clampNum(st, 0, 1) });
           break;
         }
@@ -550,7 +626,7 @@
           if (!m.w21) break;
           var sc2 = sceneKey(S.scope);
           var cur2 = m.w21.getScenePrefs(sc2) || {};
-          var on2 = cur2.enabled != null ? !!cur2.enabled : !!cur2.manualEnabled;
+          var on2 = !!cur2.manualEnabled;
           m.w21.setScenePrefs(sc2, { enabled: on2, strength: clampNum(Number(val) / 100, 0, 1) });
           break;
         }
@@ -1381,6 +1457,7 @@
     }catch(e){ logErr('bootAll', e); }
   }
   function start(){
+    try{ registerParams(); }catch(e){ logErr('registerParams', e); }
     installClickCycleGuard();
     bindEvents();
     bootAll();

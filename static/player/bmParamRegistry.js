@@ -89,7 +89,9 @@
   }
 
   function register(spec){
-    if (!spec || !spec.id || !spec.key) return false;
+    /* 适配器型参数：spec.get()/spec.set(v) 由拥有该状态的模块提供（如 W73 的场景图层），本表不碰存储、只做校验/归一/审计入口 */
+    if (spec && typeof spec.get === 'function' && typeof spec.set === 'function' && !spec.key){ spec.adapter = true; spec.key = null; }
+    if (!spec || !spec.id || (!spec.key && !spec.adapter)) return false;
     if (!TYPES[spec.type]) spec.type = 'str';
     if (!(spec.legacy instanceof Array)) spec.legacy = [];
     if (spec.scope !== 'scoped' && spec.scope !== 'mirror') spec.scope = 'global';
@@ -101,6 +103,13 @@
   function get(id){
     var spec = DEFS[id];
     if (!spec) return undefined;
+    if (spec.adapter){
+      try{
+        var av = spec.get();
+        if (av !== undefined && valid(spec, av)) return av;
+      }catch(e){}
+      return spec.def;
+    }
     var raw = rawGet(spec.key);
     if (raw != null){
       var v = parse(spec, raw);
@@ -120,6 +129,12 @@
     if (!spec) return false;
     var nv = normalize(spec, val);
     if (nv === undefined || !valid(spec, nv)) return false;
+    if (spec.adapter){
+      var aok = false;
+      try{ aok = spec.set(nv) !== false; }catch(e){ aok = false; }
+      if (aok) touchPrefs();
+      return aok;
+    }
     var s = serialize(spec, nv);
     var ok = rawSet(spec.key, s);
     for (var i = 0; i < spec.legacy.length; i++) rawSet(spec.legacy[i], s);
@@ -129,6 +144,7 @@
   function clear(id){
     var spec = DEFS[id];
     if (!spec) return false;
+    if (spec.adapter) return false;   /* 适配器参数无自有存储，不清 */
     rawSet(spec.key, null);
     for (var i = 0; i < spec.legacy.length; i++) rawSet(spec.legacy[i], null);
     touchPrefs();
@@ -138,6 +154,7 @@
     var changed = 0;
     for (var i = 0; i < ORDER.length; i++){
       var spec = DEFS[ORDER[i]];
+      if (spec.adapter) continue;
       if (rawGet(spec.key) != null) continue;
       for (var j = 0; j < spec.legacy.length; j++){
         var lr = rawGet(spec.legacy[j]);
@@ -160,6 +177,13 @@
     var conflicts = [];
     for (var i = 0; i < ORDER.length; i++){
       var spec = DEFS[ORDER[i]];
+      if (spec.adapter){
+        try{
+          var av = spec.get();
+          if (av !== undefined && !valid(spec, av)) conflicts.push({ id: spec.id, type: 'invalid', adapter: true, value: String(av).slice(0, 80) });
+        }catch(e){ conflicts.push({ id: spec.id, type: 'invalid', adapter: true, value: 'throw' }); }
+        continue;
+      }
       var cRaw = rawGet(spec.key);
       var cVal = cRaw != null ? parse(spec, cRaw) : undefined;
       var cValid = cRaw != null && valid(spec, cVal);
@@ -197,7 +221,7 @@
   function list(){
     return ORDER.map(function(id){
       var spec = DEFS[id];
-      return { id: id, key: spec.key, legacy: spec.legacy.slice(), scope: spec.scope, type: spec.type, def: spec.def, label: spec.label || id };
+      return { id: id, key: spec.key, legacy: spec.legacy.slice(), scope: spec.scope, type: spec.type, def: spec.def, adapter: !!spec.adapter, label: spec.label || id };
     });
   }
 

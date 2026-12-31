@@ -4,6 +4,21 @@
 
 ## Unreleased
 
+### 2026-12-31 W90 续：T1-S3 起步（外观面板动次打次读数修正 + `__bmParams` 适配器参数 + 外观场景 20 项登记）
+- **W73 外观面板「动次打次」复选框与强度读数（`static/player/w73AppearJs.js`，备份 `*.bak_before_w90_t1s3_20261231`）**
+  - 复选框只反映**手动开关**（`getScenePrefs().manualEnabled`），不再被自动挡 `effective enabled` 顶亮；自动挡生效但手动未选时面板显示未勾选。
+  - 强度滑条读写手动存储值 `strength`，不再在拖滑条时顺带把手动开关打开；共享场景（`syncScenes`）开启时首页面板取共享空间（fs）读数。
+- **`static/player/bmParamRegistry.js` 新增「适配器型参数」（备份 `*.bak_before_w90_s3_20261231`）**
+  - `register({id, adapter:true, type, min/max/values, def, get(), set(v)})`：参数不自有存储键，读写委托给拥有该状态的模块；`get/set` 仍走统一类型归一、范围钳制与非法拒绝；`clear` 返回 false；`migrate` 跳过；`audit` 只做有效性校验（`invalid`）并入 `total`；`list` 带 `adapter` 标记。
+  - 原有 7 个存储型参数行为不变（`smoke_w89_params.py` 语义保持）。
+- **W73 外观场景参数 20 项登记（`appear.<field>.<home|ktv>`，10 字段 × 2 场景）**
+  - 字段：`bgFxOn / bgFxStyle / bgFxAlpha(10–100) / bgBlend / ringOn / ringStyle / ringLen(12–90) / coverOn / coverStyle(plain|vinyl|cd) / dim(0–90)`；数据仍落在 `bm_layers_main` / `bm_layers_fx` 与 `bm_w73_appear_v1.dim`，不改存储结构、不迁移旧值。
+  - W73 旧控件 `applyCtl` 对已登记字段统一经 `__bmParams.set` 写入（校验/钳制/范围拒绝在注册表），写指定场景时临时切场景、写完还原，不影响当前面板作用域。
+  - 冒烟 `work/w88_refactor/smoke_w90_params.py`：20 个适配器登记、`total 27`、`audit ok`；写 home 环开/封面 vinyl 后图层+存储+面板读数一致；非法 `coverStyle` 被拒且原值不变；`ringLen 999 → 90`；写 ktv `bgFxOn` 只落 `bm_layers_fx` 且面板 scope 不变；`dim 42 → opacity 0.42`；`clear` 适配器返回 false；0 报错。
+  - 冒烟 `work/w88_refactor/smoke_w90_t1s3.py`：自动挡生效态 `effEnabled true / manualEnabled false → panelBeatOn false`；勾选保留手动强度 0.62；取消后 `userOff true`；手动关时拖强度 75 不顶开手动开关；`syncScenes` 下首页面板取 fs 共享值 0.80；0 报错。
+- **真实歌曲复测（`probe_w89_real.py`）**：新增 `BV13b4y1v7vT`（39 onsets / 19.2s，2.03/s；`env max 0.94`，`env>0.05` 29% 帧；`scale` 最大 1.14、`translate` 160 种、`glow 0.14`、环绕脉冲 max 0.73）与 `BV15Esr6BE2U`（51 onsets / 24.4s，2.09/s；`env max 0.97`，29% 帧；`scale` 224 种、`translate` 211 种、`glow 0.14`、环绕脉冲 max 0.74）；与 `BV17MH1zcEJx` 一致：真实歌曲上动次打次稳定触发、环绕不再连续呼吸。
+- 公开仓库同步：`static/player/bmParamRegistry.js`、`static/player/w73AppearJs.js`（本轮未改 `player.html`）。
+
 ### 2026-12-31 W90 动次打次驱动修复 + 拍点检测换成宽带谱通量 + 歌词系统首轮规则迭代
 - **动次打次开启后无效果：驱动层两处断链（`static/player/bmCoverFxW21Js.js`，备份 `*.bak_before_w89_fixdriver_20261231`）**
   - `attachFrameDriver()` 里 `registerRenderer('bmCoverFxW21Beat', beatRenderer)` 引用了文件内从未定义的 `beatRenderer` → `ReferenceError` 被 try/catch 吞掉，主渲染帧兜底从未挂上；`beatRafSchedule()` 全文件无调用点 → `__bmAnim.isRegistered('w21Beat')` 为 false，真实播放时引擎 `frames` 恒为 0（面板开了也没反应）。已补 `beatRenderer()`（唤醒 rAF + ≥40ms 节流兜底），并在 `setPublic` / `init` / 事件监听（`bm25-beatfx-change`、`play`、`playing`）中调用 `beatRafSchedule()`；修正第二份 `installBeatEvents` 的 storage 分支还在读 v1 字段 `B.enabled/B.strength/userOff` 的问题。
