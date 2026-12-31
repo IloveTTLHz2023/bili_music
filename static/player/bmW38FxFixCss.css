@@ -1,0 +1,3 @@
+
+/* ===== W38：取消环绕/光环的自动呼吸（pulseGlow 2.6s scale(.96↔1.04) 胀缩），保留静止光晕；律动改由 canvas 实时频谱/节拍驱动 ===== */
+/* W45：pulseGlow 静态重定义已合并到文件末尾 W44 的 <style id="bmW44NoBreathCss"> 中，此处不重复 */

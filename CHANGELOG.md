@@ -9,6 +9,7 @@
 - **环绕拍点收紧（不再缓慢膨胀收缩）**：`fxShowStep` 兜底鼓点检测由「低频高于慢均线×1.22 每 250ms 触发」改为「正向突增 flux + 相对基线阈值 + 190ms 不应期」，包络衰减加快到 8.4/s（约 120ms），冲击波最多叠 3 个，拍间保持静止；`fxShowDrawCircle` 与 `drawRingOn` 通用环族按拍点包络短促外扩 14% / 10%，形成打点而非呼吸。暂停/无音频仍完全静止（沿用 W80 基线）。环绕律动无需另开开关即自动跟拍；开启「动次打次」后与封面共用同一拍点包络。
 - 面板说明更新：W73 外观面板 L3 环绕与「动次打次」备注写明生效范围（纯封面/黑胶/CD）、强度含义与开启位置。
 - 第三阶段路径统一第 2 步：`asr_watch.py`、`asr_worker.py`、`karaoke_pro_bridge.py`、`lyric_llm_subset.py`、`qianwen_web_bridge.py` 的 `__file__` 目录计算改走 `paths.project_root()` / `paths.resource_root()`（带异常回退）；`tests/test_paths_unified.py` 增加对应断言，全部单测 8/8 PASS。
+- 第三阶段 `player.html` 拆分第 1 步：`app.py` 新增静态路由 `/player_assets/<name>`（白名单 `*.js|*.css`、`no-store`、404 防穿越）；尾部 10 个带 Start/End 标记的独立 W 模块外置到 `static/player/`（18 个文件：8 CSS + 10 JS，约 76KB），`player.html` 以等序 `<link>`/`<script src>` 引回原 id；PyInstaller `datas` 同步加入 `static/player`。冒烟：18 资源 200、样式规则解析、10 个模块全局就绪、W73 面板可开、0 报错。
 - 新增只读调试句柄 `window.__bmFxRing`（`step/state/waves/drawRing`，不建循环/定时器/节点），供离线冒烟读取环绕包络。
 
 ### 2026-12-31 W85 混剪歌词只留实唱原词 + 代码合并简化

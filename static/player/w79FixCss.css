@@ -1,0 +1,87 @@
+
+/* W79 首页歌词填色四模式真实生效（覆盖旧规则互相打架） */
+html body[data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  display:block !important; visibility:visible !important; mix-blend-mode:normal !important;
+  background-color:transparent !important; -webkit-background-clip:text !important; background-clip:text !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important;
+  background-image:linear-gradient(90deg, var(--uni-accent,#5ef2ff) 0%, var(--uni-accent,#5ef2ff) var(--p,0%), rgba(0,0,0,0) var(--p,0%)) !important;
+  clip-path:none !important; -webkit-clip-path:none !important;
+}
+html body[data-lyr-fill="custom"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="custom"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f,
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  display:block !important; visibility:visible !important; mix-blend-mode:normal !important;
+  background-color:transparent !important; -webkit-background-clip:text !important; background-clip:text !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important; -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+html body[data-lyr-fill="custom"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="custom"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  background-image:linear-gradient(90deg, var(--bf-c,#ff4f8b) 0%, var(--bf-c,#ff4f8b) 100%) !important;
+}
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  background-image:linear-gradient(90deg, var(--fx-fill-c, rgb(251,114,153)) 0%, var(--fx-fill-c, rgb(251,114,153)) 100%) !important;
+}
+html body[data-lyr-fill="invert"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="invert"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  display:block !important; visibility:visible !important; mix-blend-mode:difference !important;
+  background:none !important; background-image:none !important; background-color:transparent !important;
+  -webkit-background-clip:initial !important; background-clip:initial !important;
+  color:var(--fx-fill-c, #fff) !important; -webkit-text-fill-color:var(--fx-fill-c, #fff) !important; text-shadow:none !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important; -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+html body[data-lyr-fill="custom"] #lyricList .lyric-line .ll-f *,
+html body[data-lyr-fill="theme"] #lyricList .lyric-line .ll-f *{
+  color:transparent !important; -webkit-text-fill-color:transparent !important; background:none !important; text-shadow:none !important; -webkit-text-stroke:0 !important;
+}
+html body[data-lyr-fill="invert"] #lyricList .lyric-line .ll-f *{
+  color:var(--fx-fill-c, #fff) !important; -webkit-text-fill-color:var(--fx-fill-c, #fff) !important; text-shadow:none !important; background:none !important;
+}
+html body[data-lyr-fill="accent"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+html body[data-lyr-fill="custom"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+html body[data-lyr-fill="theme"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+html body[data-lyr-fill="invert"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f{ display:none !important; }
+
+/* 注音与歌词使用同一填色 token 与同一 --p 进度裁切（纯 CSS，不新增参数/tick） */
+html body[data-lyr-fill="accent"]{ --w79-phon-fill: var(--fxpk, rgb(94,242,255)); }
+html body[data-lyr-fill="theme"]{ --w79-phon-fill: var(--fx-fill-c, rgb(251,114,153)); }
+html body[data-lyr-fill="invert"]{ --w79-phon-fill: var(--fx-fill-c, rgb(251,114,153)); }
+html body[data-lyr-fill="mood"]{ --w79-phon-fill: var(--fxpk, rgb(251,114,153)); }
+html body[data-lyr-fill="custom"]{ --w79-phon-fill: var(--bf-c, #ff4f8b); }
+html body #lyricList .lyric-line.cur .ll-f .lyric-phon-sub,
+html body #lyricList .lyric-line.cur .ll-f .ruby-fw>ruby rt,
+html body #lyricList .lyric-line.cur .ll-f .ph-t,
+html body #lyricList .lyric-line.sung .ll-f .lyric-phon-sub,
+html body #lyricList .lyric-line.sung .ll-f .ruby-fw>ruby rt,
+html body #lyricList .lyric-line.sung .ll-f .ph-t,
+html body #fxStage #fxStageCur #fxStageFill .lyric-phon-sub,
+html body #fxStage #fxStageCur #fxStageFill .ruby-fw>ruby rt,
+html body #fxStage #fxStageCur #fxStageFill .ph-t,
+html body #ktvLayer #ktvFill .lyric-phon-sub,
+html body #ktvLayer #ktvFill .ruby-fw>ruby rt,
+html body #ktvLayer #ktvFill .ph-t{
+  background-image:linear-gradient(90deg, var(--w79-phon-fill, var(--fx-fill-c, #fff)) 0%, var(--w79-phon-fill, var(--fx-fill-c, #fff)) 100%) !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  opacity:1 !important; text-shadow:none !important; -webkit-text-stroke:0 !important;
+}
+
+/* W79 播放栏左下角：第一行歌名、第二行作者+分区与动态播放状态（复用已有节点） */
+html#bm16root#bm16root body#bm16body#bm16body footer.playerbar.bm16-bar .pb-left .pb-meta{
+  display:block!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;overflow:visible!important;line-height:1.45!important;
+}
+html#bm16root#bm16root body#bm16body#bm16body footer.playerbar.bm16-bar .pb-left .pb-meta #pbTitle#pbTitle{
+  display:block!important;width:100%!important;max-width:100%!important;margin-bottom:3px!important;line-height:1.35!important;
+}
+html#bm16root#bm16root body#bm16body#bm16body footer.playerbar.bm16-bar .pb-left .pb-meta #pbArtist#pbArtist{
+  display:inline-block!important;width:auto!important;max-width:calc(100% - 92px)!important;vertical-align:middle!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;line-height:1.4!important;
+}
+html#bm16root#bm16root body#bm16body#bm16body footer.playerbar.bm16-bar .pb-left .pb-meta #nowBadge#nowBadge{
+  display:inline-flex!important;vertical-align:middle!important;margin-left:8px!important;flex:none!important;
+}

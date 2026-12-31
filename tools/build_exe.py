@@ -67,6 +67,7 @@ def main():
     # 改为客户首次使用本地字幕时从网络源按需下载部署到数据目录（见 asr_setup.py）。
     datas = [
         ('player.html', '.'), ('wallpaper_live.html', '.'), ('s2t.json', '.'),
+        ('static/player', 'static/player'),
         ('phonetics_cmudict.txt.gz', '.'), ('paths.py', '.'), ('hw_detect.py', '.'),
         ('asr_worker.py', '.'), ('asr_watch.py', '.'), ('asr_sub.py', '.'), ('asr_setup.py', '.'),
         ('asr_anchor.py', '.'), ('hw_policy.py', '.'),

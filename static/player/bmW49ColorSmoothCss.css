@@ -1,0 +1,42 @@
+
+/* ===== W49：情绪色低频更新（换歌一次 + 每 10s 一次），所有颜色变化由 CSS 注册属性平滑过渡 ===== */
+@property --bm-accent { syntax: '<color>'; inherits: true; initial-value: rgb(251,114,153); }
+@property --bm-accent-2 { syntax: '<color>'; inherits: true; initial-value: rgb(35,173,229); }
+@property --bm-accent-inv { syntax: '<color>'; inherits: true; initial-value: rgb(94,242,255); }
+@property --bm-accent-3 { syntax: '<color>'; inherits: true; initial-value: rgb(61,220,151); }
+@property --pink { syntax: '<color>'; inherits: true; initial-value: #fb7299; }
+@property --pink-soft { syntax: '<color>'; inherits: true; initial-value: #ffd3e4; }
+@property --pink-deep { syntax: '<color>'; inherits: true; initial-value: #ffa9c9; }
+@property --blue { syntax: '<color>'; inherits: true; initial-value: #23ade5; }
+@property --blue-soft { syntax: '<color>'; inherits: true; initial-value: #c9d8ff; }
+@property --green { syntax: '<color>'; inherits: true; initial-value: #3ddc97; }
+@property --green-soft { syntax: '<color>'; inherits: true; initial-value: #c9f7e6; }
+@property --fxpk { syntax: '<color>'; inherits: true; initial-value: rgb(251,114,153); }
+@property --fxbl { syntax: '<color>'; inherits: true; initial-value: rgb(35,173,229); }
+@property --hue1 { syntax: '<color>'; inherits: true; initial-value: rgb(251,114,153); }
+@property --hue2 { syntax: '<color>'; inherits: true; initial-value: rgb(35,173,229); }
+@property --bg { syntax: '<color>'; inherits: true; initial-value: #0c0e17; }
+@property --bg-a { syntax: '<color>'; inherits: true; initial-value: rgba(251,114,153,.2); }
+@property --bg-b { syntax: '<color>'; inherits: true; initial-value: rgba(35,173,229,.16); }
+@property --bar-a { syntax: '<color>'; inherits: true; initial-value: rgba(16,20,34,.76); }
+@property --bar-b { syntax: '<color>'; inherits: true; initial-value: rgba(18,17,32,.88); }
+@property --bar-c { syntax: '<color>'; inherits: true; initial-value: rgba(14,15,26,.95); }
+@property --side-bg { syntax: '<color>'; inherits: true; initial-value: rgba(251,114,153,.03); }
+@property --card-a { syntax: '<color>'; inherits: true; initial-value: rgba(251,114,153,.085); }
+@property --card-b { syntax: '<color>'; inherits: true; initial-value: rgba(35,173,229,.03); }
+@property --fx-fill-c { syntax: '<color>'; inherits: true; initial-value: rgb(94,242,255); }
+
+html body{
+  transition:
+    --bm-accent 1.8s cubic-bezier(.4,0,.2,1),
+    --bm-accent-2 1.8s cubic-bezier(.4,0,.2,1),
+    --bm-accent-inv 1.8s cubic-bezier(.4,0,.2,1),
+    --bm-accent-3 1.8s ease,
+    --pink 1.8s ease, --pink-soft 1.8s ease, --pink-deep 1.8s ease,
+    --blue 1.8s ease, --blue-soft 1.8s ease, --green 1.8s ease, --green-soft 1.8s ease,
+    --fxpk 1.8s ease, --fxbl 1.8s ease, --hue1 1.8s ease, --hue2 1.8s ease,
+    --bg 1.8s ease, --bg-a 1.8s ease, --bg-b 1.8s ease,
+    --bar-a 1.8s ease, --bar-b 1.8s ease, --bar-c 1.8s ease,
+    --side-bg 1.8s ease, --card-a 1.8s ease, --card-b 1.8s ease,
+    --fx-fill-c 1.8s ease !important;
+}

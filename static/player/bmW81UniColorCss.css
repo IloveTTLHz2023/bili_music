@@ -1,0 +1,83 @@
+
+/* ===== W47/W81 统一颜色（最终覆盖）：强调色/情绪色/反色全部只认唯一来源 --bm-accent* ===== */
+html body .pbar .fill, html body #progressFill{
+  background:linear-gradient(90deg, var(--bm-accent, rgb(251,114,153)), var(--bm-accent-2, rgb(35,173,229))) !important;
+}
+html body #seek, html body .pb-progress #seek{
+  --acc:var(--bm-accent, #fb7299) !important;
+  accent-color:var(--bm-accent, #fb7299) !important;
+}
+html body .playerbar .pb-progress #seek{ --acc:var(--bm-accent, #fb7299) !important; }
+
+/* 播放按钮：未被内联锁色时统一走主色→副色渐变（播放模块读的 --pk/--bl/--fxpk/--fxbl 与 --bm-play-* 已同源） */
+html body #btnPlay.play-btn, html body #btnBigPlay.btn-primary, html body .play-btn{
+  background:linear-gradient(135deg, var(--bm-accent, rgb(251,114,153)) 0%, var(--bm-accent-2, rgb(35,173,229)) 100%) !important;
+  background-image:linear-gradient(135deg, var(--bm-accent, rgb(251,114,153)) 0%, var(--bm-accent-2, rgb(35,173,229)) 100%) !important;
+  background-color:var(--bm-accent, rgb(251,114,153)) !important;
+  color:var(--bm-on-accent, #fff) !important; -webkit-text-fill-color:var(--bm-on-accent, #fff) !important;
+  border-color:rgba(255,255,255,.26) !important;
+  box-shadow:0 8px 24px rgba(var(--bm-accent-rgb, 251,114,153), .42), inset 0 1px 0 rgba(255,255,255,.4) !important;
+}
+html body #btnPlay.play-btn svg, html body #btnBigPlay.btn-primary svg, html body .play-btn svg,
+html body #btnPlay.play-btn span, html body #btnBigPlay.btn-primary span{
+  color:var(--bm-on-accent, #fff) !important; -webkit-text-fill-color:var(--bm-on-accent, #fff) !important; fill:currentColor !important;
+}
+
+/* 歌词填色五模式：全部由统一色源派生 */
+html body[data-lyr-fill="accent"]{ --w79-phon-fill: var(--bm-accent, rgb(251,114,153)); --bm34-fill-c: var(--bm-accent, rgb(251,114,153)); }
+html body[data-lyr-fill="mood"]{ --w79-phon-fill: var(--bm-accent, rgb(251,114,153)); --bm34-fill-c: var(--bm-accent, rgb(251,114,153)); }
+html body[data-lyr-fill="theme"]{ --w79-phon-fill: var(--bm-accent-inv, rgb(94,242,255)); --bm34-fill-c: var(--bm-accent-inv, rgb(94,242,255)); }
+html body[data-lyr-fill="custom"]{ --w79-phon-fill: var(--bf-c, #ff4f8b); --bm34-fill-c: var(--bf-c, #ff4f8b); }
+html body[data-lyr-fill="invert"]{ --w79-phon-fill: #fff; --bm34-fill-c: #fff; }
+
+/* accent：统一情绪主色（实色，跟 --p 进度揭开） */
+html body[data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f,
+html body[data-lyr-fill="accent"] #fxStage #fxStageFill,
+html body[data-lyr-fill="accent"] #ktvLayer #ktvFill{
+  background-image:linear-gradient(90deg, var(--bm-accent, rgb(251,114,153)) 0%, var(--bm-accent, rgb(251,114,153)) var(--p, 0%), rgba(0,0,0,0) var(--p, 0%)) !important;
+}
+html body[data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line .ll-f *,
+html body[data-lyr-fill="accent"] #fxStage #fxStageFill *,
+html body[data-lyr-fill="accent"] #ktvLayer #ktvFill *{
+  color:transparent !important; -webkit-text-fill-color:transparent !important; background:none !important; text-shadow:none !important; -webkit-text-stroke:0 !important;
+}
+
+/* mood：统一情绪主色 → 副色渐变（与进度条/播放按钮同一渐变） */
+html body[data-lyr-fill="mood"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="mood"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f,
+html body[data-lyr-fill="mood"] #fxStage #fxStageFill,
+html body[data-lyr-fill="mood"] #ktvLayer #ktvFill{
+  display:block !important; visibility:visible !important; opacity:1 !important; mix-blend-mode:normal !important;
+  background-color:transparent !important; -webkit-background-clip:text !important; background-clip:text !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important; -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  background-image:linear-gradient(90deg, var(--bm-accent, rgb(251,114,153)) 0%, var(--bm-accent-2, rgb(35,173,229)) 100%) !important;
+}
+html body[data-lyr-fill="mood"] #lyricBox#lyricBox #lyricList .lyric-line .ll-f *,
+html body[data-lyr-fill="mood"] #fxStage #fxStageFill *,
+html body[data-lyr-fill="mood"] #ktvLayer #ktvFill *{
+  color:transparent !important; -webkit-text-fill-color:transparent !important; background:none !important; text-shadow:none !important; -webkit-text-stroke:0 !important;
+}
+
+/* theme：情绪色反色（同一主色色轮 +180°） */
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f,
+html body[data-lyr-fill="theme"] #fxStage #fxStageCur #fxStageFill,
+html body[data-lyr-fill="theme"] #ktvLayer #ktvFill,
+html body[data-lyr-fill="theme"] #lyricBox#lyricBox #lyricList .lyric-line .ll-f *,
+html body[data-lyr-fill="theme"] #fxStage #fxStageCur #fxStageFill *,
+html body[data-lyr-fill="theme"] #ktvLayer #ktvFill *{
+  background-image:none !important;
+  color:var(--bm-accent-inv, rgb(94,242,255)) !important; -webkit-text-fill-color:var(--bm-accent-inv, rgb(94,242,255)) !important;
+}
+
+/* 外观面板统一颜色区块样式 */
+#w81ColorSec .w81-swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#w81ColorSec .w81-sw{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.25);padding:0;cursor:pointer}
+#w81ColorSec .w81-sw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(var(--bm-accent-rgb,251,114,153),.62)}
+#w81ColorSec #w81ColorPick{width:30px;height:24px;padding:0;border:none;background:none;cursor:pointer}
+#w81ColorSec .w81-cur{display:flex;flex-wrap:wrap;gap:8px}
+#w81ColorSec .w81-chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#dfe8fb;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px 9px 3px 5px}
+#w81ColorSec .w81-chip i{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.35)}
+#w81ColorSec .w81-chip b{font-weight:600;font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#fff}

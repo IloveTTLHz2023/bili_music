@@ -1,0 +1,13 @@
+
+/* ===== W35 播放态性能：播放中禁用背景视频 / 舞台背景的实时全屏 blur（暂停时恢复，保留毛玻璃滑条效果） ===== */
+html body[data-bm-playing="1"] #bgVideo{ filter: brightness(.5) saturate(1.35) !important; }
+html body.bg-mv[data-bm-playing="1"][data-lum="light"] #bgVideo{ filter: brightness(.94) saturate(1.15) contrast(.92) !important; }
+html body.bm-hdr-on[data-bm-playing="1"] #bgVideo{ filter: brightness(var(--bm-hdr-bg-b,.56)) saturate(1.32) !important; }
+html body[data-bm-playing="1"] #fxStage.fxb-mvblur .fxs-bg{ filter: brightness(var(--bm-hdr-fxvb,.56)) saturate(1.28) !important; }
+
+/* ===== W35 歌词填色色源统一：accent 模式改用情绪主色 --fxpk（未开情绪/自动色调时回退 --uni-accent） ===== */
+html body[data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line.sung .ll-f{
+  background-image: linear-gradient(90deg, var(--fxpk, var(--uni-accent, #5ef2ff)) 0%, var(--fxpk, var(--uni-accent, #5ef2ff)) var(--p, 0%), rgba(0,0,0,0) var(--p, 0%)) !important;
+}
+html body[data-lyr-fill="accent"]{ --bm34-fill-c: var(--fxpk, var(--uni-accent, #5ef2ff)); }

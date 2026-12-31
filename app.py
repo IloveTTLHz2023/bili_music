@@ -2910,6 +2910,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         self._send_bytes(200, 'text/html; charset=utf-8', data)
 
+    def _serve_player_asset(self, rel):
+        """W88：player.html 外置静态片段（static/player/*.js|.css）。
+        仅允许白名单文件名（字母数字下划线点横线 + .js/.css），禁止目录穿越；找不到时 404，
+        不影响 player.html 其余内联脚本。Cache-Control: no-store 由 _send_bytes 统一给出。"""
+        try:
+            name = os.path.basename(rel or '')
+            if not name or name != rel or name.startswith('.') or not re.match(r'^[A-Za-z0-9_.-]+\.(js|css)$', name):
+                self._send_bytes(404, 'text/plain; charset=utf-8', b'not found')
+                return
+            fp = paths.resource_path(os.path.join('static', 'player', name))
+            with open(fp, 'rb') as f:
+                data = f.read()
+            ctype = 'application/javascript; charset=utf-8' if name.endswith('.js') else 'text/css; charset=utf-8'
+            self._send_bytes(200, ctype, data)
+        except Exception:
+            try:
+                self._send_bytes(404, 'text/plain; charset=utf-8', b'not found')
+            except Exception:
+                pass
+
     def _library_payload(self):
         with LOCK:
             payload = {
@@ -2934,6 +2954,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlsplit(self.path)
         path = urllib.parse.unquote(parsed.path)
+        if path.startswith('/player_assets/'):
+            self._serve_player_asset(path[len('/player_assets/'):])
+            return
         if path in ('/', '/index.html', '/player.html'):
             self._serve_player()
             return

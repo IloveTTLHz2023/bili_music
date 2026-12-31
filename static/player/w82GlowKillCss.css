@@ -1,0 +1,4 @@
+
+/* W82：W23 卡片渐变呼吸虽已静态化关键帧，但仍常驻动画实例；直接取消，保留渐变底色 */
+html.bm-cg-card-on body #stage .now-card.now-card::after,
+html.bm-cg-card-on body #stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after{ animation: none !important; }

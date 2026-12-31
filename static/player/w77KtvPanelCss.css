@@ -1,0 +1,87 @@
+
+/* W77 下一阶段 K 歌面板（纯追加；配合 w77KtvPanelJs，复用 W76/W24/StageAuto/W73 现有组件，不重写 #mvWin/#mvTools） */
+
+/* 1) 模式条上的「K歌面板」入口（挂到 #w76KtvModeBar 末尾） */
+#w76KtvModeBar .w77-kp{
+  background:linear-gradient(135deg,rgba(124,156,255,.40),rgba(255,126,179,.34));
+  border-color:rgba(255,255,255,.34); color:#fff; font-weight:600;
+}
+#w76KtvModeBar .w77-kp:hover{ background:linear-gradient(135deg,rgba(124,156,255,.60),rgba(255,126,179,.52)); }
+#w76KtvModeBar .w77-kp.on{ background:linear-gradient(135deg,#ff7eb3,#7c9cff); border-color:transparent; color:#fff; }
+
+/* 2) 屏保模式：W24 顶栏/抽屉一并隐藏，只留画面 + 歌词 + 模式条（与 W76 原有 ss 规则同向） */
+#mvWin.w76-ss-mode .bm24-topbar,
+#mvWin.w76-ss-mode .bm24-bar-hot{ opacity:0 !important; visibility:hidden !important; pointer-events:none !important; }
+#mvWin.w76-ss-mode .bm24-sheet,
+#mvWin.w76-ss-mode .bm24-sheet-mask{ display:none !important; }
+
+/* 3) W24 K 歌面板（#bmKtv24Sheet）内的「自动画面 / 自动封面 / 特效自动挡」一组 */
+#bmKtv24Sheet .w77-auto-grp{
+  border:1px solid rgba(124,156,255,.46) !important;
+  background:linear-gradient(180deg,rgba(124,156,255,.15),rgba(255,126,179,.07)) !important;
+  border-radius:12px !important; padding:10px 12px !important; margin-bottom:10px !important;
+}
+#w77AutoGroup .w77-row{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:6px 0; }
+#w77AutoGroup .w77-lb{ width:74px; flex:none; color:#a9bce0; font-size:12.5px; }
+#w77AutoGroup .w77-sel{ flex:1; min-width:136px; }
+#w77AutoGroup .w77-stat{ color:#cfe0ff !important; font-size:12px; line-height:1.45; flex:1; min-width:160px; }
+#w77AutoGroup .w77-tip{ margin-top:6px; font-size:11.5px; line-height:1.55; color:#9fb3d9; }
+#w77AutoGroup .bm24-btn.on{ background:rgba(251,114,153,.30) !important; border-color:rgba(251,114,153,.68) !important; color:#ffe3ee !important; }
+/* 原「舞台特效自动挡」卡片紧接本组下方，作为同一组的滑杆/分项托管区 */
+#w77AutoFxSec{ margin-top:0 !important; }
+
+/* 4) K 歌可见歌词层（W24 主窗宿主 #fxStage.ktv-lyr-host）：当前/下一句 + 译文 + 注音，填充/颜色与首页统一（--uni-*） */
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageCur,
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageNextBlk{
+  font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif !important;
+  text-shadow:0 2px 10px rgba(0,0,0,.88),0 0 3px rgba(0,0,0,.8) !important;
+}
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageCur{ color:#fff !important; }
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageNextBlk{ color:rgba(255,255,255,.80) !important; }
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageBase{ color:rgba(255,255,255,.92) !important; -webkit-text-fill-color:currentColor !important; }
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageNext{ color:inherit !important; }
+/* 填充层与首页同一公式：--uni-accent + --p（K歌作用域颜色由统一歌词变量/K歌覆盖决定） */
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageFill{
+  background-image:linear-gradient(90deg, var(--uni-accent,#5ef2ff) 0%, var(--uni-accent,#5ef2ff) var(--p,0%), rgba(0,0,0,0) var(--p,0%)) !important;
+}
+/* 注音行（#fxStageCurPhon / #fxStageNextPhon）与译文行（.bm-w5-ktv-tr / #fxStageCurTr / #fxStageNextTr）：确保可见、位置合适 */
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageCurPhon,
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageNextPhon,
+html body.bm24-ktv-on #fxStage.ktv-lyr-host .fxs-univ-phon{
+  font-size:.38em !important; line-height:1.25 !important; font-weight:600 !important;
+  color:rgba(255,255,255,.88) !important; text-shadow:0 1px 4px rgba(0,0,0,.92) !important;
+  margin:0 0 .10em 0 !important; white-space:normal !important;
+}
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageCurTr,
+html body.bm24-ktv-on #fxStage.ktv-lyr-host #fxStageNextTr,
+html body.bm24-ktv-on #fxStage.ktv-lyr-host .bm-w5-ktv-tr,
+html body.bm24-ktv-on #fxStage.ktv-lyr-host .fxs-univ-tr{
+  font-size:.42em !important; line-height:1.3 !important; font-weight:500 !important;
+  color:rgba(255,255,255,.90) !important; text-shadow:0 1px 4px rgba(0,0,0,.92) !important;
+  margin:.10em 0 .06em 0 !important; white-space:normal !important;
+}
+
+/* 5) 旧壳 K 歌路径兜底（W24 被关闭/降级时 #ktvLayer 为可见歌词层）：.bm-w5-ktv-tr 与 #ktvPhon 同样可见；
+   注意只作用于非 bm24-on 的 #ktvLayer，绝不解除 W24 对旧壳的隐藏（避免双份歌词） */
+html body #mvWin:not(.bm24-on) #ktvLayer:not(.hidden){
+  font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif !important;
+  bottom:26px !important; padding:8px 16px 14px !important; text-align:center !important;
+  background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.42)) !important;
+}
+html body #mvWin:not(.bm24-on) #ktvLayer:not(.hidden) .ktv-cur{
+  display:block !important; font-size:clamp(24px,3.1vw,42px) !important; font-weight:800 !important; line-height:1.25 !important;
+  letter-spacing:.02em !important; filter:none !important; max-width:96% !important; color:#fff !important;
+}
+html body #mvWin:not(.bm24-on) #ktvLayer:not(.hidden) .ktv-base{ color:rgba(255,255,255,.92) !important; -webkit-text-fill-color:currentColor !important; }
+html body #mvWin:not(.bm24-on) #ktvLayer:not(.hidden) .ktv-next{
+  display:block !important; margin-top:8px !important; font-size:clamp(15px,1.7vw,23px) !important; font-weight:600 !important;
+  color:rgba(255,255,255,.78) !important; line-height:1.35 !important; white-space:normal !important; overflow:visible !important;
+}
+html body #mvWin:not(.bm24-on) #ktvLayer:not(.hidden) #ktvPhon{
+  display:block !important; margin-top:3px !important; font-size:clamp(12px,1.15vw,16px) !important;
+  color:rgba(255,255,255,.86) !important; text-shadow:0 1px 4px rgba(0,0,0,.9) !important;
+}
+html body #mvWin:not(.bm24-on) #ktvLayer:not(.hidden) .bm-w5-ktv-tr{
+  display:block !important; margin-top:4px !important; font-size:clamp(14px,1.45vw,20px) !important; font-weight:500 !important;
+  color:rgba(255,255,255,.90) !important; text-shadow:0 1px 5px rgba(0,0,0,.9) !important;
+}
