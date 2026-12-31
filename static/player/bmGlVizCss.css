@@ -1,0 +1,9 @@
+
+#fxStage #bmGlVizCanvas{
+  position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:2;
+  display:none; mix-blend-mode:screen; opacity:1;
+}
+/* WebGL 特效工作时隐藏旧 2D 背景画布，避免叠加杂乱同时减少 GPU 绘制 */
+#fxStage.pm-gl-on #fxBgArtCanvas{ opacity:0 !important; }
+#fxStage.pm-gl-on #fxCanvas{ opacity:1 !important; }
+body.bm-wp-mode #bmGlVizCanvas{ z-index:2; }

@@ -1,0 +1,15 @@
+
+/* ---- 删除/隐藏重复入口（保留 DOM 供脚本/旧代码点击） ---- */
+html body #mvWin.uk-active #btnKtvPopOut{ display:none !important; }
+html body #mvWin #kv14Sheet #ukFxSel{ display:none !important; }
+html body #mvWin #kv14Sheet #bmW15eUkBtn{ display:none !important; }
+html body #fxStage #bmW15eArtBtn,
+html body #fxsArtBar #bmW15eArtBtn{ display:none !important; }
+html body #bmW15eLookBtn{ display:none !important; }
+/* ---- 新增统一特效入口 ---- */
+html body #mvWin.uk-active #mv19FxBtn{ display:none !important; }
+html body #mvWin:not(.uk-active) #mv19FxBtn{ display:inline-flex !important; align-items:center; }
+html body #kv14Sheet .kv14-shead .bm-w19-sheet-fx{ color:#d9f6ff; border-color:rgba(126,215,255,.45); background:rgba(35,173,229,.16); }
+html body #mvWin #kv14Sheet #ukFxSel{ display:none !important; }
+/* 独立窗口镜像面板：面板样式来自复制的 #bmFxcontrolW18Css；这里只做宿主与状态条样式 */
+html body #bmW18FxPanel .w18-body{ -webkit-overflow-scrolling:touch; }

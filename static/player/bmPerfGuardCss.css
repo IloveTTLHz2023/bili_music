@@ -1,0 +1,153 @@
+
+/* ================= 性能保护 / 性能上限锁 前端片段 =================
+   目标：避免 GPU/CPU 持续高负载导致死机；默认锁定约 30% 性能留给其它程序。
+   - body.bm-perf-guard：性能保护生效（默认开启）→ 关闭高开销 backdrop-filter 与大半径 blur/saturate 滤镜，
+     保留可读的暗色半透明底；把高负载 rAF 重绘循环压到约 30fps；
+   - body.bm-perf-hot：后端连续超阈值判定节流 → 进一步降载（约 24fps + 更暗实底色 + 停装饰动画）；
+   - 所有选择器限定在 html body 下，只改滤镜/底色/帧率，不改尺寸、间距与功能，不破坏已有特效修复脚本。
+   id/class 统一 bm-pg- / bmPerf 前缀，避免与现有/后续片段冲突。 */
+
+/* ---------- 1) 关闭玻璃面板的 backdrop-filter，保留可读底（不改布局） ---------- */
+html body.bm-perf-guard .topbar,
+html body.bm-perf-guard .playerbar,
+html body.bm-perf-guard .sidebar,
+html body.bm-perf-guard .now-card,
+html body.bm-perf-guard .setup,
+html body.bm-perf-guard .fxs-dock,
+html body.bm-perf-guard .fxs-artbar,
+html body.bm-perf-guard #fxStage #fxsArtBar,
+html body.bm-perf-guard .fxs-lyr-tools,
+html body.bm-perf-guard .fxs-blur-pop,
+html body.bm-perf-guard .gs-menu,
+html body.bm-perf-guard .inst-menu,
+html body.bm-perf-guard .search-drop,
+html body.bm-perf-guard .sub-cfg-pop,
+html body.bm-perf-guard .songid-pop,
+html body.bm-perf-guard .plm-pop,
+html body.bm-perf-guard #rtFavPop,
+html body.bm-perf-guard #cmMask,
+html body.bm-perf-guard #fpModal,
+html body.bm-perf-guard #aipModalMask,
+html body.bm-perf-guard #fxStage .lyric-src-pop,
+html body.bm-perf-guard #lyricList .lyric-empty,
+html body.bm-perf-guard #fxStage .fxs-text:hover,
+html body.bm-perf-guard #fxStage #fxBgArtCanvas,
+html body.bm-perf-guard #fxStage #fxCanvas,
+html body.bm-perf-guard #fxBgArtCanvas,
+html body.bm-perf-guard #fxCanvas{
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}
+/* 暗色主题下补足不透明感，避免去掉模糊后文字压在亮画面上看不清（亮色主题单独处理） */
+html body.bm-perf-guard:not([data-lum="light"]) .topbar{ background:rgba(11,14,23,.9) !important; }
+html body.bm-perf-guard:not([data-lum="light"]) .playerbar{ background:rgba(11,14,23,.93) !important; }
+html body.bm-perf-guard:not([data-lum="light"]).bg-mv .sidebar{ background:rgba(11,14,23,.9) !important; }
+html body.bm-perf-guard.bg-wallpaper:not([data-lum="light"]) .now-card{
+  background:linear-gradient(135deg,rgba(18,22,34,.9),rgba(12,15,24,.88)) !important;
+}
+html body.bm-perf-guard[data-lum="light"] .topbar{ background:rgba(255,255,255,.92) !important; }
+html body.bm-perf-guard[data-lum="light"] .playerbar{ background:rgba(255,255,255,.94) !important; }
+
+/* ---------- 2) 关闭全屏大半径 blur / saturate 滤镜（最耗 GPU 的实时滤镜），只保留廉价亮度压暗 ---------- */
+html body.bm-perf-guard #bgVideo,
+html body.bm-perf-guard.bg-mv #bgVideo,
+html body.bm-perf-guard.bm-hdr-on #bgVideo,
+html body.bm-perf-guard #fxStage.fxb-mvblur .fxs-bg,
+html body.bm-perf-guard #fxStage.fxb-mvblur #fxBgVideo,
+html body.bm-perf-guard.bm-hdr-on #fxStage.fxb-mvblur .fxs-bg,
+html body.bm-perf-guard #wallpaperLayer,
+html body.bm-perf-guard #fxWallpaperLayer,
+html body.bm-perf-guard #bgImg{
+  -webkit-filter:brightness(.58) saturate(1.06) !important;
+  filter:brightness(.58) saturate(1.06) !important;
+}
+html body.bm-perf-guard[data-lum="light"] #bgVideo,
+html body.bm-perf-guard[data-lum="light"].bg-mv #bgVideo,
+html body.bm-perf-guard[data-lum="light"].bm-hdr-on #bgVideo{
+  -webkit-filter:brightness(.86) saturate(1.04) !important;
+  filter:brightness(.86) saturate(1.04) !important;
+}
+/* 画布/音频可视化叠层上的额外滤镜一律清掉（保留画布自身内容与布局） */
+html body.bm-perf-guard #bgFx,
+html body.bm-perf-guard #coverFx,
+html body.bm-perf-guard #fxCanvas,
+html body.bm-perf-guard #fxBgArtCanvas,
+html body.bm-perf-guard #bmGlVizCanvas,
+html body.bm-perf-guard.bm-hdr-on #bgFx,
+html body.bm-perf-guard.bm-hdr-on #fxCanvas,
+html body.bm-perf-guard.bm-hdr-on #fxBgArtCanvas,
+html body.bm-perf-guard.bm-hdr-on #coverFx{
+  -webkit-filter:none !important;
+  filter:none !important;
+}
+
+/* ---------- 3) 节流态（bm-perf-hot）：进一步降载，保证可读与不塌布局 ---------- */
+html body.bm-perf-hot #bgVideo,
+html body.bm-perf-hot.bg-mv #bgVideo,
+html body.bm-perf-hot.bm-hdr-on #bgVideo,
+html body.bm-perf-hot #fxStage.fxb-mvblur .fxs-bg,
+html body.bm-perf-hot #fxStage.fxb-mvblur #fxBgVideo{
+  -webkit-filter:brightness(.5) saturate(1) !important;
+  filter:brightness(.5) saturate(1) !important;
+}
+html body.bm-perf-hot:not([data-lum="light"]) .topbar{ background:rgba(9,12,20,.95) !important; }
+html body.bm-perf-hot:not([data-lum="light"]) .playerbar{ background:rgba(9,12,20,.96) !important; }
+html body.bm-perf-hot:not([data-lum="light"]).bg-mv .sidebar{ background:rgba(9,12,20,.95) !important; }
+html body.bm-perf-hot .badge.live .dot,
+html body.bm-perf-hot #fxStage .fxs-text,
+html body.bm-perf-hot .side-body{ animation:none !important; }
+html body.bm-perf-hot .now-card,
+html body.bm-perf-hot .fxs-dock{ box-shadow:none !important; }
+
+/* ---------- 4) 性能保护设置小区（统一设置面板 + 设置弹窗通用，深色玻璃风） ---------- */
+html body .bm-pg-card{
+  display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box;
+  padding:10px 12px; border-radius:12px; text-align:left;
+  background:rgba(16,24,42,.72); border:1px solid rgba(126,215,255,.28);
+  color:#e9f1ff; font-size:12px; line-height:1.45;
+  text-shadow:none !important; -webkit-text-stroke:0 transparent !important;
+}
+html body .bm-pg-card *{ box-sizing:border-box; }
+html body .bm-pg-card.bm-pg-setcard{ margin:2px 0 10px; background:linear-gradient(135deg,rgba(24,36,62,.86),rgba(16,22,38,.86)); }
+html body .bm-pg-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+html body .bm-pg-title{ flex:1; min-width:110px; font-size:12px; font-weight:700; letter-spacing:.4px; color:#9fe8ff; }
+html body .bm-pg-state{
+  display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px;
+  font-size:11px; font-weight:700; white-space:nowrap; letter-spacing:0;
+  border:1px solid rgba(126,215,255,.38); background:rgba(35,173,229,.16); color:#bfefff;
+}
+html body .bm-pg-state .bm-pg-dot{ width:7px; height:7px; border-radius:50%; background:#5ef2ff; box-shadow:0 0 6px rgba(94,242,255,.6); flex:none; }
+html body .bm-pg-state.is-ok{ background:rgba(80,220,170,.14); border-color:rgba(90,225,175,.48); color:#a8f2d4; }
+html body .bm-pg-state.is-ok .bm-pg-dot{ background:#5fe3ae; box-shadow:0 0 6px rgba(95,227,174,.6); }
+html body .bm-pg-state.is-warn{ background:rgba(245,184,61,.16); border-color:rgba(245,184,61,.52); color:#ffd98a; }
+html body .bm-pg-state.is-warn .bm-pg-dot{ background:#f5b83d; box-shadow:0 0 6px rgba(245,184,61,.55); }
+html body .bm-pg-state.is-hot{ background:rgba(251,114,153,.2); border-color:rgba(251,114,153,.58); color:#ffc2d3; }
+html body .bm-pg-state.is-hot .bm-pg-dot{ background:#fb7299; box-shadow:0 0 7px rgba(251,114,153,.75); }
+html body .bm-pg-state.is-off{ background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.2); color:#a9b6cf; }
+html body .bm-pg-state.is-off .bm-pg-dot{ background:#8794ad; box-shadow:none; }
+html body .bm-pg-sw{
+  appearance:none; -webkit-appearance:none; display:inline-flex; align-items:center; gap:7px;
+  height:28px; padding:0 12px; border-radius:999px; cursor:pointer; white-space:nowrap;
+  font-family:inherit; font-size:11.5px; font-weight:700; letter-spacing:0;
+  color:#dff4ff; background:rgba(35,173,229,.24); border:1px solid rgba(126,215,255,.52);
+  text-shadow:none !important; box-shadow:none !important; filter:none !important; opacity:1 !important;
+  transition:background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+html body .bm-pg-sw:hover{ background:rgba(35,173,229,.36); border-color:rgba(126,231,255,.82); color:#fff; }
+html body .bm-pg-sw[aria-checked="false"]{ background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.24); color:#b8c4da; }
+html body .bm-pg-sw:disabled{ opacity:.45 !important; cursor:default; }
+html body .bm-pg-sw .bm-pg-swd{ width:8px; height:8px; border-radius:50%; background:#5ef2ff; box-shadow:0 0 6px rgba(94,242,255,.65); flex:none; }
+html body .bm-pg-sw[aria-checked="false"] .bm-pg-swd{ background:#8794ad; box-shadow:none; }
+html body .bm-pg-slider-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; width:100%; }
+html body .bm-pg-slider-row label{ font-size:11.5px; color:#c8d6ee; white-space:nowrap; cursor:pointer; }
+html body .bm-pg-range{
+  flex:1; min-width:130px; height:4px; margin:0; padding:0; cursor:pointer; accent-color:#23ade5;
+  background:transparent; border:none; box-shadow:none;
+}
+html body .bm-pg-val{ font-size:11.5px; font-weight:700; color:#9fe8ff; white-space:nowrap; font-variant-numeric:tabular-nums; }
+html body .bm-pg-ticks{ display:flex; justify-content:space-between; gap:2px; padding:0 2px; font-size:10px; color:#7f8fae; font-variant-numeric:tabular-nums; }
+html body .bm-pg-metrics{ display:flex; flex-wrap:wrap; gap:6px; font-size:11px; color:#b9c8e2; font-variant-numeric:tabular-nums; }
+html body .bm-pg-metrics b{ color:#eaf6ff; font-weight:700; }
+html body .bm-pg-hint{ font-size:11px; color:#8fa2c2; line-height:1.5; }
+html body #bmW2UnifiedPanel .bm-pg-sec .bm-w2-sec-b{ display:block; }
+html body #sysSetPop .bm-pg-setcard{ width:100%; }

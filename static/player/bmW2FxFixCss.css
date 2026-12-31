@@ -1,0 +1,68 @@
+
+/* ============================================================
+   [W2-FX 修复片段] 全屏特效舞台（#fxStage）：切换生效 / 持续不消失 /
+   环形去重+旋转 / 新增轻量特效 / 封面静止居中（彻底取消伸缩呼吸）
+   —— 只覆盖必要选择器，均带高特异性与 !important，避免影响既有正常特效
+   ============================================================ */
+
+/* 1) 封面静止居中：彻底取消全屏舞台封面的伸缩 / 呼吸 / 缩放抽搐 */
+html body #fxStage .fxs-cover,
+html body #fxStage .fxs-cover.bm-fxs-placed{
+  transition: none !important;
+  animation: none !important;
+  transform-origin: 50% 50% !important;
+}
+html body #fxStage .fxs-cover .cover-wrap{
+  transition: none !important;
+}
+/* 黑胶 / CD 只保留「旋转」本身（旋转不是伸缩），且不加入任何缩放呼吸 */
+html body #fxStage .fxs-cover .cover-wrap.m-vinyl,
+html body #fxStage .fxs-cover .cover-wrap.m-cd{
+  /* W42-A3：改用独立 rotate 关键帧，绕开 W24 的 transform:none !important 压制 */
+  animation: vinylspinfs 16s linear infinite !important;
+  animation-play-state: paused !important;
+}
+html body #fxStage .fxs-cover .cover-wrap.m-vinyl.spinning,
+html body #fxStage .fxs-cover .cover-wrap.m-cd.spinning{
+  animation-play-state: running !important;
+}
+html body #fxStage .fxs-cover .cover-wrap.m-plain,
+html body #fxStage .fxs-cover .cover-wrap.m-pulse{
+  animation: none !important;
+}
+/* 「仅律动光环」的 pulseGlow 会 scale(.96 → 1.04) 呼吸抽搐：在舞台里改为静态光圈 */
+html body #fxStage .cover-wrap.m-pulse::before{
+  animation: none !important;
+  transform: none !important;
+  opacity: .85 !important;
+}
+html body #fxStage .fxs-cover img,
+html body #fxStage .fxs-cover .cover-fallback{
+  animation: none !important;
+  transition: none !important;
+}
+
+/* 2) 环形类特效正常旋转：围绕封面中心整体旋转舞台 2D 画布（仅 transform，GPU 合成，零额外重绘） */
+@keyframes w2RingSpin{
+  from{ transform: rotate(0deg); }
+  to{ transform: rotate(360deg); }
+}
+html body #fxStage.w2-ring-spin #fxCanvas{
+  animation: w2RingSpin var(--w2-spin-dur, 16s) linear infinite !important;
+  transform-origin: var(--w2-rot-x, 50%) var(--w2-rot-y, 46%) !important;
+  will-change: transform;
+}
+
+/* 3) 特效通道互斥 / 环形去重：同一时刻只保留一条可见的主特效层，杜绝旧特效残影与环形重复叠加 */
+html body #fxStage.w2-hide-ring2d #fxCanvas{ display: none !important; }
+html body #fxStage.w2-hide-bg2d #fxBgArtCanvas{ display: none !important; }
+html body #fxStage.w2-hide-gl #bmGlVizCanvas{ display: none !important; }
+
+/* 4) 新增轻量特效（纯 Canvas，30fps 轻量绘制）专用画布 */
+html body #fxStage #w2FxCanvas{
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 2; display: none;
+}
+html body #fxStage.w2-custom-fx #w2FxCanvas{ display: block !important; }
+html body #fxStage.w2-custom-fx #fxCanvas,
+html body #fxStage.w2-custom-fx #fxBgArtCanvas{ display: none !important; }

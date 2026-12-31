@@ -1,0 +1,73 @@
+
+/* 全屏反色最终修正：
+   1) #fxStageText 顶部渐隐 mask-image 会强制形成混合隔离组，使内部 difference 只跟透明黑混算→永远纯白；反色模式下必须去掉。
+   2) 去掉底字内联描边残留，保证 difference 底字纯白无描边无阴影。 */
+html body[data-font-ink="cursor"] #fxStage #fxStageText,
+html body[data-lyr-fill="invert"] #fxStage #fxStageText{
+  -webkit-mask-image:none !important; mask-image:none !important;
+  isolation:auto !important; filter:none !important; z-index:auto !important; transform:none !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  background:none !important; background-image:none !important;
+}
+html body[data-font-ink="cursor"] #fxStage #fxStageCur{
+  isolation:auto !important; filter:none !important; background:none !important;
+  mix-blend-mode:normal !important;
+}
+html body[data-font-ink="cursor"] #fxStage #fxStageBase,
+html body[data-font-ink="cursor"] #fxStage #fxStageNext,
+html body[data-font-ink="cursor"] #fxStage #fxStageTitle{
+  mix-blend-mode:difference !important; color:#fff !important; -webkit-text-fill-color:#fff !important;
+  -webkit-text-stroke:0px transparent !important; text-shadow:none !important; filter:none !important;
+  background:none !important; background-image:none !important; isolation:auto !important;
+}
+html body[data-font-ink="cursor"] #fxStage #fxStageBase *,
+html body[data-font-ink="cursor"] #fxStage #fxStageNext *{
+  mix-blend-mode:normal !important; color:#fff !important; -webkit-text-fill-color:#fff !important;
+  -webkit-text-stroke:0px transparent !important; text-shadow:none !important;
+}
+/* 填色方式选「反色」时：不做“白底字+上层difference抵消”的两层叠加，统一整句底字直接 difference（与 K 歌反色一致） */
+html body[data-lyr-fill="invert"] #fxStage #fxStageFill{
+  display:none !important; visibility:hidden !important;
+}
+html body[data-lyr-fill="invert"] #fxStage #fxStageCur{
+  mix-blend-mode:normal !important; isolation:auto !important; filter:none !important; background:none !important; z-index:auto !important;
+}
+html body[data-lyr-fill="invert"] #fxStage #fxStageBase,
+html body[data-lyr-fill="invert"] #fxStage #fxStageNext,
+html body[data-lyr-fill="invert"] #fxStage #fxStageTitle{
+  mix-blend-mode:difference !important; color:#fff !important; -webkit-text-fill-color:#fff !important;
+  -webkit-text-stroke:0px transparent !important; text-shadow:none !important; filter:none !important;
+  background:none !important; background-image:none !important;
+}
+html body[data-lyr-fill="invert"] #fxStage #fxStageBase *,
+html body[data-lyr-fill="invert"] #fxStage #fxStageNext *{
+  mix-blend-mode:normal !important; color:#fff !important; -webkit-text-fill-color:#fff !important;
+  -webkit-text-stroke:0px transparent !important; text-shadow:none !important;
+}
+/* 稳态白字/深字模式下底字同样不叠内联描边覆盖，尊重模式自身颜色 */
+html body[data-font-ink="stable-stroke"] #fxStage #fxStageBase,
+html body[data-font-ink="stable-stroke"] #fxStage #fxStageNext{
+  mix-blend-mode:normal !important; color:#fff !important; -webkit-text-fill-color:#fff !important;
+  -webkit-text-stroke:var(--lyr-sw, 1px) var(--lyr-sc, #000) !important;
+}
+html body[data-font-ink="stable-black"] #fxStage #fxStageBase,
+html body[data-font-ink="stable-black"] #fxStage #fxStageNext{
+  mix-blend-mode:normal !important; color:#101625 !important; -webkit-text-fill-color:#101625 !important;
+}
+/* 情绪色填色 theme 最终接管：统一使用情绪主色 --fxpk 的互补反色 --fx-fill-c，避免与封面/视频同色调融在一起 */
+html body[data-lyr-sweep="1"][data-lyr-fill="theme"] #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-sweep="1"][data-lyr-fill="theme"] #lyricList .lyric-line.sung .ll-f,
+html body[data-lyr-sweep="1"][data-lyr-fill="theme"] #fxStage #fxStageCur #fxStageFill,
+html body[data-lyr-sweep="1"][data-lyr-fill="theme"] #ktvLayer #ktvFill,
+html body[data-lyr-sweep="1"][data-lyr-fill="theme"] #lyricList .lyric-line.cur .ll-f *,
+html body[data-lyr-sweep="1"][data-lyr-fill="theme"] #lyricList .lyric-line.sung .ll-f *,
+html body[data-lyr-sweep="1"][data-lyr-fill="theme"] #fxStage #fxStageCur #fxStageFill *,
+html body[data-lyr-sweep="1"][data-lyr-fill="theme"] #ktvLayer #ktvFill *,
+html body[data-lyr-fill="theme"] #lyricList .lyric-line.cur .ll-f,
+html body[data-lyr-fill="theme"] #lyricList .lyric-line.cur .ll-f *,
+html body[data-lyr-fill="theme"] #fxStage #fxStageFill,
+html body[data-lyr-fill="theme"] #fxStage #fxStageFill *,
+html body[data-lyr-fill="theme"] #ktvLayer #ktvFill,
+html body[data-lyr-fill="theme"] #ktvLayer #ktvFill *{
+  color:var(--fx-fill-c, rgb(251,114,153)) !important; -webkit-text-fill-color:var(--fx-fill-c, rgb(251,114,153)) !important;
+}

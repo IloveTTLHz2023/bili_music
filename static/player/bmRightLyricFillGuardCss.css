@@ -1,0 +1,23 @@
+
+/* 终态兜底：桌面非纯享卡片中，右栏必须交给歌词框（或歌词折叠时的队列填充面板），绝不让歌词框陷进左列而右半边整片留白 */
+@media (min-width:821px){
+  html body #stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage){
+    display:grid !important;
+    grid-template-columns:clamp(268px, 23vw, 308px) minmax(0, 1fr) !important;
+    grid-template-rows:auto minmax(0, 1fr) !important;
+  }
+  html body #stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-info.now-info{
+    display:contents !important;
+  }
+  html body #stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) #lyricBox.lyric-box{
+    grid-column:2 !important;
+    grid-row:1 / span 2 !important;
+    align-self:stretch !important;
+    justify-self:stretch !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    max-height:none !important;
+    margin:0 !important;
+  }
+}

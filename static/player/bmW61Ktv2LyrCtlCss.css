@@ -1,0 +1,26 @@
+
+/* W61 全屏 KTV2 歌词 = 标准实例（#fxStageCur/#fxStageNextBlk，stageClassicView 唯一写入者）+ 纯 CSS 排版。
+   根因修复：bmLyricServiceCss(133545-133585) 与旧 W47 块(124602-124627) 用 7~8 个 #fxStage + !important
+   把 #fxStageText 的 bottom / text-align / opacity 与子层 .fxs-univ-textwrap 的 text-align 锁死，
+   #fxsLyrTools 面板写入的内联样式（无 !important）全部落败 → 上下位置/对齐/不透明度 点击无效。
+   这里用 10×#fxStage 的权重消费面板写入的 CSS 变量，并把子层 text-align 改回 inherit。 */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on:not(.fxs-lyrics-off):not(.pm-lyrics-off) #fxStageText.fxs-text{
+  opacity: var(--fxl-opacity, 1) !important;
+  text-align: var(--fxl-align, center) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text.fxs-custom-pos{
+  bottom: var(--fxl-bottom, max(19vh, 188px)) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text .fxs-univ-textwrap,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text #fxStageCur .fxs-univ-textwrap,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text #fxStageNext,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text #fxStageNextBlk #fxStageNext,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text .fxs-univ-phon,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text .fxs-univ-tr{
+  text-align: inherit !important;
+}
+/* 显示内容：下一句关掉时（stageClassicView 把 #fxStageNextBlk 内联 display:none），当前句铺满两栏 */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text:has(> #fxStageNextBlk[style*="display: none"]) > #fxStageCur,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text:has(> #fxStageNextBlk[style*="display:none"]) > #fxStageCur{
+  grid-column: 1 / -1 !important;
+}

@@ -1,0 +1,267 @@
+
+/* ================= 全局防横向溢出 ================= */
+html, body{ overflow-x:clip !important; max-width:100% !important; }
+
+/* ================= 顶栏防挤压重叠（1366/1280 笔记本） ================= */
+.topbar{ gap:10px !important; }
+.topbar .top-search{ flex:1 1 220px !important; min-width:110px !important; max-width:420px !important; }
+.topbar .stats{ flex:0 1 auto !important; min-width:0 !important; max-width:230px !important; overflow:hidden !important; }
+.topbar .stats .l1, .topbar .stats .l2{ white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+.topbar .top-actions{ flex:none !important; display:flex !important; align-items:center !important; gap:6px !important; }
+@media (max-width:1420px){
+  .topbar .stats .l2{ display:none !important; }
+  .topbar .stats{ max-width:170px !important; }
+  #btnReimport .btn-label{ display:none !important; }
+}
+@media (max-width:1160px) and (min-width:821px){
+  .topbar .stats{ display:none !important; }
+  #btnShare .btn-label, #btnHelp .btn-label{ display:none !important; }
+}
+
+/* 短横屏手机（宽 <960 且高 <=520）强制抽屉侧栏与汉堡按钮 */
+@media (max-width:960px) and (max-height:520px){
+  .sidebar{ position:fixed !important; top:0 !important; bottom:0 !important; left:0 !important; z-index:40 !important; width:min(80vw,320px) !important; height:100dvh !important; transform:translateX(-106%) !important; transition:transform .26s ease !important; }
+  body.side-open .sidebar{ transform:translateX(0) !important; }
+  .mobile-only{ display:inline-flex !important; }
+}
+
+/* ================= 桌面/笔记本（含宽屏、超宽屏、小窗）：左大封面+信息+按钮，右整高竖向歌词 ================= */
+@media (min-width:821px){
+  html body #stage.stage{
+    display:flex !important; flex-direction:column !important; align-items:stretch !important; justify-content:flex-start !important;
+    padding:12px 16px 12px !important; overflow-y:auto !important;
+  }
+  html body #stage .now-card.now-card{
+    display:grid !important;
+    grid-template-columns:minmax(260px, 44%) minmax(0, 1fr) !important;
+    grid-template-rows:auto auto auto auto auto auto auto auto 1fr !important;
+    column-gap:26px !important; row-gap:5px !important;
+    padding:18px 22px !important; border-radius:22px !important;
+    width:100% !important; max-width:100% !important; box-sizing:border-box !important;
+    margin:0 auto 14px !important; align-items:start !important;
+    flex:0 0 auto !important; flex-shrink:0 !important;
+  }
+  html body #stage > .upnext{ flex:0 0 auto !important; flex-shrink:0 !important; margin-top:2px !important; }
+  html body #stage .now-card .now-info{ display:contents !important; }
+
+  #stage .now-card #nowBadge{ grid-column:1 !important; grid-row:1 !important; align-self:center !important; justify-self:start !important; margin:0 0 2px !important; display:inline-flex !important; font-size:11px !important; padding:3px 10px !important; }
+  #stage .now-card #coverStage.cover-stage{
+    grid-column:1 !important; grid-row:2 !important; justify-self:center !important; align-self:center !important;
+    margin:2px 0 4px !important; aspect-ratio:1 / 1 !important; flex:none !important; max-width:100% !important;
+  }
+  #stage .now-card #coverWrap.cover-wrap{ width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; }
+  #stage .now-card #nowTitle{
+    grid-column:1 !important; grid-row:3 !important; width:100% !important; align-self:center !important;
+    font-size:clamp(18px, 1.5vw, 24px) !important; line-height:1.32 !important; margin:4px 0 !important;
+    display:-webkit-box !important; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical !important; overflow:hidden !important;
+  }
+  #stage .now-card #nsLine{ grid-column:1 !important; grid-row:4 !important; align-self:center !important; font-size:12px !important; line-height:1.35 !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+  /* 三连操作改为横向紧凑胶囊（图标+数字一行），不裁切图标也不占大块高度 */
+  #stage .now-card #biliOpsBar.bili-ops{
+    grid-column:1 !important; grid-row:5 !important; align-self:center !important; height:auto !important; min-height:0 !important;
+    margin:4px 0 !important; padding:0 !important; gap:8px !important; flex-wrap:nowrap !important; overflow:hidden !important;
+  }
+  #stage .now-card #biliOpsBar.bili-ops:not([style*="display:none"]){ display:flex !important; }
+  #stage .now-card #biliOpsBar .bo-btn, #stage .now-card #biliOpsBar .bo-triple-btn{
+    display:inline-flex !important; align-items:center !important; justify-content:center !important; flex-direction:row !important; gap:5px !important;
+    height:30px !important; min-height:0 !important; padding:4px 10px !important; margin:0 !important; border-radius:10px !important;
+    font-size:11.5px !important; white-space:nowrap !important; flex:none !important;
+  }
+  #stage .now-card #biliOpsBar .bo-ic{ width:14px !important; height:14px !important; flex:none !important; margin:0 !important; }
+  #stage .now-card #nowSub{
+    grid-column:1 !important; grid-row:6 !important; font-size:11.5px !important; line-height:1.35 !important; margin:2px 0 !important;
+    display:-webkit-box !important; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical !important; overflow:hidden !important;
+  }
+  #stage .now-card #nowSub[style*="display:none"]{ display:none !important; }
+  #stage .now-card #nowChips.chips{
+    grid-column:1 !important; grid-row:7 !important; align-self:start !important; margin:3px 0 !important; gap:5px !important;
+    max-height:52px !important; overflow:hidden !important; flex-wrap:wrap !important;
+  }
+  #stage .now-card #nowChips .chip, #stage .now-card #nowChips span{ font-size:11px !important; padding:1px 8px !important; }
+  html body #stage .now-card #btnEpisodePick{
+    grid-column:1 !important; grid-row:8 !important; align-self:center !important; justify-self:start !important;
+    margin:2px 0 !important; height:26px !important; width:auto !important; padding:3px 10px !important; font-size:11.5px !important;
+  }
+  #stage .now-card .now-actions.now-actions{
+    grid-column:1 !important; grid-row:9 !important; align-self:end !important; width:100% !important;
+    display:flex !important; flex-wrap:wrap !important; gap:8px !important; margin:0 !important; padding-top:8px !important;
+  }
+  #stage .now-card .now-actions > button, #stage .now-card .now-actions .btn-primary, #stage .now-card .now-actions > .btn-ghost{
+    flex:0 0 auto !important; width:auto !important; height:34px !important; padding:6px 11px !important; font-size:12px !important;
+    border-radius:10px !important; white-space:nowrap !important; min-width:0 !important; margin:0 !important;
+  }
+  #stage .now-card .now-actions > button svg{ width:13px !important; height:13px !important; }
+
+  /* 右侧整列：竖向大歌词框，从卡片顶一直延伸到底部，填满右上半区所有空白 */
+  html body #stage .now-card #lyricBox.lyric-box{
+    grid-column:2 !important; grid-row:1 / -1 !important; align-self:stretch !important; justify-self:stretch !important;
+    width:100% !important; height:auto !important; min-height:0 !important; max-height:none !important;
+    margin:0 !important; flex:none !important; display:flex !important; flex-direction:column !important; border-radius:18px !important;
+  }
+  html body #stage .now-card #lyricBox #lyricList.lyric-list{
+    flex:1 1 auto !important; min-height:0 !important; height:auto !important; overflow-y:auto !important;
+  }
+}
+
+/* ================= 手机竖屏 / 窄平板（<=820px） ================= */
+@media (max-width:820px){
+  html, body, #app{ max-width:100% !important; overflow-x:hidden !important; overflow-x:clip !important; }
+  .topbar{ height:calc(50px + env(safe-area-inset-top,0px)) !important; padding:env(safe-area-inset-top,0px) 8px 0 !important; gap:7px !important; }
+  .topbar .brand{ flex:none !important; }
+  .topbar .brand-title, .topbar .ver-badge{ display:none !important; }
+  .topbar .stats{ display:none !important; }
+  .topbar .top-search{ flex:1 1 auto !important; min-width:0 !important; max-width:none !important; }
+  .topbar .search-scope-sel{ display:none !important; }
+  .topbar .top-actions{ flex:none !important; gap:4px !important; }
+  .topbar .top-actions .btn-label{ display:none !important; }
+  .topbar .top-actions .settings-btn, .topbar .top-actions .btn-ghost{ width:32px !important; height:32px !important; padding:0 !important; justify-content:center !important; min-width:0 !important; }
+  #btnReimport{ display:none !important; }
+  #btnHelp{ display:none !important; }
+
+  .sidebar{ position:fixed !important; top:0 !important; bottom:0 !important; left:0 !important; z-index:40 !important; width:min(82vw,332px) !important; height:100dvh !important; transform:translateX(-106%) !important; transition:transform .26s ease !important; }
+  body.side-open .sidebar{ transform:translateX(0) !important; }
+  .mobile-only{ display:inline-flex !important; }
+  html body #stage.stage{ display:flex !important; flex-direction:column !important; padding:8px 10px 12px !important; overflow-y:auto !important; flex:1 1 0% !important; min-width:0 !important; width:0 !important; }
+  html body #stage > .upnext{ flex:0 0 auto !important; margin-top:8px !important; }
+  html body #stage .now-card.now-card{
+    display:grid !important; grid-template-columns:84px minmax(0, 1fr) !important;
+    grid-template-rows:auto auto auto auto minmax(0, 1fr) auto !important; column-gap:11px !important; row-gap:7px !important;
+    padding:12px 12px 11px !important; border-radius:18px !important; width:100% !important; max-width:100% !important;
+    margin:0 !important; box-sizing:border-box !important; height:auto !important; gap:7px 11px !important;
+  }
+  html body #stage .now-card .now-info{ display:contents !important; }
+  #stage .now-card #nowBadge, #stage .now-card #biliOpsBar, #stage .now-card #nowSub{ display:none !important; }
+  #stage .now-card #coverStage.cover-stage{
+    grid-column:1 !important; grid-row:1 / span 2 !important; width:84px !important; height:84px !important; margin:0 !important; align-self:center !important; justify-self:center !important;
+  }
+  #stage .now-card #coverWrap.cover-wrap{ width:100% !important; height:100% !important; margin:0 !important; }
+  #stage .now-card #nowTitle{
+    grid-column:2 !important; grid-row:1 !important; font-size:15.5px !important; line-height:1.3 !important; margin:0 !important;
+    display:-webkit-box !important; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical !important; overflow:hidden !important; align-self:end !important;
+  }
+  #stage .now-card #nsLine{ grid-column:2 !important; grid-row:2 !important; font-size:11px !important; line-height:1.3 !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; align-self:start !important; }
+  #stage .now-card #nowChips.chips{
+    grid-column:1 / -1 !important; grid-row:3 !important; margin:0 !important; gap:5px !important;
+    flex-wrap:nowrap !important; overflow-x:auto !important; overflow-y:hidden !important; max-height:26px !important; scrollbar-width:none !important;
+  }
+  #stage .now-card #nowChips.chips::-webkit-scrollbar{ display:none !important; }
+  #stage .now-card #nowChips .chip, #stage .now-card #nowChips span{ flex:none !important; font-size:11px !important; padding:2px 8px !important; white-space:nowrap !important; }
+  html body #stage .now-card #btnEpisodePick{
+    grid-column:1 / -1 !important; grid-row:4 !important; justify-self:start !important; align-self:center !important;
+    margin:0 !important; height:24px !important; padding:2px 10px !important; font-size:11px !important; width:auto !important;
+  }
+  html body #stage .now-card #lyricBox.lyric-box{
+    grid-column:1 / -1 !important; grid-row:5 !important; width:100% !important; max-width:100% !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; margin:0 !important; padding:10px 10px 30px !important;
+    display:flex !important; flex-direction:column !important; box-sizing:border-box !important;
+  }
+  html body #stage .now-card #lyricBox #lyricList.lyric-list{ flex:1 1 auto !important; min-height:0 !important; height:auto !important; overflow-y:auto !important; }
+  #stage .now-card #lyricFoot.lyric-foot{
+    flex-wrap:wrap !important; overflow-x:hidden !important; overflow-y:visible !important; gap:6px !important; max-width:100% !important; scrollbar-width:none !important;
+  }
+  #stage .now-card #lyricFoot.lyric-foot::-webkit-scrollbar{ display:none !important; }
+  #stage .now-card #lyricFoot.lyric-foot > *{ flex:none !important; font-size:10.5px !important; padding:2px 6px !important; white-space:nowrap !important; }
+  #stage .now-card #lyricFoot.lyric-foot > .lf-grp{ font-size:inherit !important; padding:0 !important; }
+  #stage .now-card #lyricFoot.lyric-foot .lf-grp > *{ flex:none !important; font-size:10.5px !important; padding:2px 6px !important; white-space:nowrap !important; }
+
+  #stage .now-card .now-actions.now-actions{
+    grid-column:1 / -1 !important; grid-row:6 !important; display:grid !important;
+    grid-template-columns:repeat(4, minmax(0, 1fr)) !important; gap:7px !important; margin:0 !important; padding:2px 0 0 !important; width:100% !important;
+  }
+  #stage .now-card .now-actions > button, #stage .now-card .now-actions .btn-primary, #stage .now-card .now-actions > .btn-ghost, #stage .now-card .now-actions .dl-main-btn{
+    flex:none !important; width:100% !important; min-width:0 !important; max-width:100% !important; margin:0 !important;
+    height:34px !important; padding:5px 3px !important; font-size:11px !important; border-radius:10px !important;
+    display:inline-flex; align-items:center !important; justify-content:center !important; gap:3px !important;
+    white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+  }
+  #stage .now-card .now-actions > button.hidden{ display:none !important; }
+  #stage .now-card .now-actions > button[style*="display:none"], #stage .now-card .now-actions > button[style*="display: none"]{ display:none !important; }
+  #stage .now-card .now-actions > button svg{ width:12px !important; height:12px !important; flex:none !important; }
+
+  /* 手机底部固定播放条：2 行精确网格（上进度，下左歌名右播放键），绝不横向撑宽视口 */
+  html body .playerbar.playerbar{
+    position:fixed !important; left:0 !important; right:0 !important; bottom:0 !important; width:100% !important; max-width:100vw !important;
+    height:auto !important; min-height:86px !important; box-sizing:border-box !important;
+    display:grid !important; grid-template-columns:minmax(0,1fr) auto !important; grid-template-rows:auto auto !important;
+    grid-template-areas:"prog prog" "meta ctrl" !important; column-gap:8px !important; row-gap:4px !important;
+    padding:5px 12px calc(7px + env(safe-area-inset-bottom,0px)) !important; align-items:center !important;
+  }
+  html body .playerbar .pb-center{ display:contents !important; }
+  html body .playerbar .pb-progress{
+    grid-area:prog !important; width:100% !important; min-width:0 !important; display:flex !important; align-items:center !important; gap:8px !important; height:22px !important; margin:0 !important;
+  }
+  html body .playerbar .pb-progress #seek{ flex:1 1 auto !important; min-width:0 !important; width:auto !important; margin:0 !important; }
+  html body .playerbar .pb-progress span{ font-size:10.5px !important; flex:none !important; }
+  html body .playerbar .pb-left{
+    grid-area:meta !important; min-width:0 !important; max-width:100% !important; display:flex !important; align-items:center !important; gap:8px !important; overflow:hidden !important; padding:0 !important;
+  }
+  html body .playerbar .pb-left img{ width:36px !important; height:36px !important; flex:none !important; border-radius:8px !important; display:block !important; }
+  html body .playerbar .pb-meta{ min-width:0 !important; flex:1 1 auto !important; overflow:hidden !important; }
+  html body .playerbar .pb-meta > div{ white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; line-height:1.3 !important; }
+  html body .playerbar .pb-controls{
+    grid-area:ctrl !important; display:flex !important; align-items:center !important; gap:4px !important; min-width:0 !important; margin:0 !important; width:auto !important;
+  }
+  html body .playerbar .pb-controls > button{ display:none !important; }
+  html body .playerbar .pb-controls #btnPlMgrM, html body .playerbar .pb-controls #btnPrev, html body .playerbar .pb-controls #btnPlay, html body .playerbar .pb-controls #btnNext{
+    display:inline-flex !important; width:32px !important; height:32px !important; padding:0 !important; align-items:center !important; justify-content:center !important; margin:0 !important; flex:none !important;
+  }
+  html body .playerbar .pb-controls #btnPlay{ width:38px !important; height:38px !important; }
+  html body .playerbar .pb-right{ display:none !important; }
+}
+
+/* 横屏手机（宽<=960 且高<=520）：紧凑横版双栏，左封面歌名、右竖向歌词，底部紧凑播放条 */
+@media (max-width:960px) and (max-height:520px){
+  .topbar .brand-title, .topbar .stats{ display:none !important; }
+  html body #stage{ display:flex !important; flex-direction:column !important; padding:6px 10px 8px !important; overflow-y:auto !important; flex:1 1 0% !important; min-width:0 !important; width:0 !important; }
+  html body #stage > .upnext{ flex:0 0 auto !important; }
+  html body #stage .now-card{
+    display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1.28fr) !important;
+    grid-template-rows:auto minmax(0, 1fr) auto !important; column-gap:16px !important; row-gap:6px !important;
+    padding:10px 14px !important; margin:0 0 8px !important; width:100% !important; min-height:0 !important;
+  }
+  html body #stage .now-card .now-info{ display:contents !important; }
+  html body #stage .now-card #coverStage{
+    grid-column:1 !important; grid-row:2 !important; align-self:center !important; justify-self:center !important;
+    margin:0 !important; min-height:0 !important;
+  }
+  html body #stage .now-card #nowTitle{
+    grid-column:1 !important; grid-row:1 !important; font-size:15px !important; line-height:1.25 !important;
+    margin:0 !important; max-height:19px !important; display:-webkit-box !important; -webkit-line-clamp:1 !important; -webkit-box-orient:vertical !important; overflow:hidden !important;
+  }
+  html body #stage .now-card #nowBadge,
+  html body #stage .now-card #nsLine,
+  html body #stage .now-card #biliOpsBar,
+  html body #stage .now-card #nowSub,
+  html body #stage .now-card #nowChips,
+  html body #stage .now-card #btnEpisodePick{ display:none !important; }
+  html body #stage .now-card .now-actions{
+    grid-column:1 !important; grid-row:3 !important; display:flex !important; flex-wrap:wrap !important; gap:5px !important; margin:0 !important; padding:0 !important; align-self:end !important;
+  }
+  #stage .now-card .now-actions > button, #stage .now-card .now-actions .btn-primary, #stage .now-card .now-actions > .btn-ghost, #stage .now-card .now-actions .dl-main-btn{
+    width:auto !important; flex:0 1 auto !important; height:28px !important; font-size:11px !important; padding:3px 8px !important; margin:0 !important;
+  }
+  html body #stage .now-card #lyricBox.lyric-box{
+    grid-column:2 !important; grid-row:1 / -1 !important; align-self:stretch !important; width:100% !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; margin:0 !important; padding:6px 10px 24px !important;
+    display:flex !important; flex-direction:column !important; box-sizing:border-box !important;
+  }
+  html body #stage .now-card #lyricBox #lyricList{ flex:1 1 auto !important; min-height:0 !important; }
+  html body .playerbar.playerbar{
+    position:fixed !important; left:0 !important; bottom:0 !important; width:100% !important; max-width:100vw !important; height:auto !important; min-height:48px !important;
+    display:grid !important; grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) auto !important; grid-template-rows:auto !important;
+    grid-template-areas:"meta prog ctrl" !important; padding:4px 10px !important; column-gap:10px !important; box-sizing:border-box !important; z-index:30 !important;
+  }
+  html body .playerbar .pb-center{ display:contents !important; }
+  html body .playerbar .pb-progress{ grid-area:prog !important; height:20px !important; min-width:0 !important; width:100% !important; display:flex !important; align-items:center !important; gap:5px !important; }
+  html body .playerbar .pb-progress #seek{ flex:1 1 auto !important; min-width:0 !important; }
+  html body .playerbar .pb-left{ grid-area:meta !important; min-width:0 !important; display:flex !important; gap:7px !important; overflow:hidden !important; padding:0 !important; }
+  html body .playerbar .pb-left img{ width:30px !important; height:30px !important; }
+  html body .playerbar .pb-meta{ min-width:0 !important; overflow:hidden !important; }
+  html body .playerbar .pb-meta > div{ white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+  html body .playerbar .pb-controls{ grid-area:ctrl !important; display:flex !important; gap:4px !important; margin:0 !important; width:auto !important; }
+  html body .playerbar .pb-controls > button{ display:none !important; }
+  html body .playerbar .pb-controls #btnPrev, html body .playerbar .pb-controls #btnPlay, html body .playerbar .pb-controls #btnNext{ display:inline-flex !important; }
+  html body .playerbar .pb-controls #btnPrev, html body .playerbar .pb-controls #btnNext{ height:30px !important; width:30px !important; }
+  html body .playerbar .pb-controls #btnPlay{ width:34px !important; height:34px !important; }
+  html body .playerbar .pb-right{ display:none !important; }
+}

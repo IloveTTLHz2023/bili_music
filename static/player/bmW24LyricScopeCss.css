@@ -1,0 +1,91 @@
+
+/* ---------- 1) 首页舞台（home）：显隐与原生 hidden/fold 状态机解耦 ---------- */
+html body #lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox.lyric-box.bm-w24-home-off{
+  display:none !important;
+}
+html body.bm-w24-home-lyr-off #w22LyrHandles,
+html body.bm-w24-home-lyr-off #bmW9LyrGrip{
+  display:none !important;
+}
+/* 工作模式（壁纸/硬字幕/屏保等 BmPlayModes 会话覆盖）只给首页歌词框加视觉遮罩，不改布局标志 */
+html body #lyricBox#lyricBox#lyricBox.lyric-box.bm-w24-mode-veil{
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transition:opacity .18s ease, visibility 0s linear .18s !important;
+}
+html body #lyricBox#lyricBox#lyricBox.lyric-box:not(.bm-w24-mode-veil){
+  transition:opacity .18s ease, visibility 0s linear 0s !important;
+}
+
+/* ---------- 2) K 歌内嵌舞台（ktv）：淡出隐藏，位置绝对定位不参与文档流 ---------- */
+html body #mvWin#mvWin#mvWin #ktvLayer.ktv-layer.bm-w24-ktv-lyr-off{
+  display:block !important;
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transition:opacity .2s ease, visibility 0s linear .2s !important;
+}
+/* fs 显隐兜底：fxs-lyrics-off 时确保淡出隐藏（高 ID 优先级，兼容并行舞台布局模块的 bm-w24-lyric-on 覆盖规则；不触发任何 JS/MO 循环） */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.fxs-lyrics-off #fxStageText.fxs-text{
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transition:opacity .22s ease, visibility 0s linear .22s !important;
+}
+/* K 歌歌单大屏（kw-big-kara）大屏字幕属于 K 歌舞台，跟随 ktv 显隐；不反改 fs 键 */
+html body.bm-w24-ktv-lyr-off.kw-big-kara #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage #fxStageText.fxs-text{
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transition:opacity .2s ease, visibility 0s linear .2s !important;
+}
+html body.bm-mo-off #ktvLayer.ktv-layer.bm-w24-ktv-lyr-off,
+html body.bm-mo-off.kw-big-kara #fxStage#fxStage#fxStage #fxStageText.fxs-text,
+html body.bm-mo-off #lyricBox#lyricBox#lyricBox.lyric-box.bm-w24-mode-veil{
+  transition:none !important;
+}
+
+/* ---------- 3) 多P两个按钮迁入底部播放栏独立次级行（独立稳定位置，不进 W16-P zone items） ---------- */
+html#bm16root body#bm16body footer.playerbar.bm16-bar,
+html body footer.playerbar.bm16-bar.bm16-bar{
+  height:126px !important; min-height:126px !important; max-height:126px !important;
+}
+html body footer.playerbar #bmW24MpDock#bmW24MpDock{
+  position:static !important; order:3 !important; flex:none !important;
+  width:auto !important; align-self:stretch !important;
+  height:26px !important; min-height:26px !important; max-height:26px !important;
+  margin:0 !important; padding:0 !important;
+  display:flex !important; align-items:center !important; justify-content:flex-end !important;
+  gap:8px !important; flex-wrap:nowrap !important;
+  background:transparent !important; background-image:none !important;
+  border:0 !important; box-shadow:none !important; border-radius:0 !important;
+  z-index:5 !important; box-sizing:border-box !important; overflow:visible !important;
+  transform:none !important; translate:none !important; scale:none !important;
+}
+html body footer.playerbar #bmW24MpDock #btnEpisodePick#btnEpisodePick.lyric-mini,
+html body footer.playerbar #bmW24MpDock #bmW1MpBtn#bmW1MpBtn.bm-w1mp-pill{
+  position:static !important; left:auto !important; right:auto !important; top:auto !important; bottom:auto !important;
+  margin:0 !important; flex:none !important; box-sizing:border-box !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  height:24px !important; min-height:24px !important; max-height:24px !important;
+  width:auto !important; min-width:0 !important; max-width:min(280px, 48vw) !important;
+  padding:0 11px !important; border-radius:999px !important;
+  font-family:inherit !important; font-size:11.5px !important; font-weight:600 !important; line-height:22px !important;
+  letter-spacing:0 !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+  cursor:pointer !important; pointer-events:auto !important; opacity:1 !important; visibility:visible !important;
+  box-shadow:none !important; text-shadow:none !important; filter:none !important;
+  background:rgba(255,255,255,.065) !important; background-image:none !important;
+  border:1px solid rgba(255,255,255,.16) !important; color:#e8eefc !important;
+  transform:none !important; translate:none !important; scale:none !important;
+  transition:background-color .16s ease, border-color .16s ease, color .16s ease !important;
+  animation:none !important;
+}
+html body footer.playerbar #bmW24MpDock #btnEpisodePick#btnEpisodePick.lyric-mini:hover,
+html body footer.playerbar #bmW24MpDock #bmW1MpBtn#bmW1MpBtn.bm-w1mp-pill:hover{
+  background:rgba(255,255,255,.14) !important; background-image:none !important;
+  border-color:rgba(255,255,255,.30) !important; color:#ffffff !important;
+  transform:none !important; translate:none !important; scale:none !important;
+}
+html body footer.playerbar #bmW24MpDock #bmW1MpBtn#bmW1MpBtn.bm-w1mp-pill.on,
+html body footer.playerbar #bmW24MpDock #btnEpisodePick#btnEpisodePick.lyric-mini.on{
+  border-color:rgba(251,114,153,.45) !important; color:#ffd6e4 !important;
+}
+/* 弹层不被底部栏或更多菜单遮挡 */
+html body #bmW1MpPop#bmW1MpPop.bm-w1mp-pop{ z-index:2147480600 !important; }
+html body #episodePop#episodePop.share-pop{ z-index:2147480600 !important; }
+@media (max-width:820px){
+  html body footer.playerbar #bmW24MpDock{ justify-content:center !important; }
+}

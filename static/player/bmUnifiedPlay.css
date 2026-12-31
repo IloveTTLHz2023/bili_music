@@ -1,0 +1,61 @@
+
+/* ===== 统一字幕播放引擎：零反色闪字、零字号重排、已唱句保持高亮 ===== */
+#lyricList .lyric-line, #lyricList .lyric-line.cur,
+body.lyric-color-custom #lyricList .lyric-line, body.lyric-color-custom #lyricList .lyric-line.cur{
+  font-weight:700 !important;
+  line-height:1.42 !important;
+  padding:5px 0 !important;
+  margin:0 !important;
+  transition:opacity .32s ease, transform .42s cubic-bezier(.22,.75,.24,1) !important;
+  color:var(--lyr-color,#f4f7ff) !important;
+}
+@media (max-width:760px){
+  #lyricList .lyric-line, #lyricList .lyric-line.cur{ font-size:calc(13px * var(--lyr-scale,1)) !important; }
+}
+/* 未唱行柔和显示，当前行全亮，已唱行保持柔和高亮亮度（三态仅由平滑 opacity 过渡，不动字号与颜色底） */
+#lyricList .lyric-line{ opacity:.56 !important; }
+#lyricList .lyric-line.cur{ opacity:1 !important; }
+#lyricList .lyric-line.sung{ opacity:.88 !important; }
+#lyricList .lyric-line .ll-b{
+  mix-blend-mode:normal !important; background:none !important; background-image:none !important;
+  color:var(--lyr-color,#f4f7ff) !important; -webkit-text-fill-color:var(--lyr-color,#f4f7ff) !important;
+}
+#lyricList .lyric-line.ph-lyr, #lyricList .lyric-line.cur.ph-lyr{ padding:3px 0 5px !important; }
+/* 当前行与已唱行都保留 ll-f 高亮覆盖层：当前行按 --p 扫色，已唱行 --p 恒为 100%，切句绝不清零/隐藏 */
+#lyricList .lyric-line:not(.cur):not(.sung) .ll-f{ display:none !important; }
+body[data-lyr-sweep="1"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-sweep="1"] #lyricList .lyric-line.sung .ll-f,
+body[data-font-ink] #lyricList .lyric-line.cur .ll-f,
+body[data-font-ink] #lyricList .lyric-line.sung .ll-f{
+  display:block !important; visibility:visible !important;
+  background:none !important; background-image:none !important; background-color:transparent !important;
+  -webkit-background-clip:initial !important; background-clip:initial !important;
+  mix-blend-mode:normal !important; filter:none !important; isolation:auto !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+body[data-lyr-sweep="1"] #lyricList .lyric-line.sung .ll-f,
+body[data-lyr-sweep="1"] #lyricList .lyric-line.sung .ll-f *,
+body[data-lyr-sweep="1"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-sweep="1"] #lyricList .lyric-line.cur .ll-f *{
+  color:#ff4f8b !important; -webkit-text-fill-color:#ff4f8b !important;
+  -webkit-text-stroke:0 !important; text-shadow:none !important;
+  background:none !important; background-color:transparent !important;
+}
+/* MV 内嵌 KTV 歌词层：去掉 difference 反色，固定白底字 + 粉色进度层，跟唱不闪字 */
+#ktvLayer .ktv-base, #ktvLayer .ktv-next, #ktvLayer .ktv-cur, #ktvLayer .ktv-cur:hover{
+  mix-blend-mode:normal !important;
+}
+#ktvLayer .ktv-base{
+  color:#ffffff !important; -webkit-text-fill-color:#ffffff !important;
+  text-shadow:0 2px 8px rgba(0,0,0,.78), 0 0 2px rgba(0,0,0,.6) !important;
+}
+#ktvLayer .ktv-next{
+  color:rgba(255,255,255,.72) !important; -webkit-text-fill-color:rgba(255,255,255,.72) !important;
+  text-shadow:0 2px 6px rgba(0,0,0,.7) !important;
+}
+#ktvLayer .ktv-cur .ph-t, #ktvLayer .ktv-next .ph-t{ text-shadow:none !important; }
+/* 全屏舞台底层去反色：固定底色 + 粉色进度扫色，文字不随 MV 画面明暗黑白翻转 */
+#fxStage .fxs-lr-base, #fxStage .fxs-lr-next, #fxStage .fxs-cur{
+  mix-blend-mode:normal !important;
+}

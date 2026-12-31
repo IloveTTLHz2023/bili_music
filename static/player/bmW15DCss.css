@@ -1,0 +1,332 @@
+
+/* ---------- 1) 歌单厚度：全局列表缩放（默认 1.0 = 保持现网观感） ----------
+   W16-Q：右侧队列 #psqList 由 --bm-qz（= --bm-lsd × 队列封面/行厚系数）驱动，
+   封面/行高/字号/图标/按钮按变量自适应；统一/本地/搜索等同类行列表叠乘 --bm-qk。 */
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList{
+  zoom: var(--bm-qz, calc(0.8 * var(--bm-lsd, 1))) !important;
+}
+html[data-bm-lsd] body #plmQList,
+html[data-bm-lsd] body #plmLpDetail,
+html[data-bm-lsd] body #plmQAddRes,
+html[data-bm-lsd] body #plmLpAddRes,
+html[data-bm-lsd] body #bm9List,
+html[data-bm-lsd] body #bmeList,
+html[data-bm-lsd] body #pmCurList,
+html[data-bm-lsd] body #pmRecList,
+html[data-bm-lsd] body #pmSearchRes{
+  zoom: calc(var(--bm-lsd, 1) * var(--bm-qk, 1)) !important;
+}
+html[data-bm-lsd] body #bcpList,
+html[data-bm-lsd] body #queueList,
+html[data-bm-lsd] body #fxdList,
+html[data-bm-lsd] body #kwListKara,
+html[data-bm-lsd] body #kwListWall{
+  zoom: var(--bm-lsd, 1) !important;
+}
+
+/* ---------- W16-Q / W17：列表尺寸变量注册（可过渡的自定义属性） ---------- */
+@property --bm-qz    { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --bm-qk    { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --bm-lsd   { syntax: '<number>'; inherits: true; initial-value: 1; }
+
+/* 拖动滑块/切档时：只过渡 --bm-qz 一个数值（zoom + 由它按公式逐帧重算的封面/行高/字号/图标/按钮全都单调平滑变化，
+   不会因布局 px 与 zoom 各自线性插值导致字体先缩后跳）；统一曲线/时长由 JS 写 --bm-qease/--bm-qdur */
+html body #psqList.psq-list{
+  transition: --bm-qz var(--bm-qdur, 400ms) var(--bm-qease, cubic-bezier(.22,.75,.24,1)) !important;
+}
+/* W17：统一尺寸驱动 --bm-lsd 时，其余列表也平滑过渡；拖动中（bm-q-dragging）全部瞬时跟手、无悬停抽动 */
+html body #plmQList, html body #plmLpDetail, html body #plmQAddRes, html body #plmLpAddRes,
+html body #bm9List, html body #bmeList, html body #pmCurList, html body #pmRecList, html body #pmSearchRes,
+html body #bcpList, html body #queueList, html body #fxdList, html body #kwListKara, html body #kwListWall{
+  transition: --bm-lsd var(--bm-qdur, 400ms) var(--bm-qease, cubic-bezier(.22,.75,.24,1)),
+              --bm-qk var(--bm-qdur, 400ms) var(--bm-qease, cubic-bezier(.22,.75,.24,1)) !important;
+}
+html.bm-q-dragging body #psqList.psq-list,
+html.bm-q-dragging body #plmQList, html.bm-q-dragging body #plmLpDetail, html.bm-q-dragging body #plmQAddRes, html.bm-q-dragging body #plmLpAddRes,
+html.bm-q-dragging body #bm9List, html.bm-q-dragging body #bmeList, html.bm-q-dragging body #pmCurList, html.bm-q-dragging body #pmRecList, html.bm-q-dragging body #pmSearchRes,
+html.bm-q-dragging body #bcpList, html.bm-q-dragging body #queueList, html.bm-q-dragging body #fxdList, html.bm-q-dragging body #kwListKara, html.bm-q-dragging body #kwListWall{
+  transition: none !important;
+}
+/* 拖动期间：禁用列表行 / 封面 / ♥＋按钮的悬停缩放与过渡，彻底消除行在鼠标下缩放抖动与过渡重启 */
+html.bm-q-dragging body #psqList .psq-row,
+html.bm-q-dragging body #psqList .psq-row:hover,
+html.bm-q-dragging body #psqList .psq-row.cur,
+html.bm-q-dragging body #psqList .psq-row.cur:hover,
+html.bm-q-dragging body #psqList .psq-row .psq-th,
+html.bm-q-dragging body #psqList .psq-row:hover .psq-th,
+html.bm-q-dragging body #psqList .psq-row .bm9-actbar .bm9-ab,
+html.bm-q-dragging body #psqList .psq-row:hover .bm9-actbar .bm9-ab,
+html.bm-q-dragging body #psqList .psq-row .bm9-actbar .bm9-ab:hover{
+  transition: none !important;
+  transform: none !important;
+  will-change: auto !important;
+}
+html.bm-q-dragging body #psqList .psq-row.cur .psq-th{ box-shadow: none !important; }
+html.bm-q-dragging .bm-ls-rng{ pointer-events: auto !important; }
+/* 队列行内自适应尺寸：全部由 --bm-qz 派生（视觉尺寸 = 布局 px × zoom；公式与窗口/测试一致）
+   字号/图标/按钮只做温和自适应（视觉 12→20 / 10→15 / 9→13.5 / 20→36px），封面与行高随 zoom 线性 44→114px+ */
+html body #psqList.psq-list{
+  --bm-qcover: 44px;
+  --bm-qt: calc(clamp(12px, 11px + (44px * var(--bm-qz) - 36px) * 0.11, 20px) / var(--bm-qz));
+  --bm-qm: calc(clamp(10px, 9.5px + (44px * var(--bm-qz) - 36px) * 0.075, 15px) / var(--bm-qz));
+  --bm-qs: calc(clamp(9px, 9px + (44px * var(--bm-qz) - 36px) * 0.06, 13.5px) / var(--bm-qz));
+  --bm-qi: calc(clamp(9px, 9px + (44px * var(--bm-qz) - 36px) * 0.06, 13.5px) * 1.15 / var(--bm-qz));
+  --bm-qab: calc(clamp(20px, 20px + (44px * var(--bm-qz) - 36px) * 0.22, 36px) / var(--bm-qz));
+  --bm-qabf: calc(clamp(20px, 20px + (44px * var(--bm-qz) - 36px) * 0.22, 36px) * 0.5 / var(--bm-qz));
+  --bm-qgap: calc(clamp(6px, 44px * var(--bm-qz) * 0.17, 14px) / var(--bm-qz));
+  --bm-qph: calc(clamp(8px, 44px * var(--bm-qz) * 0.15, 12px) / var(--bm-qz));
+  --bm-qaofs: calc(clamp(2px, 2px + (44px * var(--bm-qz) - 36px) * 0.02, 4px) / var(--bm-qz));
+}
+/* 首次载入/重建时先禁过渡，避免从初始值动画到实际值 */
+html.bm-q-noanim body #psqList.psq-list,
+html.bm-q-noanim body #plmQList, html.bm-q-noanim body #plmLpDetail, html.bm-q-noanim body #plmQAddRes, html.bm-q-noanim body #plmLpAddRes,
+html.bm-q-noanim body #bm9List, html.bm-q-noanim body #bmeList, html.bm-q-noanim body #pmCurList, html.bm-q-noanim body #pmRecList, html.bm-q-noanim body #pmSearchRes,
+html.bm-q-noanim body #bcpList, html.bm-q-noanim body #queueList, html.bm-q-noanim body #fxdList, html.bm-q-noanim body #kwListKara, html.bm-q-noanim body #kwListWall{
+  transition: none !important;
+}
+
+/* 队列行：封面宽高 / 行高坐标 / 字号 / 图标 / 按钮按 --bm-q* 变量自适应（布局 px；视觉尺寸 = 布局 px × zoom）
+   虚拟列表 ROW_H=58 布局 px 不变：行仍 56px + 2px 间距，spacer/scrollTop/预读/复用完全兼容 */
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row.psq-row{
+  grid-template-columns: var(--bm-qcover, 44px) minmax(0, 1fr) !important;
+  column-gap: var(--bm-qgap, 8px) !important;
+  padding: 3px var(--bm-qph, 8px) !important;
+}
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .psq-th{
+  width: var(--bm-qcover, 44px) !important; height: var(--bm-qcover, 44px) !important;
+  min-width: var(--bm-qcover, 44px) !important; max-width: var(--bm-qcover, 44px) !important;
+  min-height: var(--bm-qcover, 44px) !important; max-height: var(--bm-qcover, 44px) !important;
+  border-radius: calc(var(--bm-qcover, 44px) * 0.2) !important;
+  font-size: calc(var(--bm-qcover, 44px) * 0.4) !important;
+}
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .psq-t{
+  font-size: var(--bm-qt, 15px) !important;
+  line-height: 1.22 !important;
+}
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .psq-meta{
+  font-size: var(--bm-qm, 12.5px) !important;
+  line-height: 1.22 !important;
+}
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .psq-stats{
+  gap: calc(var(--bm-qm, 12.5px) * 0.42) !important;
+  max-width: calc(100% - var(--bm-qab, 20px) * 2.5) !important;
+  line-height: 1 !important;
+}
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .psq-stats .psq-st,
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .psq-stats .psq-sv{
+  font-size: var(--bm-qs, 12px) !important;
+}
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .psq-stats .psq-ic,
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .psq-stats .psq-ic svg{
+  width: var(--bm-qi, 12px) !important; height: var(--bm-qi, 12px) !important;
+  min-width: var(--bm-qi, 12px) !important; max-width: var(--bm-qi, 12px) !important;
+  min-height: var(--bm-qi, 12px) !important; max-height: var(--bm-qi, 12px) !important;
+}
+/* 行内 ♥/＋ 操作条与按钮：尺寸跟随变量，位置贴右下角 */
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .bm9-actbar{
+  right: var(--bm-qaofs, 3px) !important; bottom: var(--bm-qaofs, 3px) !important;
+  gap: calc(var(--bm-qaofs, 3px) * 0.66) !important;
+}
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .bm9-actbar .bm9-ab{
+  width: var(--bm-qab, 20px) !important; height: var(--bm-qab, 20px) !important;
+  min-width: var(--bm-qab, 20px) !important; max-width: var(--bm-qab, 20px) !important;
+  min-height: var(--bm-qab, 20px) !important; max-height: var(--bm-qab, 20px) !important;
+  font-size: var(--bm-qabf, 12.5px) !important;
+  border-radius: calc(var(--bm-qab, 20px) * 0.3) !important;
+}
+html[data-bm-lsd] body #stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList .psq-row .bm9-actbar .bm9-ab.bm9-plus{
+  font-size: calc(var(--bm-qabf, 12.5px) * 1.04) !important;
+}
+
+/* 悬停 / 激活行与行内按钮：协调缩放过渡（统一曲线；动效总开关 off 时 --bm-qhover-dur=0 即时） */
+html body #psqList .psq-row{
+  transition: background .16s ease, border-color .16s ease, transform var(--bm-qhover-dur, 200ms) var(--bm-qease, cubic-bezier(.22,.75,.24,1)) !important;
+  will-change: transform;
+}
+html body #psqList .psq-row:hover{ transform: scale(1.012) !important; }
+html body #psqList .psq-row.cur:hover{ transform: scale(1.008) !important; }
+html body #psqList .psq-row .psq-th{
+  transition: transform var(--bm-qhover-dur, 200ms) var(--bm-qease, cubic-bezier(.22,.75,.24,1)),
+              box-shadow var(--bm-qhover-dur, 200ms) var(--bm-qease, cubic-bezier(.22,.75,.24,1)) !important;
+  transform-origin: center center;
+}
+html body #psqList .psq-row:hover .psq-th{ transform: scale(1.06) !important; }
+html body #psqList .psq-row.cur .psq-th{ box-shadow: 0 0 0 2px rgba(251,114,153,.62), 0 4px 14px rgba(0,0,0,.42) !important; }
+html body #psqList .psq-row .bm9-actbar .bm9-ab{
+  transition: background .15s ease, border-color .15s ease, color .15s ease,
+              transform var(--bm-qhover-dur, 200ms) var(--bm-qease, cubic-bezier(.22,.75,.24,1)) !important;
+  transform-origin: center center;
+}
+html body #psqList .psq-row:hover .bm9-actbar .bm9-ab{ transform: scale(1.06); }
+html body #psqList .psq-row .bm9-actbar .bm9-ab:hover{ transform: scale(1.18) !important; }
+html body #psqList .psq-row .bm9-actbar .bm9-ab:active{ transform: scale(.9) !important; }
+html body.bm-ph-lyricanim-off #psqList .psq-row,
+html body.bm-ph-lyricanim-off #psqList .psq-row .psq-th,
+html body.bm-ph-lyricanim-off #psqList .psq-row .bm9-actbar .bm9-ab{ transition-duration: 0s !important; }
+
+/* 歌词换句动效横向滑入时不产生横向滚动条（纵向滚动/坐标不变） */
+html body #lyricList.lyric-list{ overflow-x: hidden !important; }
+
+/* ---------- 2) 厚度调节条（#plMgrPop 底部低调 bar） ---------- */
+html body #plMgrPop > #bmLsBar.bm-ls-bar{
+  flex: 0 0 auto !important;
+  display: flex !important; align-items: center !important; gap: 8px !important;
+  height: 34px !important; min-height: 34px !important;
+  padding: 0 16px !important; box-sizing: border-box !important;
+  border-top: 1px solid rgba(255,255,255,.08) !important;
+  background: rgba(10,14,24,.72) !important;
+  color: #b9c8e2 !important; font-size: 11.5px !important; line-height: 1 !important;
+  white-space: nowrap !important; overflow: hidden !important;
+}
+html body #bmLsBar .bm-ls-lab{
+  flex: none !important; color: #9fb3d6 !important; font-size: 11px !important; font-weight: 600 !important;
+  letter-spacing: .02em;
+}
+html body #bmLsBar .bm-ls-rng,
+html body #bmLsPop .bm-ls-rng{
+  flex: 1 1 120px !important; min-width: 84px !important; max-width: 190px !important;
+  height: 3px !important; accent-color: #5bd1ff !important; cursor: pointer !important;
+}
+html body #bmLsBar .bm-ls-val,
+html body #bmLsPop .bm-ls-val{
+  flex: none !important; min-width: 40px !important; text-align: right !important;
+  color: #8fe8ff !important; font-size: 11.5px !important; font-weight: 700 !important; font-variant-numeric: tabular-nums;
+}
+html body #bmLsBar .bm-ls-seg,
+html body #bmLsPop .bm-ls-seg{ flex: none !important; display: inline-flex !important; align-items: center !important; gap: 3px !important; }
+html body #bmLsBar .bm-ls-pb,
+html body #bmLsPop .bm-ls-pb,
+html body #bmLsBar .bm-ls-auto,
+html body #bmLsPop .bm-ls-auto{
+  appearance: none !important; -webkit-appearance: none !important;
+  height: 22px !important; padding: 0 8px !important; margin: 0 !important;
+  border-radius: 6px !important; cursor: pointer !important; white-space: nowrap !important;
+  border: 1px solid rgba(160,190,240,.16) !important;
+  background: rgba(255,255,255,.04) !important; color: rgba(215,230,250,.72) !important;
+  font-family: inherit !important; font-size: 10.5px !important; font-weight: 600 !important; line-height: 1 !important;
+}
+html body #bmLsBar .bm-ls-pb:hover,
+html body #bmLsPop .bm-ls-pb:hover,
+html body #bmLsBar .bm-ls-auto:hover,
+html body #bmLsPop .bm-ls-auto:hover{
+  background: rgba(91,209,255,.18) !important; border-color: rgba(91,209,255,.45) !important; color: #fff !important;
+}
+html body #bmLsBar .bm-ls-pb.on,
+html body #bmLsPop .bm-ls-pb.on,
+html body #bmLsBar .bm-ls-auto.on,
+html body #bmLsPop .bm-ls-auto.on{
+  background: rgba(35,173,229,.26) !important; border-color: rgba(94,209,255,.62) !important; color: #fff !important;
+}
+html body #bmLsBar .bm-ls-auto,
+html body #bmLsPop .bm-ls-auto{ margin-left: 2px !important; }
+html body #bmLsBar .bm-ls-tip,
+html body #bmLsPop .bm-ls-tip{
+  flex: none !important; color: #7f93b8 !important; font-size: 10.5px !important;
+  max-width: 170px !important; overflow: hidden !important; text-overflow: ellipsis !important;
+}
+@media (max-width: 720px){
+  html body #bmLsBar .bm-ls-tip{ display: none !important; }
+}
+/* W16-Q：bar/pop 内两组控件（① 全局歌单厚度 ② 右侧队列封面/行厚） */
+html body #bmLsBar .bm-ls-sep{
+  flex: none !important; width: 1px !important; height: 16px !important; margin: 0 3px !important;
+  background: rgba(255,255,255,.14) !important;
+}
+html body #bmLsBar .bm-ls-grp,
+html body #bmLsPop .bm-ls-grp{
+  display: inline-flex !important; align-items: center !important; gap: 7px !important; min-width: 0 !important; flex: none !important;
+}
+html body #bmLsBar .bm-ls-grp-cover .bm-ls-lab{ color: #f3b7cc !important; }
+html body #bmLsBar .bm-ls-grp-cover .bm-ls-rng{ flex: 0 1 110px !important; min-width: 76px !important; max-width: 130px !important; accent-color: #fb7299 !important; }
+html body #bmLsBar .bm-ls-grp-cover .bm-ls-val{ min-width: 44px !important; color: #ffc0d6 !important; }
+html body #bmLsBar .bm-ls-grp-cover .bm-ls-tip{ max-width: 150px !important; }
+html body #bmLsPop .bm-ls-grp{ flex: 1 0 100% !important; flex-wrap: wrap !important; row-gap: 5px !important; }
+html body #bmLsPop .bm-ls-grp .bm-ls-rng{ flex: 1 1 110px !important; min-width: 84px !important; max-width: none !important; }
+html body #bmLsPop .bm-ls-grp .bm-ls-tip{ flex: 1 0 100% !important; max-width: none !important; }
+html body #bmLsPop .bm-ls-sep{ display: none !important; }
+html body #bmLsPop .bm-ls-grp-cover{ margin-top: 2px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.08); }
+
+/* 首页队列标题栏低调入口（图标按钮，不挤占标题/其它按钮） */
+html body #pmStageQueue .psq-head #psqDensBtn.bm-ls-headbtn{
+  flex: none !important; width: 20px !important; padding: 0 !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  font-size: 11px !important; line-height: 1 !important;
+}
+html body #pmStageQueue .psq-head #psqDensBtn.bm-ls-headbtn.on{
+  background: rgba(91,209,255,.2) !important; border-color: rgba(91,209,255,.5) !important; color: #fff !important;
+}
+
+/* 首页队列弹出的厚度小浮层（与 #plMgrPop 底部 bar 同一套控件/状态） */
+html body #bmLsPop.bm-ls-pop{
+  position: fixed !important; z-index: 100050 !important; display: none;
+  width: 288px; max-width: calc(100vw - 16px); box-sizing: border-box;
+  padding: 9px 11px; border-radius: 12px;
+  background: rgba(15,21,35,.985); color: #e9f1ff;
+  border: 1px solid rgba(120,170,245,.36); box-shadow: 0 18px 52px rgba(0,0,0,.66);
+  font-family: inherit;
+}
+html body #bmLsPop.bm-ls-pop.open{ display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 7px 8px !important; }
+html body #bmLsPop .bm-ls-lab{ flex: none; color: #9fb3d6; font-size: 11px; font-weight: 600; }
+html body #bmLsPop .bm-ls-rng{ flex: 1 1 96px; min-width: 84px; max-width: none; }
+html body #bmLsPop .bm-ls-tip{ flex: 1 0 100%; max-width: none; margin-top: 1px; }
+
+/* ---------- W17：合并后的唯一「列表尺寸」控件 + 旧控件兼容隐藏 ---------- */
+html body .bm-ls-legacy{ display: none !important; }
+html body #bmLsBar .bm-ls-grp-uni,
+html body #bmLsPop .bm-ls-grp-uni{
+  flex: 1 1 auto !important; min-width: 0 !important; display: inline-flex !important;
+  align-items: center !important; gap: 6px !important; flex-wrap: nowrap !important;
+}
+html body #bmLsBar .bm-ls-grp-uni .bm-ls-lab,
+html body #bmLsPop .bm-ls-grp-uni .bm-ls-lab{ color: #9fe8ff !important; }
+html body #bmLsBar .bm-ls-grp-uni .bm-ls-rng,
+html body #bmLsPop .bm-ls-grp-uni .bm-ls-rng{
+  flex: 1 1 130px !important; min-width: 84px !important; max-width: 240px !important; accent-color: #5bd1ff !important;
+}
+html body #bmLsBar .bm-ls-grp-uni .bm-ls-val,
+html body #bmLsPop .bm-ls-grp-uni .bm-ls-val{ min-width: 42px !important; }
+html body #bmLsBar .bm-ls-grp-uni .bm-ls-seg,
+html body #bmLsPop .bm-ls-grp-uni .bm-ls-seg{ gap: 3px !important; }
+html body #bmLsBar .bm-ls-grp-uni .bm-ls-tip,
+html body #bmLsPop .bm-ls-grp-uni .bm-ls-tip{ max-width: 190px !important; }
+html body #bmLsPop .bm-ls-grp-uni{ flex: 1 0 100% !important; flex-wrap: wrap !important; row-gap: 5px !important; }
+html body #bmLsPop .bm-ls-grp-uni .bm-ls-rng{ flex: 1 1 120px !important; max-width: none !important; }
+html body #bmLsPop .bm-ls-grp-uni .bm-ls-tip{ flex: 1 0 100% !important; max-width: none !important; }
+@media (max-width: 720px){
+  html body #bmLsBar .bm-ls-grp-uni .bm-ls-tip{ display: none !important; }
+}
+
+/* ---------- W17：大列表窗口化（#bm9List 统一弹层 / #plmLpDetail 本地歌单明细） ---------- */
+html body #bmW9ListPop #bm9List.bm17-bm9-virt{
+  display: block !important; position: relative !important; overflow-y: auto !important;
+  padding: 10px 14px 14px !important; box-sizing: border-box !important;
+}
+html body #bmW9ListPop #bm9List.bm17-bm9-virt > .bm17-vinner{
+  position: relative !important; width: 100% !important; display: block !important;
+}
+html body #bmW9ListPop #bm9List.bm17-bm9-virt > .bm17-vinner > .bm9-row{
+  position: absolute !important; left: 0 !important; right: 0 !important;
+  height: 64px !important; min-height: 64px !important; max-height: 64px !important;
+  margin: 0 !important; box-sizing: border-box !important; overflow: hidden !important;
+  content-visibility: visible !important;
+}
+html body #bmW9ListPop #bm9List.bm17-bm9-virt > .bm9-note{
+  margin-top: 8px !important; padding: 8px !important;
+}
+html body #plmLpDetail.bm17-lp-virt{
+  display: block !important; position: relative !important; overflow-y: auto !important;
+}
+html body #plmLpDetail.bm17-lp-virt > .bm17-vinner{
+  position: relative !important; width: 100% !important; display: block !important;
+}
+html body #plmLpDetail.bm17-lp-virt > .bm17-vinner > .plm-row[data-lp-row]{
+  position: absolute !important; left: 0 !important; right: 0 !important;
+  height: 76px !important; min-height: 76px !important; max-height: 76px !important;
+  margin: 0 !important; box-sizing: border-box !important; overflow: hidden !important;
+}
+/* 非窗口化列表（全屏队列 / K歌屏保候选等）视口外跳过绘制，降低整页重绘 */
+html body #fxdList .fxd-row,
+html body #bmeList .bme-row{
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}

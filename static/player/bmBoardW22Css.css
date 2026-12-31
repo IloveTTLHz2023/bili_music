@@ -1,0 +1,445 @@
+
+/* ============================================================================
+   Wave22-BOARD · 首页自由多板块布局（单卡/左右/上下/三列/三宫格×2/四宫格/四列 + 5 类可插拔板块）
+   + 监控第四卡（上下二分 / 左右二分）+ 子栏位置（歌词工具条 / 监控工具条）
+   - 只做「布局容器 + 板块插拔 + 子栏」；封面/歌词/队列/评论/监控仍是原单例实体（搬家不复制）。
+   - 模板全部由 CSS grid/flex + 变量（--bm-bc*/--bm-br*/--bm-slot/--bm-f*）实现，JS 不算像素。
+   - 选择器用 html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage / html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage 优先级链，压过 W9-G(8 重)/W18(10 重) 的固定三列规则。
+   ============================================================================ */
+
+/* ---------- 0) 顶栏入口按钮 + 布局面板（自建，不改 W9/W10 原面板） ---------- */
+html body .top-actions #bmW22BoardBtn.btn-ghost{
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important;
+  white-space:nowrap !important; flex:none !important;
+}
+html body .top-actions #bmW22BoardBtn .ic.w22p-ic{
+  width:16px !important; height:16px !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  font-style:normal !important; font-size:15px !important; line-height:1 !important; flex:none !important;
+}
+html body .top-actions #bmW22BoardBtn.on{
+  border-color:rgba(94,242,255,.62) !important; color:#eaf7ff !important;
+  background:linear-gradient(135deg, rgba(35,173,229,.32), rgba(98,102,241,.26)) !important;
+}
+html body #bmW22BoardPop{
+  position:fixed !important; right:14px !important; top:58px !important;
+  width:398px !important; max-width:calc(100vw - 20px) !important; max-height:calc(100vh - 76px) !important;
+  display:none; flex-direction:column !important;
+  z-index:1092 !important; overflow:hidden !important;
+  border-radius:14px !important; border:1px solid rgba(94,242,255,.38) !important;
+  background:linear-gradient(180deg, rgba(12,20,38,.985), rgba(8,14,28,.985)) !important;
+  box-shadow:0 18px 48px rgba(0,0,0,.62), 0 0 0 1px rgba(0,0,0,.5) inset !important;
+  color:#dbe7f7 !important; font-size:12px !important; line-height:1.45 !important;
+  text-align:left !important; box-sizing:border-box !important;
+}
+html body #bmW22BoardPop.on{ display:flex !important; }
+html body #bmW22BoardPop.w22p-transient{ display:none !important; }
+html body #bmW22BoardPop *{ box-sizing:border-box !important; }
+html body #bmW22BoardPop .w22p-head{
+  flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:9px 10px 8px 13px;
+  border-bottom:1px solid rgba(126,170,235,.22);
+  background:linear-gradient(180deg, rgba(22,44,80,.72), rgba(12,24,46,.4));
+}
+html body #bmW22BoardPop .w22p-head b{ font-size:13px; font-weight:700; color:#eaf4ff; letter-spacing:.3px; }
+html body #bmW22BoardPop .w22p-head .w22p-sub{ flex:1 1 auto; min-width:0; font-size:10.5px; color:#8098b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html body #bmW22BoardPop .w22p-x{
+  flex:none; width:24px; height:24px; padding:0; border-radius:6px; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center;
+  background:rgba(124,196,255,.08); border:1px solid rgba(124,196,255,.24); color:#bfe0ff;
+  font:inherit; font-size:13px; line-height:1;
+}
+html body #bmW22BoardPop .w22p-x:hover{ background:rgba(255,107,129,.22); border-color:rgba(255,107,129,.6); color:#ffe1e6; }
+html body #bmW22BoardPop .w22p-body{ flex:1 1 auto; min-height:0; overflow-y:auto; padding:9px 11px 12px; scrollbar-width:thin; }
+html body #bmW22BoardPop .w22p-sec{ padding:7px 0 8px; border-bottom:1px dashed rgba(126,170,235,.16); }
+html body #bmW22BoardPop .w22p-sec:last-child{ border-bottom:none; }
+html body #bmW22BoardPop .w22p-t{
+  display:flex; align-items:center; gap:6px; margin:0 0 6px;
+  font-size:11px; font-weight:700; color:#9fc4ea; letter-spacing:.4px;
+}
+html body #bmW22BoardPop .w22p-t em{ font-style:normal; font-weight:500; font-size:10.5px; color:#7f97b6; letter-spacing:0; }
+html body #bmW22BoardPop .w22p-row{ display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+html body #bmW22BoardPop .w22p-btn{
+  flex:0 0 auto; height:26px; padding:0 10px; border-radius:7px; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  font:inherit; font-size:11.5px; font-weight:600; line-height:1; white-space:nowrap;
+  color:#b6cdea; background:rgba(30,58,98,.42); border:1px solid rgba(124,170,230,.22);
+  appearance:none; -webkit-appearance:none; outline:none; box-shadow:none;
+}
+html body #bmW22BoardPop .w22p-btn:hover{ color:#eaf4ff; background:rgba(46,90,152,.6); border-color:rgba(124,196,255,.6); }
+html body #bmW22BoardPop .w22p-btn.on{ color:#062038; background:linear-gradient(180deg, #8fd4ff, #5fb8ff); border-color:#9fdcff; }
+html body #bmW22BoardPop .w22p-btn.w22p-alt.on{ color:#221500; background:linear-gradient(180deg, #ffd98a, #ffbf5a); border-color:#ffd98a; }
+html body #bmW22BoardPop .w22p-btn:disabled{ opacity:.34; cursor:default; }
+html body #bmW22BoardPop .w22p-tpls{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:5px; }
+html body #bmW22BoardPop .w22p-tpls .w22p-btn{ width:100%; justify-content:flex-start; padding:0 9px; }
+html body #bmW22BoardPop .w22p-ord{ display:flex; flex-wrap:wrap; gap:5px; }
+html body #bmW22BoardPop .w22p-orditem{
+  display:inline-flex; align-items:center; gap:3px; padding:2px 4px 2px 7px; border-radius:8px;
+  background:rgba(30,58,98,.42); border:1px solid rgba(124,170,230,.2);
+  font-size:11.5px; font-weight:600; color:#dbe9ff; white-space:nowrap;
+}
+html body #bmW22BoardPop .w22p-orditem b{ color:#7cc4ff; font-weight:700; margin-right:1px; }
+html body #bmW22BoardPop .w22p-mini{
+  width:21px; height:21px; padding:0; border-radius:5px; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center;
+  font:inherit; font-size:11px; font-weight:700; line-height:1;
+  color:#b6cdea; background:rgba(12,24,46,.6); border:1px solid rgba(124,170,230,.2);
+  appearance:none; -webkit-appearance:none; outline:none;
+}
+html body #bmW22BoardPop .w22p-mini:hover{ color:#fff; background:rgba(56,120,210,.8); border-color:rgba(140,200,255,.8); }
+html body #bmW22BoardPop .w22p-mini:disabled{ opacity:.28; cursor:default; }
+html body #bmW22BoardPop .w22p-mini.w22p-rm:hover{ background:rgba(255,107,129,.3); border-color:rgba(255,107,129,.66); color:#ffe1e6; }
+html body #bmW22BoardPop .w22p-crow{ display:flex; align-items:flex-start; gap:6px; padding:2px 0; }
+html body #bmW22BoardPop .w22p-clb{ flex:0 0 38px; font-size:11px; color:#8ea8c8; padding-top:5px; white-space:nowrap; }
+html body #bmW22BoardPop .w22p-crow .w22p-row{ flex:1 1 auto; min-width:0; }
+html body #bmW22BoardPop .w22p-hint{ margin:5px 0 0; font-size:10.5px; color:#7f97b6; line-height:1.5; }
+html body #bmW22BoardPop .w22p-act{ display:flex; flex-wrap:wrap; gap:5px; }
+html body #bmW22BoardPop .w22p-act .w22p-btn.w22p-primary{ color:#062038; background:linear-gradient(180deg, #8fd4ff, #5fb8ff); border-color:#9fdcff; }
+html body #bmW22BoardPop .w22p-act .w22p-btn.w22p-primary:hover{ color:#04182b; filter:brightness(1.06); }
+@media (max-width:760px){
+  html body #bmW22BoardPop{ right:6px !important; left:6px !important; width:auto !important; top:52px !important; }
+}
+
+/* ---------- 1) 板块网格容器（模板只给 grid 定义；JS 只写 --bm-bc1/2/3、--bm-br1/2、--bm-slot） ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board]{
+  display:grid !important;
+  gap:0 !important; column-gap:0 !important; row-gap:0 !important;
+  align-items:stretch !important; align-content:stretch !important; justify-content:stretch !important;
+  grid-auto-flow:row !important;
+  overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="single"]{
+  grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(0,1fr) !important;
+  grid-template-areas:"a" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="duo-h"]{
+  grid-template-columns:var(--bm-bc1,.4fr) 12px var(--bm-bc2,.6fr) !important;
+  grid-template-rows:minmax(0,1fr) !important;
+  grid-template-areas:"a . b" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="duo-v"]{
+  grid-template-columns:minmax(0,1fr) !important;
+  grid-template-rows:var(--bm-br1,.5fr) 12px var(--bm-br2,.5fr) !important;
+  grid-template-areas:"a" "." "b" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-col"]{
+  grid-template-columns:var(--bm-bc1,.2875fr) 12px var(--bm-bc2,.475fr) 12px var(--bm-bc3,.2375fr) !important;
+  grid-template-rows:minmax(0,1fr) !important;
+  grid-template-areas:"a . b . c" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-left"]{
+  grid-template-columns:var(--bm-bc1,.5fr) 12px var(--bm-bc2,.5fr) !important;
+  grid-template-rows:var(--bm-br1,.5fr) 12px var(--bm-br2,.5fr) !important;
+  grid-template-areas:"a . b" "a . ." "a . c" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-right"]{
+  grid-template-columns:var(--bm-bc1,.5fr) 12px var(--bm-bc2,.5fr) !important;
+  grid-template-rows:var(--bm-br1,.5fr) 12px var(--bm-br2,.5fr) !important;
+  grid-template-areas:"b . a" ". . a" "c . a" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-row"]{
+  grid-template-columns:var(--bm-bc1,.5fr) 12px var(--bm-bc2,.5fr) !important;
+  grid-template-rows:var(--bm-br1,.5fr) 12px var(--bm-br2,.5fr) !important;
+  grid-template-areas:"a a a" ". . ." "b . c" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-top"]{
+  grid-template-columns:var(--bm-bc1,.5fr) 12px var(--bm-bc2,.5fr) !important;
+  grid-template-rows:var(--bm-br1,.5fr) 12px var(--bm-br2,.5fr) !important;
+  grid-template-areas:"a . b" ". . ." "c c c" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="grid2x2"]{
+  grid-template-columns:var(--bm-bc1,.5fr) 12px var(--bm-bc2,.5fr) !important;
+  grid-template-rows:var(--bm-br1,.5fr) 12px var(--bm-br2,.5fr) !important;
+  grid-template-areas:"a . b" ". . ." "c . d" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="quad-col"]{
+  grid-template-columns:repeat(4, minmax(0,1fr)) !important;
+  grid-template-rows:minmax(0,1fr) !important;
+  grid-template-areas:"a b c d" !important;
+  column-gap:12px !important; row-gap:0 !important;
+}
+/* 竖屏 / 窄窗：单列堆叠（顺序 = 槽位顺序，模板记忆不丢） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"]{
+  display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important;
+  gap:12px !important; overflow-y:auto !important; overflow-x:hidden !important;
+  align-items:stretch !important; padding:0 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] > #bmW6Ctl,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] #lyricBox.lyric-box,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] > #bmW6Que,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] > #bmW22CmWrap,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] > #bmW15Card.w18-docked{
+  flex:0 0 auto !important; width:100% !important; max-width:100% !important; min-height:0 !important;
+  order:var(--bm-ord, 0) !important; height:320px !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] #lyricBox.lyric-box{ height:380px !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] > #bmW6Que{ height:300px !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] > #bmW22CmWrap{ height:300px !important; }
+
+/* ---------- 2) 五类板块（单例实体落格；隐藏用 .w22-off，压过 W9 c9-off 与 W18 w18-mon-hide） ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW6Ctl,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW6Que,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #lyricBox.lyric-box,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22CmWrap,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW15Card.w18-docked{
+  grid-area:var(--bm-slot, auto) !important;
+  position:relative !important;
+  display:flex !important; flex-direction:column !important;
+  flex:0 0 auto !important; order:0 !important;
+  align-self:stretch !important; justify-self:stretch !important;
+  min-width:0 !important; min-height:0 !important;
+  width:auto !important; max-width:none !important;
+  height:auto !important; max-height:none !important;
+  margin:0 !important; padding:0 !important;
+  box-sizing:border-box !important;
+  overflow:hidden !important;
+  z-index:2 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] .w22-off{ display:none !important; }
+/* 隐藏 W18 半卡类（旧停靠占位语义由网格接管） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] .w18-mon-hide:not(.w22-off){ display:flex !important; }
+/* 板内不再用 W9 / W18 自带分隔条（由 #bmW22Sp1/2 取代，仍占 12px 间隙） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > .c9-split,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW18Split,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > .bm-w6-split{ display:none !important; }
+
+/* 评论板块外壳（内装原单例 #bmW6CmHost → #cmDrawer，不复制） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22CmWrap{
+  border-radius:14px !important; border:1px solid rgba(150,180,230,.16) !important;
+  background:rgba(17,22,36, calc(.86 * var(--pm-card-alpha, .85))) !important;
+  box-shadow:0 8px 22px rgba(0,0,0,.2) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22CmWrap > #bmW6CmHost{
+  display:flex !important; flex-direction:column !important;
+  flex:1 1 auto !important; min-width:0 !important; min-height:0 !important;
+  width:auto !important; max-width:none !important; height:auto !important; max-height:none !important;
+  margin:0 !important; padding:0 !important; position:relative !important; overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22CmWrap > .bm-bd-grip{
+  position:absolute !important; left:5px !important; top:5px !important; z-index:8 !important;
+  width:22px !important; height:22px !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:6px !important; cursor:grab !important; touch-action:none !important;
+  font-size:12px !important; line-height:1 !important; letter-spacing:-2px !important;
+  color:rgba(205,220,248,.62) !important; background:rgba(10,16,28,.5) !important;
+  border:1px solid rgba(160,190,240,.16) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22CmWrap > .bm-bd-grip:hover{ color:#eaf4ff !important; background:rgba(255,255,255,.1) !important; }
+/* 评论板块在板内时，队列卡不再因 W9 的 bm-w6-tab-comments 隐藏自身队列内容 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW6Que.bm-w6-tab-comments #pmStageQueue#pmStageQueue{
+  display:flex !important; flex-direction:column !important;
+}
+
+/* ---------- 3) 板块分隔条（占 12px 间隙，可拖 / 双击复位） ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22Sp1,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22Sp2{
+  display:none; align-items:center !important; justify-content:center !important;
+  position:relative !important; z-index:6 !important;
+  cursor:col-resize !important; touch-action:none !important; user-select:none !important;
+  padding:0 !important; margin:0 !important; border:none !important; background:transparent !important; box-sizing:border-box !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22Sp1::before,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22Sp2::before{
+  content:""; display:block; width:2px; height:46px; border-radius:2px; background:rgba(160,190,240,.18);
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > .bm-bd-spy::before{ width:46px !important; height:2px !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22Sp1:hover::before,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22Sp2:hover::before,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > .bm-bd-drag::before{ background:rgba(95,214,255,.82) !important; }
+
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="duo-h"] > #bmW22Sp1{ display:flex !important; grid-column:2 !important; grid-row:1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="duo-v"] > #bmW22Sp1{ display:flex !important; grid-column:1 !important; grid-row:2 !important; cursor:row-resize !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-col"] > #bmW22Sp1{ display:flex !important; grid-column:2 !important; grid-row:1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-col"] > #bmW22Sp2{ display:flex !important; grid-column:4 !important; grid-row:1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-left"] > #bmW22Sp1{ display:flex !important; grid-column:2 !important; grid-row:1 / -1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-left"] > #bmW22Sp2{ display:flex !important; grid-column:3 !important; grid-row:2 !important; cursor:row-resize !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-right"] > #bmW22Sp1{ display:flex !important; grid-column:2 !important; grid-row:1 / -1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-right"] > #bmW22Sp2{ display:flex !important; grid-column:1 !important; grid-row:2 !important; cursor:row-resize !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-row"] > #bmW22Sp1{ display:flex !important; grid-column:1 / -1 !important; grid-row:2 !important; cursor:row-resize !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-row"] > #bmW22Sp2{ display:flex !important; grid-column:2 !important; grid-row:3 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-top"] > #bmW22Sp1{ display:flex !important; grid-column:1 / -1 !important; grid-row:2 !important; cursor:row-resize !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="trio-top"] > #bmW22Sp2{ display:flex !important; grid-column:2 !important; grid-row:1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="grid2x2"] > #bmW22Sp1{ display:flex !important; grid-column:2 !important; grid-row:1 / -1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="grid2x2"] > #bmW22Sp2{ display:flex !important; grid-column:1 / -1 !important; grid-row:2 !important; cursor:row-resize !important; }
+
+/* 拖拽换位视觉 */
+html body.bm-bd-drag, html body.bm-bd-drag *{ user-select:none !important; -webkit-user-select:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] .bm-bd-dragging{ opacity:.72 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] .bm-bd-drop{ outline:2px dashed rgba(251,114,153,.92) !important; outline-offset:-3px !important; }
+
+/* ---------- 4) 封面板块内容变体 ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW6Ctl[data-bm-content="pure-cover"] #pmLeftMetaBox,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW6Ctl[data-bm-content="pure-cover"] > #bmW9CtlGrip,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW6Ctl[data-bm-content="pure-cover"] > #bmW9FsBtn,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW6Ctl[data-bm-content="pure-cover"] > .c9-fsbtn,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW6Ctl[data-bm-content="pure-cover"] > #bmW10LayoutDock{ display:none !important; }
+
+/* ---------- 5) 歌词板块：内容变体 + 子栏（工具条卡顶/卡底） ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #lyricBox[data-bm-content="minimal"] > #lyricFoot{ display:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #lyricBox[data-bm-content="large"] #lyricList{ zoom:1.16 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #lyricBox.lyric-box[data-bm-subbar="top"] > #lyricFoot.lyric-foot{
+  order:-1 !important; position:static !important; margin:0 !important; opacity:1 !important; transform:none !important; pointer-events:auto !important;
+  border-top:none !important; border-bottom:1px solid rgba(255,255,255,.06) !important;
+}
+
+/* ---------- 6) 监控板块：二分（上下/左右）+ 子栏（工具条卡顶/卡底/收起）+ 内容变体 ---------- */
+html body .bm-bd-half{ display:contents !important; }
+html body #bmW22MonBar{ display:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card{ flex-direction:column !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"]{
+  flex-direction:row !important; flex-wrap:wrap !important; align-content:flex-start !important;
+}
+/* 子栏位置（非二分态） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-subbar="compact"] > #bmW18Tool{ display:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="none"][data-bm-subbar="bottom"] > #bmW18Tool{ order:90 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="none"][data-bm-subbar="bottom"] > .w18-foot{ order:95 !important; }
+/* 二分态：整卡变 flex 布局，tbar/tool/half/bar/half/foot 用 order 排序 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="v"] > .w18-tbar,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .w18-tbar{ order:10 !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="v"] > .w18-foot,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .w18-foot{ order:70 !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .w18-tbar,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .w18-foot{ flex:0 0 100% !important; width:100% !important; max-width:100% !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="v"] > #bmW18Tool{ order:15 !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > #bmW18Tool{ order:15 !important; flex:0 0 100% !important; width:100% !important; max-width:100% !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="v"][data-bm-subbar="bottom"] > #bmW18Tool,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"][data-bm-subbar="bottom"] > #bmW18Tool{ order:60 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="v"] > .bm-bd-main{ order:30 !important; flex:var(--bm-f1,.5) 1 0px !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="v"] > .bm-bd-sub{ order:50 !important; flex:var(--bm-f2,.5) 1 0px !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .bm-bd-sub{ order:20 !important; flex:var(--bm-f2,.5) 1 0px !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .bm-bd-main{ order:40 !important; flex:var(--bm-f1,.5) 1 0px !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="v"] > .bm-bd-half,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .bm-bd-half{
+  display:flex !important; flex-direction:column !important;
+  min-width:0 !important; min-height:0 !important; overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode] > #bmW22MonMain > #bmW18Prog{ flex:1 1 auto !important; max-height:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode] > #bmW22MonSub > #bmW15Body{ flex:1 1 auto !important; min-height:0 !important; }
+/* 监控内部分隔条 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="v"] > #bmW22MonBar{
+  display:flex !important; order:40 !important; flex:0 0 12px !important;
+  align-items:center !important; justify-content:center !important;
+  cursor:row-resize !important; touch-action:none !important; user-select:none !important; background:transparent !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > #bmW22MonBar{
+  display:flex !important; order:30 !important; flex:0 0 12px !important;
+  align-items:center !important; justify-content:center !important; align-self:stretch !important;
+  cursor:col-resize !important; touch-action:none !important; user-select:none !important; background:transparent !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode] > #bmW22MonBar::before{
+  content:""; display:block; width:48px; height:2px; border-radius:2px; background:rgba(124,196,255,.34);
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > #bmW22MonBar::before{ width:2px; height:48px; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode] > #bmW22MonBar:hover::before,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode] > #bmW22MonBar.bm-bd-drag::before{ background:rgba(124,196,255,.9); }
+/* 监控内容变体 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-content="log-only"] > #bmW22MonMain,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-content="log-only"] > #bmW22MonBar{ display:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-content="metrics"] > #bmW22MonSub,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-content="metrics"] > #bmW22MonBar{ display:none !important; }
+/* 板内隐藏 W18 旧「停靠 / 占位」分段（由面板与网格接管） */
+html body #bmW18Tool .w18-seg.bm-w22-hide{ display:none !important; }
+
+
+/* 面板停靠到工作区下方（横向多列），不遮挡右侧监控二分条/工具栏与列分隔线 */
+html body #bmW22BoardPop{
+  left:286px !important; right:14px !important; top:auto !important; bottom:8px !important;
+  width:auto !important; max-width:none !important; max-height:calc(100vh - 660px) !important;
+}
+html body #bmW22BoardPop .w22p-body{
+  display:grid !important; grid-template-columns:repeat(4, minmax(0,1fr)) !important;
+  grid-auto-rows:min-content !important; gap:1px 10px !important; padding:5px 9px 6px !important;
+}
+html body #bmW22BoardPop .w22p-sec{ padding:3px 0 !important; border-bottom:none !important; }
+html body #bmW22BoardPop .w22p-tpls{ gap:3px !important; }
+html body #bmW22BoardPop .w22p-btn{ height:23px !important; font-size:10.5px !important; padding:0 7px !important; }
+html body #bmW22BoardPop .w22p-mini{ width:19px !important; height:19px !important; }
+html body #bmW22BoardPop .w22p-crow{ padding:1px 0 !important; }
+html body #bmW22BoardPop .w22p-clb{ flex:0 0 30px !important; font-size:10px !important; padding-top:4px !important; }
+html body #bmW22BoardPop .w22p-t{ margin:0 0 4px !important; }
+html body #bmW22BoardPop .w22p-hint{ display:none !important; }
+
+/* 监控左右二分：用 grid 明确「左日志 / 中分隔条 / 右进度+指标」，避免 flex-wrap 与 W18 工具条互相拉伸 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"]{
+  display:grid !important; flex-direction:row !important; flex-wrap:nowrap !important;
+  grid-template-columns:var(--bm-f2,.5fr) 12px var(--bm-f1,.5fr) !important;
+  grid-template-rows:auto auto minmax(0,1fr) auto !important;
+  grid-template-areas:"tbar tbar tbar" "tool tool tool" "sub bar main" "foot foot foot" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"][data-bm-subbar="bottom"]{
+  grid-template-rows:auto minmax(0,1fr) auto auto !important;
+  grid-template-areas:"tbar tbar tbar" "sub bar main" "tool tool tool" "foot foot foot" !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .w18-tbar{ grid-area:tbar !important; min-width:0 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > #bmW18Tool{ grid-area:tool !important; min-width:0 !important; width:auto !important; max-width:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .bm-bd-sub{ grid-area:sub !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > #bmW22MonBar{ grid-area:bar !important; justify-self:stretch !important; width:100% !important; min-width:12px !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .bm-bd-main{ grid-area:main !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #bmW15Card[data-bm-splitmode="h"] > .w18-foot{ grid-area:foot !important; min-width:0 !important; }
+
+/* 窄屏堆叠：按槽位顺序纵向排列（压过通用板块规则的 order:0） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] #bmW6Ctl,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] #lyricBox.lyric-box,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] #bmW6Que,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] #bmW22CmWrap,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="stack"] #bmW15Card.w18-docked{
+  order:var(--bm-ord, 0) !important;
+}
+
+/* 板块激活时，后端导入进度条改为悬浮提示，避免 35px 文档流挤压四宫格几何（刷新前后一致） */
+html body[data-bm22-board="1"] #progressWrap:not(.hidden){
+  position:fixed !important; left:10px !important; top:auto !important; bottom:110px !important;
+  width:268px !important; height:auto !important; flex:none !important; z-index:9998 !important;
+  border:1px solid rgba(255,255,255,.12) !important; border-radius:8px !important;
+  box-shadow:0 6px 24px rgba(0,0,0,.35) !important; padding:8px 12px !important;
+}
+/* W25-UI：槽位下拉互换控件样式（紧凑对齐，不撑破面板宽度） */
+html body #bmW22BoardPop .w22p-ord{ display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; gap:4px !important; }
+html body #bmW22BoardPop .w22p-orditem{
+  display:flex !important; align-items:center !important; flex-wrap:nowrap !important; gap:4px !important;
+  width:100% !important; min-width:0 !important; box-sizing:border-box !important; padding:2px 4px !important;
+  border-radius:7px !important; background:rgba(255,255,255,.035) !important; border:1px solid rgba(140,180,240,.12) !important;
+  font-size:11px !important; margin:0 !important;
+}
+html body #bmW22BoardPop .w22p-orditem b{ flex:none !important; margin-right:0 !important; font-size:11px !important; }
+html body #bmW22BoardPop .w22p-orditem .w22p-slot-sel{
+  flex:1 1 auto !important; min-width:0 !important; width:auto !important; height:24px !important; padding:0 5px !important;
+  border-radius:6px !important; border:1px solid rgba(130,180,240,.26) !important; background:#101b30 !important;
+  color:#e4f0ff !important; font-size:11.5px !important; font-family:inherit !important; outline:none !important; cursor:pointer !important;
+}
+html body #bmW22BoardPop .w22p-orditem .w22p-mini{ flex:none !important; width:22px !important; height:22px !important; }
+/* ===================== W26-UIX 拖拽零滞后与单卡遮挡收口 ===================== */
+html body.bm26-col-dragging, html body.bm26-col-dragging *{
+  transition:none !important; transition-duration:0s !important;
+  animation-play-state:paused !important; user-select:none !important; -webkit-user-select:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Ctl,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Que,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW15Card,
+html body.bm26-col-dragging #coverStage{
+  transition:none !important; transition-duration:0s !important;
+}
+html body.bm26-col-dragging #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Ctl,
+html body.bm26-col-dragging #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Que,
+html body.bm26-col-dragging #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box,
+html body.bm26-col-dragging #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW15Card{
+  transition:none !important; transition-duration:0s !important;
+}
+/* .w22-off 必须彻底 display:none（27 个 #stage 压过任何板内/移动堆叠显示规则），绝不生成隐式网格行 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] .w22-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] .w18-mon-hide.w22-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW6Ctl.w22-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] #lyricBox.lyric-box.w22-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW6Que.w22-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW22CmWrap.w22-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board] > #bmW15Card.w22-off{
+  display:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board]:not([data-bm-board="stack"]){
+  grid-auto-rows:0px !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="single"]{
+  overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="single"] > #bmW22Sp1,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws[data-bm-board="single"] > #bmW22Sp2{
+  display:none !important;
+}

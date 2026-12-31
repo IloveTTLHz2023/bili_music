@@ -1,0 +1,70 @@
+
+/* ---------- ① 左侧栏「本地歌单」：整行直接切换播放 + 高亮当前 + 明确管理入口 ---------- */
+html body #bmLocalPlSec .bm-pl-wrap{
+  display:flex !important; align-items:center; gap:4px !important;
+  padding:1px 2px !important; margin:1px 0 !important; border-radius:9px;
+}
+html body #bmLocalPlSec .bm-pl-wrap > .bm-inter-lpl-name{
+  flex:1 1 auto !important; min-width:0 !important;
+  padding:5px 6px !important; border-radius:8px;
+  color:var(--text, #e8eefc) !important; font-size:12px !important;
+  overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important;
+  cursor:pointer !important; user-select:none;
+  transition:background .15s ease, color .15s ease;
+}
+html body #bmLocalPlSec .bm-pl-wrap > .bm-inter-lpl-name:hover{ background:rgba(255,255,255,.08); color:#fff !important; }
+html body #bmLocalPlSec .bm-pl-wrap > .bm-inter-lpl-name:focus-visible{ outline:1px solid rgba(126,231,255,.65); outline-offset:1px; }
+/* 播放按钮不再只在悬停时出现（触屏/键盘也能点到），作为行内显式播放键 */
+html body #bmLocalPlSec .bm-pl-wrap > .bm-pl-rep{
+  position:static !important; top:auto !important; right:auto !important; transform:none !important;
+  flex:0 0 auto !important; opacity:1 !important; pointer-events:auto !important;
+  font-size:10.5px !important; padding:3px 6px !important; line-height:1.2 !important; z-index:auto !important;
+  box-shadow:none !important;
+}
+html body #bmLocalPlSec .bm-inter-lpl-mgr{
+  flex:0 0 auto; font-size:10.5px; font-weight:600; line-height:1.2; padding:3px 6px; border-radius:7px;
+  border:1px solid rgba(140,175,235,.32); background:rgba(140,175,235,.10); color:#cfe0ff;
+  cursor:pointer; white-space:nowrap; transition:background .15s ease, border-color .15s ease, color .15s ease;
+}
+html body #bmLocalPlSec .bm-inter-lpl-mgr:hover{ background:rgba(94,242,255,.20); border-color:rgba(94,242,255,.55); color:#fff; }
+/* 当前正在使用的本地歌单高亮 */
+html body #bmLocalPlSec .bm-pl-wrap.bm-inter-cur{
+  background:linear-gradient(90deg, rgba(251,114,153,.24), rgba(35,173,229,.10)) !important;
+  box-shadow:inset 2px 0 0 #fb7299;
+}
+html body #bmLocalPlSec .bm-pl-wrap.bm-inter-cur > .bm-inter-lpl-name{ color:#fff !important; font-weight:700 !important; }
+html body #bmLocalPlSec .bm-pl-wrap.bm-inter-cur > .bm-inter-lpl-name::before{ content:'▶ '; color:#fb7299; font-size:9.5px; }
+html body #bmLocalPlSec .bm-pl-wrap.bm-inter-cur > .bm-pl-rep{ background:rgba(251,114,153,.32) !important; color:#fff !important; border-color:rgba(251,114,153,.7) !important; }
+
+/* ---------- ④ 全屏宿主内的弹层：确保层级在舞台子元素之上，交互由脚本拦截冒泡 ---------- */
+html body #fxStage > .bm-w15e-panel{ z-index:2147480100 !important; cursor:default; }
+html body #fxStage > .bm16-more-panel{ z-index:2147480200 !important; }
+html body #fxStage > #bmW9AddPop,
+html body #fxStage > #bmW9SfPop,
+html body #fxStage > #bmW9ListPop{ z-index:2147480150 !important; }
+
+/* ---------- ⑤ 全屏特效总控内「毛玻璃模糊度」卡片 ---------- */
+html body #bmInterBlurCard input[type="range"]{
+  flex:1 1 auto !important; min-width:90px !important; accent-color:#5ef2ff; height:18px;
+}
+html body #bmInterBlurCard b{ min-width:42px !important; text-align:right; color:#8ff4ff; font-variant-numeric:tabular-nums; }
+
+/* ---------- ⑥ 面板不遮挡自己的触发按钮（可再次点击收起） ---------- */
+/* (a) 全屏「歌词设置」面板：不再盖住顶部工具条（否则第二次点「收起歌词设置」会点到面板） */
+html body #fxStage #fxsLyrTools.open{
+  top:56px !important;
+  max-height:calc(100vh - 128px) !important;
+}
+html body #fxStage #fxsLyrTools.open .flt-body{ min-height:0 !important; overflow:hidden; }
+html body #fxStage #fxsLyrTools.open .flt-pane{ overflow-y:auto !important; }
+/* (b) 全屏调音台：高度收在底部播放栏上方，底部「调音」按钮保持可点（再点一次收起） */
+html body #fxStage #mixerPop:not(.hidden){
+  max-height:calc(100dvh - 170px) !important;
+}
+/* (c) 底栏歌词工具面板：主体可滚动（由脚本把面板下沿收到歌词底栏上方） */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bmlt-on.bm-utg-lcbig.bm-inter-lc-fit .bmlt-body{
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(94,209,255,.35) transparent;
+}

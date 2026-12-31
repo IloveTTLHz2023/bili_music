@@ -1,0 +1,5 @@
+
+html body #lfcRetextAlign{
+  background:rgba(61,220,180,.16) !important; border-color:rgba(94,232,200,.45) !important; color:#c8fff1 !important;
+  font-weight:700; white-space:nowrap;
+}

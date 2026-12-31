@@ -1,0 +1,41 @@
+
+/* Reuse W72 F01-F 34px top/bottom fade mask on homepage lyric list, unify with stage/KTV lyric containers.
+   Mask does the fade; no extra fade-in/out opacity animation is needed at the viewport edge. */
+html body:not([data-font-ink="cursor"]) #lyricBox #lyricList.lyric-list{
+  --bm-lyr-edge: 34px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-edge), #000 calc(100% - var(--bm-lyr-edge)), transparent 100%) !important;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-edge), #000 calc(100% - var(--bm-lyr-edge)), transparent 100%) !important;
+  -webkit-mask-repeat: no-repeat !important; mask-repeat: no-repeat !important;
+  -webkit-mask-size: 100% 100% !important; mask-size: 100% 100% !important;
+}
+/* Full-screen stage / big-screen / screensaver / desktop lyric host: same 34px edge fade.
+   Keep mask:none for difference-blend (cursor) and invert fill modes, matching W60 behavior. */
+html body:not([data-font-ink="cursor"]):not([data-lyr-fill="invert"]) #fxStage #fxStageText.fxs-text{
+  --bm-lyr-fade-t: 34px;
+  --bm-lyr-fade-b: 34px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-fade-t), #000 calc(100% - var(--bm-lyr-fade-b)), transparent 100%) !important;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-fade-t), #000 calc(100% - var(--bm-lyr-fade-b)), transparent 100%) !important;
+  -webkit-mask-repeat: no-repeat !important; mask-repeat: no-repeat !important;
+  -webkit-mask-size: 100% 100% !important; mask-size: 100% 100% !important;
+}
+/* KTV W24 lyric box: same 34px pixel mask (replaces percentage mask for consistent fade at any font size). */
+html body #bmKtv24Root .bm24-lyrics-box,
+html body .bm24-lyrics-box{
+  --bm-lyr-edge: 34px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-edge), #000 calc(100% - var(--bm-lyr-edge)), transparent 100%) !important;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-edge), #000 calc(100% - var(--bm-lyr-edge)), transparent 100%) !important;
+  -webkit-mask-repeat: no-repeat !important; mask-repeat: no-repeat !important;
+  -webkit-mask-size: 100% 100% !important; mask-size: 100% 100% !important;
+}
+/* Mask-through translation helper: use individual `translate` so it composes with existing transform-based lyric effects. */
+@keyframes bmLyrMaskSlideIn{
+  from { translate: 0 .58em; }
+  to   { translate: 0 0; }
+}
+.bm-lyr-mask-slide{
+  animation: bmLyrMaskSlideIn .42s cubic-bezier(.22,.75,.24,1) both !important;
+  will-change: translate;
+}
+@media (prefers-reduced-motion: reduce){
+  .bm-lyr-mask-slide{ animation: none !important; }
+}

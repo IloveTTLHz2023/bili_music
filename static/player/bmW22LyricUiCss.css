@@ -1,0 +1,87 @@
+
+/* ===================== B) 歌词框：尺寸/边距规范 + 拖动把手 / 缩放手柄 ===================== */
+html body #lyricBox.lyric-box{
+  position:relative !important;
+  padding:14px 18px 12px !important;
+  overflow-anchor:none !important;
+  transform:translate3d(var(--w22-lbx,0px), var(--w22-lby,0px), 0);
+  transition:box-shadow .18s ease, border-color .18s ease;
+}
+html body #lyricBox.lyric-box #lyricList.lyric-list{
+  padding:6px 10px 36px !important;   /* 底部预留：悬停底栏绝对定位不再压住最后一行 */
+  overflow-anchor:none !important;
+  scroll-behavior:auto !important;
+}
+html body #lyricList .lyric-line{ overflow-anchor:none !important; }
+@media (max-width:820px){
+  html body #lyricBox.lyric-box{ padding:12px 12px 10px !important; }
+  html body #lyricBox.lyric-box #lyricList.lyric-list{ padding:6px 8px 34px !important; }
+}
+/* 拖动手柄：挂在 body 顶层覆盖层，避免 #lyricBox 祖先的层叠上下文被底部播放栏按钮
+   （如 #btnMute）盖住导致拖动后缩放手柄点不到；坐标由事件驱动同步到 #lyricBox 矩形 */
+html body #w22LyrHandles{
+  position:fixed !important; inset:0 !important; z-index:2147483100 !important;
+  pointer-events:none !important; overflow:visible !important;
+  background:none !important; border:0 !important; margin:0 !important; padding:0 !important;
+  box-shadow:none !important; opacity:1 !important;
+}
+html body #w22LyrHandles.w22-lyr-handles-off{ display:none !important; }
+html body #w22LyrDrag,
+html body #w22LyrResize{
+  position:fixed !important; z-index:2147483101 !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  width:24px !important; height:24px !important; border-radius:8px !important;
+  background:rgba(12,18,32,.72) !important; border:1px solid rgba(140,200,255,.42) !important; color:#cfe8ff !important;
+  font-size:13px !important; line-height:1 !important; cursor:move !important; touch-action:none !important;
+  opacity:.42 !important; pointer-events:auto !important; transition:opacity .16s ease, background .16s ease !important;
+  box-shadow:0 4px 14px rgba(0,0,0,.35) !important;
+}
+html body #w22LyrResize{ cursor:nwse-resize !important; }
+html body #w22LyrDrag.w22-lyr-handle-hot,
+html body #w22LyrResize.w22-lyr-handle-hot{ opacity:.95 !important; }
+@media (hover:none){
+  html body #w22LyrDrag,
+  html body #w22LyrResize{ opacity:.5 !important; pointer-events:auto !important; }
+}
+html body #lyricBox.w22-lyr-moving{ box-shadow:0 0 0 2px rgba(94,242,255,.45) !important; }
+html body #lyricBox.w22-lyr-moved{ border-color:rgba(94,242,255,.35) !important; }
+/* W6-WS(5×#stage) / W9-Card(8×#stage) 用多重 #stage 抬高了 #lyricBox 的 transform/尺寸优先级，
+   这里用 9×#stage 覆盖，确保拖动 transform 与自定义尺寸在两种工作区下都生效 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box{
+  transform:translate3d(var(--w22-lbx,0px), var(--w22-lby,0px), 0) !important;
+}
+/* 自定义尺寸：不再被 grid/媒体查询/W6-WS/W9-Card 的 width/height/max-height 覆盖 */
+html body #lyricBox.lyric-box.w22-lyr-sized,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box.w22-lyr-sized{
+  width:var(--w22-lbw,auto) !important; height:var(--w22-lbh,auto) !important;
+  min-height:0 !important; max-height:none !important; flex:none !important;
+  align-self:start !important; justify-self:start !important;
+}
+html body #lyricBox.lyric-box.w22-lyr-sized #lyricList.lyric-list{ flex:1 1 auto !important; min-height:0 !important; height:auto !important; overflow-y:auto !important; }
+/* 统一关闭时：锁死首页歌词框隐藏，抵抗 W14/W21/W9Card 的自动恢复 */
+html body.w22-all-lyr-off #lyricBox.lyric-box,
+html body.w22-all-lyr-off #w22LyrHandles,
+html body.w22-all-lyr-off #bmLyricRestorePill,
+html body.w22-all-lyr-off #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box{ display:none !important; }
+
+/* ===================== C) 首页歌词内描边层（补齐 .ll-istroke，与全屏/KTV 同构） ===================== */
+html body #lyricList .lyric-line .ll-istroke{
+  position:absolute !important; left:0 !important; right:0 !important; top:0 !important; bottom:0 !important;
+  display:block !important; visibility:visible !important; pointer-events:none !important; z-index:5 !important;
+  margin:0 !important; padding:0 !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  background:none !important; background-image:none !important; text-shadow:none !important;
+  mix-blend-mode:normal !important; filter:none !important; clip-path:none !important;
+  -webkit-text-stroke:var(--isw,0px) var(--isc,transparent) !important;
+  paint-order:fill stroke !important;
+  font:inherit !important; line-height:inherit !important; letter-spacing:inherit !important;
+  text-align:center !important; white-space:inherit !important; word-break:inherit !important; overflow-wrap:inherit !important;
+}
+
+/* ===================== D) K歌小窗 / 独立窗口 歌词控制入口 ===================== */
+html body #mvWin #kv14Sheet .w22-ktv-lyr-grp .kv14-line{ gap:8px !important; }
+html body #mvWin #kv14Sheet #w22KtvLyrBtn.on{ background:rgba(94,242,255,.2) !important; border-color:rgba(94,242,255,.6) !important; color:#dcfaff !important; }
+html body #mvWin #kv14Sheet #w22KtvLyrBtn:not(.on){ background:rgba(255,255,255,.05) !important; color:#b9c8e2 !important; }
+html body #mvWin #kv14Sheet #w22KtvLyrPanelBtn{ background:rgba(251,114,153,.16) !important; border-color:rgba(251,114,153,.48) !important; color:#ffdcea !important; }
+/* 就地挂进 K 歌小窗的歌词设置面板：固定在窗口内居中，压在 K 歌控件之上 */
+html body #fxsLyrTools[data-w22-inktv="1"]{ box-shadow:0 24px 70px rgba(0,0,0,.66) !important; }

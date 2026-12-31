@@ -1,0 +1,23 @@
+
+/* 听歌足迹弹窗：列表撑满弹窗剩余高度，不再被锁死在 260px 导致下面空一大块/行被腰斩 */
+#fpModal .fp-box{
+  height:min(760px, calc(100vh - 32px)) !important;
+  max-height:calc(100vh - 24px) !important;
+}
+#fpModal #fpPaneRecent{
+  display:flex !important; flex-direction:column !important;
+  min-height:0 !important; overflow:hidden !important; gap:8px !important;
+}
+#fpModal #fpPaneRecent.hidden{ display:none !important; }
+#fpModal #fpPaneRecent .fp-bar, #fpModal #fpPaneRecent > .fp-meta{ flex:0 0 auto !important; }
+#fpModal #fpRecentRows.fp-list{
+  flex:1 1 auto !important; flex-shrink:1 !important;
+  height:auto !important; max-height:none !important; min-height:120px !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  scrollbar-width:thin !important; scrollbar-color:rgba(130,170,255,.55) rgba(255,255,255,.06) !important;
+  padding-right:8px !important;
+}
+#fpModal #fpRecentRows.fp-list::-webkit-scrollbar{ width:8px !important; display:block !important; }
+#fpModal #fpRecentRows.fp-list::-webkit-scrollbar-thumb{ background:rgba(130,170,255,.5) !important; border-radius:6px !important; }
+#fpModal #fpRecentRows.fp-list::-webkit-scrollbar-track{ background:rgba(255,255,255,.05) !important; }
+#fpModal #fpRecentRows .fp-row{ flex:none !important; }

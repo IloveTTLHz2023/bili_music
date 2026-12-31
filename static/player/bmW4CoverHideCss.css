@@ -1,0 +1,46 @@
+
+/* ---- 引去/恢复关键帧（向右下滑出 + 缩小 + 淡出；反向淡入恢复） ----
+   用 @keyframes 而不是 transition：bmW2FxFix 的 applyCoverLock 会在 class 变化时
+   取消 #fxStage .fxs-cover 子树里所有「非 CSSAnimation」的过渡/WAAPI 动画，
+   CSSAnimation（带 animationName）不受影响，动画才能完整跑完 550ms。
+   只用独立变换属性 translate/scale/opacity（不与 vinylspin 的 transform 冲突，
+   也不改任何宽高/定位的内联 !important 锁定）。 */
+@keyframes bmW4CoverAway{
+  0%{ translate:0 0; scale:1; opacity:1; visibility:visible; }
+  100%{ translate:58% 42%; scale:.32; opacity:0; visibility:hidden; }
+}
+@keyframes bmW4CoverBack{
+  0%{ translate:58% 42%; scale:.32; opacity:0; visibility:visible; }
+  100%{ translate:0 0; scale:1; opacity:1; visibility:visible; }
+}
+
+/* ---- 引去（隐去）目标：全屏/屏保舞台 #fxStage .fxs-cover ---------------------
+   外层 .fxs-cover 的 width/height/top/left/transform 由 bmW2FxFix 内联 !important
+   锁定（居中定位基准），这里只加 class + 禁交互；动画做在内层 .cover-wrap 上。 */
+html body #fxStage#fxStage .fxs-cover.bm-embedded-away{
+  pointer-events:none !important;
+}
+html body #fxStage#fxStage .fxs-cover.bm-embedded-away .cover-wrap{
+  animation:bmW4CoverAway 550ms cubic-bezier(.4,0,.22,1) forwards !important;
+  animation-play-state:running !important;
+  pointer-events:none !important;
+  will-change:translate, scale, opacity;
+}
+/* 反向淡入恢复：移除 .bm-embedded-away 后同一帧加 .bm-embedded-back（550ms 后脚本移除） */
+html body #fxStage#fxStage .fxs-cover.bm-embedded-back .cover-wrap{
+  animation:bmW4CoverBack 550ms cubic-bezier(.4,0,.22,1) both !important;
+  animation-play-state:running !important;
+  pointer-events:auto;
+}
+
+/* ---- 引去目标：统一 K 歌窗封面容器 #ukCoverBox（含内侧律动环一起滑出） ---- */
+html body #mvBody #ukCoverBox.bm-embedded-away{
+  animation:bmW4CoverAway 550ms cubic-bezier(.4,0,.22,1) forwards !important;
+  animation-play-state:running !important;
+  pointer-events:none !important;
+  will-change:translate, scale, opacity;
+}
+html body #mvBody #ukCoverBox.bm-embedded-back{
+  animation:bmW4CoverBack 550ms cubic-bezier(.4,0,.22,1) both !important;
+  animation-play-state:running !important;
+}

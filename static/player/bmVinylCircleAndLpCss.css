@@ -1,0 +1,25 @@
+
+/* 唱片与封面舞台严格正方形 + 正圆，绝不因容器拉伸压扁成椭圆 */
+html body #stage .now-card #coverStage.cover-stage{
+  aspect-ratio:1 / 1 !important; height:auto !important; align-self:center !important;
+}
+html body .cover-wrap.m-vinyl, html body .cover-wrap.m-cd{
+  aspect-ratio:1 / 1 !important; border-radius:50% !important;
+}
+html body .cover-wrap.m-vinyl img, html body .cover-wrap.m-vinyl .cover-fallback{
+  position:absolute !important; left:20% !important; top:20% !important; width:60% !important; height:60% !important;
+  border-radius:50% !important; object-fit:cover !important;
+}
+/* 去掉旧 conic-gradient 在 0 度从透明突跳 20% 白亮度的硬竖白缝：改为首尾全透明平滑渐变高光 */
+html body .cover-wrap.m-vinyl::before{
+  background:conic-gradient(from 0deg,
+    rgba(255,255,255,0) 0deg,
+    rgba(255,255,255,.065) 24deg,
+    rgba(255,255,255,0) 58deg,
+    rgba(255,255,255,0) 180deg,
+    rgba(255,255,255,.055) 208deg,
+    rgba(255,255,255,0) 244deg,
+    rgba(255,255,255,0) 360deg) !important;
+}
+/* 折叠填充态隐藏多余的恢复胶囊，避免压在左列文字上 */
+html body #stage > .now-card.pm-lof-on #bmLyricRestorePill{ display:none !important; }

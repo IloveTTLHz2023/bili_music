@@ -1,0 +1,283 @@
+
+/* ==========================================================================
+   W72-Fix3（生产端修复 · 追加图层）
+   1) 统一视觉 Token：缩放 / 显隐动画曲线、卡片格式
+   2) 歌词底栏：非纯封面模式下常显；旧分组收起，新增三个无二级分类的一级菜单
+   3) 队列卡拖动把手：移到卡片头最左，与其它卡片左上角把手统一为同一枚玻璃芯片
+   4) 既有浮层（毛玻璃快捷面板等）套用统一卡片 + 缩放显隐动效
+   ========================================================================== */
+html body{
+  --ui-dur: var(--w19-dur, 240ms);
+  --ui-ease: var(--w19-ease, cubic-bezier(.22,.72,.24,1));
+  --ui-s: var(--w19-sc, .985);
+  --ui-y: var(--w19-dy, -8px);
+  --w72-card-bg: rgba(18,22,33,.88);
+  --w72-card-bd: rgba(255,255,255,.10);
+  --w72-card-sh: 0 14px 36px rgba(0,0,0,.46);
+  --w72-card-r: 16px;
+  --w72-ink: #eaf2ff;
+  --w72-dim: #9db2d4;
+  --w72-accent: #5ee2ff;
+}
+@keyframes w72CardIn{
+  from{ opacity:0; transform:translateY(var(--ui-y)) scale(var(--ui-s)); }
+  to{ opacity:1; transform:translateY(0) scale(1); }
+}
+
+/* ---------- 1) 新一级菜单：统一卡片格式 + 统一缩放/显隐动画 ---------- */
+html body .w72-ui-pop{
+  position:fixed !important; z-index:2147482600 !important;
+  left:0; top:0;
+  display:flex !important; flex-direction:column !important;
+  box-sizing:border-box !important;
+  max-width:calc(100vw - 20px) !important;
+  margin:0 !important;
+  color:var(--w72-ink) !important;
+  font-size:12.5px !important; line-height:1.5 !important; text-align:left !important;
+  background:var(--w72-card-bg) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.15) !important;
+  backdrop-filter:blur(14px) saturate(1.15) !important;
+  border:1px solid var(--w72-card-bd) !important;
+  border-radius:var(--w72-card-r) !important;
+  box-shadow:var(--w72-card-sh) !important;
+  overflow:hidden !important;
+  opacity:0; visibility:hidden; pointer-events:none;
+  transform:translateY(var(--ui-y)) scale(var(--ui-s));
+  transform-origin:50% 100%;
+  transition:opacity var(--ui-dur) var(--ui-ease), transform var(--ui-dur) var(--ui-ease), visibility 0s linear var(--ui-dur);
+  will-change:opacity, transform;
+  text-shadow:none !important;
+}
+html body .w72-ui-pop.w72-open{
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  transform:translateY(0) scale(1) !important;
+  transition:opacity var(--ui-dur) var(--ui-ease), transform var(--ui-dur) var(--ui-ease), visibility 0s linear 0s;
+}
+html body #w72LyrLookPanel{ width:min(430px, calc(100vw - 20px)) !important; }
+html body #w72LyrGenPanel{ width:min(820px, calc(100vw - 20px)) !important; }
+html body #w72LyrPhonTrPanel{ width:min(384px, calc(100vw - 20px)) !important; }
+
+html body .w72-ui-pop .w72-pop-head{
+  flex:none; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:12px 14px 10px; border-bottom:1px solid rgba(255,255,255,.08);
+  background:rgba(255,255,255,.028);
+}
+html body .w72-ui-pop .w72-pop-title{ font-size:13px; font-weight:800; letter-spacing:.02em; color:#f4f9ff; }
+html body .w72-ui-pop .w72-pop-x{
+  flex:none; width:26px; height:26px; padding:0; margin:0; box-sizing:border-box;
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:8px; border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.05); color:#b9c9e6; font-size:16px; line-height:1; cursor:pointer;
+  transition:background-color .18s var(--ui-ease), border-color .18s var(--ui-ease), color .18s var(--ui-ease);
+}
+html body .w72-ui-pop .w72-pop-x:hover{ background:rgba(251,114,153,.22); border-color:rgba(251,114,153,.5); color:#fff; }
+html body .w72-ui-pop .w72-pop-body{
+  flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden;
+  padding:2px 14px 14px !important; box-sizing:border-box;
+  scrollbar-width:thin; scrollbar-color:rgba(94,226,255,.32) transparent;
+}
+html body .w72-ui-pop .w72-sec{ padding:10px 0 4px; border-top:1px solid rgba(255,255,255,.07); }
+html body .w72-ui-pop .w72-sec:first-child{ border-top:none; padding-top:6px; }
+html body .w72-ui-pop .w72-sec-t{ font-size:11.5px; font-weight:700; color:#9ee8ff; letter-spacing:.02em; margin-bottom:6px; }
+html body .w72-ui-pop .w72-miss{ color:var(--w72-dim); font-size:11.5px; padding:6px 0; }
+html body .w72-ui-pop .w72-pop-foot{
+  display:flex !important; align-items:center; gap:10px; flex-wrap:wrap;
+  margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,.07);
+}
+html body .w72-ui-pop .w72-foot-note{ font-size:11px; color:var(--w72-dim); }
+html body .w72-ui-pop .w72-btn{
+  height:30px; padding:0 12px; box-sizing:border-box;
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:10px; border:1px solid rgba(140,190,255,.3);
+  background:rgba(70,120,210,.2); color:#dceaff;
+  font-size:12px; font-weight:600; font-family:inherit; white-space:nowrap; cursor:pointer;
+  transition:background-color .18s var(--ui-ease), border-color .18s var(--ui-ease), color .18s var(--ui-ease), opacity .18s var(--ui-ease);
+}
+html body .w72-ui-pop .w72-btn:hover{ background:rgba(90,170,255,.34); border-color:rgba(140,205,255,.6); color:#fff; }
+html body .w72-ui-pop .w72-btn:disabled,
+html body .w72-ui-pop .w72-btn.w72-disabled{ opacity:.45; cursor:default; pointer-events:none; }
+
+/* 代管打开原 #lyricCatPop 生成的控件（原样式限定在 #lyricCatPop 内，这里按同一视觉补齐） */
+html body .w72-mount .lcp-head{ display:none !important; }
+html body .w72-mount .lcp-row{ display:flex !important; align-items:center; gap:8px; margin:7px 0; flex-wrap:nowrap; }
+html body .w72-mount .lcp-row > .lb{ flex:none; width:66px; color:var(--w72-dim); font-size:12px; }
+html body .w72-mount .lcp-row input[type="range"]{ flex:1 1 auto; min-width:50px; accent-color:var(--w72-accent); }
+html body .w72-mount .lcp-row select{
+  flex:1 1 auto; min-width:90px; height:28px; box-sizing:border-box;
+  background:rgba(12,18,30,.85); color:#eaf2ff;
+  border:1px solid rgba(140,175,235,.28); border-radius:8px; padding:0 8px; font-size:12px;
+}
+html body .w72-mount .lcp-row input[type="checkbox"]{ width:15px; height:15px; accent-color:#4fc3ff; }
+html body .w72-mount .lcp-b{ font-weight:700; color:#ffe2ee; font-size:12px; white-space:nowrap; min-width:34px; text-align:right; }
+html body .w72-mount .lcp-tip{ color:var(--w72-dim); font-size:11px; line-height:1.5; margin-top:6px; }
+html body .w72-mount .lcp-acts{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+html body .w72-mount .lcp-btn{
+  height:28px; padding:0 10px; box-sizing:border-box;
+  background:rgba(70,120,210,.2); border:1px solid rgba(120,170,255,.34); color:#dceaff;
+  border-radius:9px; font-size:12px; font-weight:600; font-family:inherit; cursor:pointer;
+  transition:background-color .18s var(--ui-ease), border-color .18s var(--ui-ease), color .18s var(--ui-ease);
+}
+html body .w72-mount .lcp-btn:hover{ background:rgba(90,170,255,.34); color:#fff; }
+html body .w72-mount .lcp-btn.on{ background:rgba(35,173,229,.28); border-color:rgba(94,226,255,.55); color:#eaffff; }
+/* 原分类浮层不再直接露出（仅作控件生成器使用，隐藏但不影响其内部测量/数值增强） */
+html body #lyricCatPop{ visibility:hidden !important; pointer-events:none !important; }
+
+/* 歌词内容生成：内嵌原「歌词工具」面板并统一为卡片内区块 */
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel{
+  position:static !important; inset:auto !important; left:auto !important; top:auto !important; right:auto !important; bottom:auto !important;
+  width:auto !important; max-width:none !important; height:auto !important; min-height:0 !important; max-height:none !important;
+  margin:0 !important; padding:0 !important;
+  display:flex !important; flex-direction:column !important;
+  background:transparent !important; background-image:none !important;
+  border:none !important; border-radius:0 !important; box-shadow:none !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  z-index:auto !important; overflow:visible !important; transform:none !important;
+}
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel .bmlt-head,
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel .bmlt-foot{ display:none !important; }
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel .bmlt-cur{ padding:8px 0 2px !important; }
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel .bmlt-acts{ padding:8px 0 9px !important; border-bottom:1px solid rgba(255,255,255,.07); }
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel .bmlt-body{
+  overflow:visible !important; padding:10px 0 0 !important; gap:14px !important;
+  display:flex !important; flex-direction:row !important; align-items:flex-start !important;
+}
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel .bmlt-col{
+  overflow:visible !important; max-height:none !important; padding-right:0 !important;
+  flex:1 1 0 !important; min-width:0 !important;
+}
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel .bmlt-col-r{ flex:1.05 1 0 !important; min-width:280px !important; }
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel .bmlt-sec{
+  background:rgba(255,255,255,.028) !important; border:1px solid rgba(255,255,255,.07) !important;
+  border-radius:12px !important; padding:10px 12px 11px !important;
+}
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel#bmLyricConsolePanel .bmlt-sec-t{
+  font-size:12px !important; font-weight:800 !important; color:#9ee8ff !important; margin-bottom:7px !important;
+}
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel .bmlt-btn,
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel .bmlc2-btn{ border-radius:10px !important; }
+html body #w72LyrGenPanel #bmLyricConsolePanel#bmLyricConsolePanel .bmlc2-inp{ border-radius:10px !important; }
+html body .w72-gen-extra{
+  display:flex !important; align-items:center; gap:8px; flex-wrap:wrap;
+  margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,.07);
+}
+
+/* 注音 · 译文：内嵌原译文浮层，统一为无边框区块 */
+html body #w72LyrPhonTrPanel #bmTrPop#bmTrPop{
+  position:static !important; left:auto !important; top:auto !important; right:auto !important; bottom:auto !important;
+  width:auto !important; max-width:none !important; max-height:none !important;
+  margin:0 !important; padding:0 !important;
+  background:transparent !important; border:none !important; border-radius:0 !important; box-shadow:none !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  z-index:auto !important; color:var(--w72-ink) !important; font-size:12.5px !important;
+  animation:none !important; translate:none !important; scale:none !important; transform:none !important;
+  transition:none !important;
+}
+html body #w72LyrPhonTrPanel #bmTrPop.hidden{ display:none !important; }
+html body #w72LyrPhonTrPanel #bmTrPop .bmtr-head{ display:none !important; }
+html body #w72LyrPhonTrPanel #bmTrPop .bmtr-on-row{ margin-bottom:8px !important; }
+html body #w72LyrPhonTrPanel #bmTrPop .bmtr-reload{ height:30px !important; border-radius:10px !important; }
+
+/* 关闭态整卡（含内嵌模块）一律不接收指针事件，避免透明内嵌层挡住下方按钮 */
+html body .w72-ui-pop:not(.w72-open),
+html body .w72-ui-pop:not(.w72-open) *{ pointer-events:none !important; }
+html body .w72-ui-pop:not(.w72-open) #bmLyricConsolePanel{ visibility:hidden !important; }
+html body .w72-ui-pop:not(.w72-open) #bmTrPop{ display:none !important; }
+
+/* ---------- 2) 歌词底栏：非纯封面模式常显 + 旧分组收起 ---------- */
+html body #stage .now-card:not(.pm-pure-mode) #lyricBox:not(.pm-pure-mode) #lyricFoot.lyric-foot{
+  opacity:1 !important; transform:none !important; pointer-events:auto !important;
+}
+html body #lyricFoot #lyricSrc,
+html body #lyricFoot #lfGrpLook,
+html body #lyricFoot #btnLyricMore,
+html body #lyricFoot #lyricMorePop,
+html body #lyricFoot #bmLyricConsoleBtn,
+html body #lyricFoot #w15aUndoConfirm,
+html body #lyricFoot #bmBgmRhythmBtn,
+html body #lyricFoot #lfcSrc,
+html body #lyricFoot #lfcSongRetime,
+html body #lyricFoot #lfcRetextAlign,
+html body #lyricFoot #lfcAlign,
+html body #lyricFoot #lfcSongId{ display:none !important; }
+
+html body #lyricFoot #w72FootMain{
+  display:inline-flex !important; align-items:center !important; gap:6px !important;
+  flex:none !important; padding:0 !important; margin:0 !important;
+  flex-wrap:nowrap !important; white-space:nowrap !important;
+}
+html body #lyricFoot .w72-fbtn{
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  width:auto !important; height:24px !important; min-height:24px !important;
+  line-height:1 !important; padding:0 10px !important; margin:0 !important;
+  box-sizing:border-box !important;
+  border-radius:999px !important; font-size:11px !important; font-weight:700 !important;
+  font-family:inherit !important; white-space:nowrap !important; cursor:pointer !important;
+  color:#dbe9ff !important; background:rgba(13,18,30,.72) !important;
+  border:1px solid rgba(160,190,240,.22) !important;
+  text-shadow:0 1px 2px rgba(0,0,0,.55) !important;
+  box-shadow:none !important;
+  transition:background-color .18s var(--ui-ease), border-color .18s var(--ui-ease), color .18s var(--ui-ease), box-shadow .18s var(--ui-ease) !important;
+}
+html body #lyricFoot .w72-fbtn:hover{
+  color:#fff !important; border-color:rgba(126,210,255,.55) !important;
+  background:rgba(24,44,72,.84) !important;
+}
+html body #lyricFoot .w72-fbtn.on,
+html body #lyricFoot .w72-fbtn[aria-expanded="true"]{
+  color:#eaffff !important; border-color:rgba(94,226,255,.7) !important;
+  background:linear-gradient(135deg, rgba(35,173,229,.36), rgba(35,150,229,.2)) !important;
+  box-shadow:0 0 0 1px rgba(94,226,255,.18), 0 2px 10px rgba(35,173,229,.26) !important;
+}
+
+/* ---------- 3) 队列卡拖动把手：卡片头最左，统一玻璃芯片形状 ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que > #bmW9QueHead#bmW9QueHead > .c9-grip[data-c9-grip="que"]{
+  order:-1 !important;
+  flex:none !important;
+  width:24px !important; height:24px !important;
+  margin:0 4px 0 0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:8px !important;
+  border:1px solid rgba(160,190,240,.18) !important;
+  background:rgba(10,16,28,.6) !important;
+  color:rgba(225,235,255,.82) !important;
+  font-size:12px !important; line-height:1 !important; letter-spacing:-2px !important;
+  box-sizing:border-box !important;
+  cursor:grab !important; touch-action:none !important;
+  transition:background-color .15s ease, color .15s ease, border-color .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que > #bmW9QueHead#bmW9QueHead > .c9-grip[data-c9-grip="que"]:hover{
+  color:#fff !important; background:rgba(28,44,70,.86) !important; border-color:rgba(126,210,255,.5) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box > #bmW9LyrGrip#bmW9LyrGrip{
+  border-radius:8px !important;
+  border-color:rgba(160,190,240,.18) !important;
+  color:rgba(225,235,255,.82) !important;
+  font-size:12px !important; line-height:1 !important; letter-spacing:-2px !important;
+}
+
+/* ---------- 4) 既有浮层：统一卡片格式 / 缩放显隐动效 ---------- */
+html body #bmW27BgQuickPop#bmW27BgQuickPop{
+  display:block !important;
+  background-color:var(--w72-card-bg) !important;
+  background-image:none !important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.15) !important;
+  backdrop-filter:blur(14px) saturate(1.15) !important;
+  border:1px solid var(--w72-card-bd) !important;
+  border-radius:var(--w72-card-r) !important;
+  box-shadow:var(--w72-card-sh) !important;
+  opacity:0; visibility:hidden; pointer-events:none;
+  translate:0 var(--ui-y); scale:var(--ui-s);
+  transform-origin:50% 100%;
+  transition:opacity var(--ui-dur) var(--ui-ease), translate var(--ui-dur) var(--ui-ease), scale var(--ui-dur) var(--ui-ease), visibility 0s linear var(--ui-dur);
+  will-change:opacity, translate, scale;
+}
+html body #bmW27BgQuickPop#bmW27BgQuickPop.on{
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  translate:0 0 !important; scale:1 !important;
+  transition:opacity var(--ui-dur) var(--ui-ease), translate var(--ui-dur) var(--ui-ease), scale var(--ui-dur) var(--ui-ease), visibility 0s linear 0s;
+}
+html body #dmPop:not(.hidden),
+html body #lyricSrcPop:not(.hidden){
+  animation:w72CardIn var(--ui-dur) var(--ui-ease) both !important;
+}
+

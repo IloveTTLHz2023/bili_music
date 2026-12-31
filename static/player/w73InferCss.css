@@ -1,0 +1,60 @@
+
+/* W73-Infer · 设置→AI 页「大模型推理方式 / 最小运行环境」卡片样式（仅作用于 #w73InferCard） */
+html body #w73InferCard{
+  flex:none !important;
+  display:flex !important; flex-direction:column !important; gap:8px !important; min-width:0 !important;
+  padding:10px 12px 11px !important; border-radius:13px !important;
+  border:1px solid rgba(126,215,255,.26) !important;
+  background:linear-gradient(160deg, rgba(22,34,58,.9), rgba(15,23,39,.82)) !important;
+  color:#dbe7fb !important; font-family:inherit !important;
+}
+html body #w73InferCard .w73if-h{ display:flex !important; align-items:center !important; gap:8px !important; flex-wrap:wrap !important; min-width:0 !important; }
+html body #w73InferCard .w73if-title{ font-size:13px !important; font-weight:800 !important; color:#f4f9ff !important; }
+html body #w73InferCard .w73if-sub{ font-size:10.5px !important; color:#93a8ca !important; line-height:1.5 !important; }
+html body #w73InferCard .w73if-grow{ flex:1 1 auto !important; min-width:0 !important; }
+html body #w73InferCard .w73if-pill{
+  flex:none !important; display:inline-block !important; font-size:10px !important; font-weight:700 !important; border-radius:999px !important;
+  padding:0 8px !important; line-height:18px !important; white-space:nowrap !important;
+  border:1px solid rgba(255,255,255,.16) !important; color:#a9b6cf !important; background:rgba(255,255,255,.05) !important;
+}
+html body #w73InferCard .w73if-pill.ok{ color:#8fe6c0 !important; border-color:rgba(59,227,139,.45) !important; background:rgba(59,227,139,.1) !important; }
+html body #w73InferCard .w73if-pill.warn{ color:#ffd48a !important; border-color:rgba(255,190,92,.45) !important; background:rgba(255,190,92,.1) !important; }
+html body #w73InferCard .w73if-pill.bad{ color:#ff9fb0 !important; border-color:rgba(255,120,140,.45) !important; background:rgba(255,95,110,.1) !important; }
+html body #w73InferCard .w73if-row{ display:flex !important; align-items:center !important; gap:8px !important; flex-wrap:wrap !important; min-width:0 !important; }
+html body #w73InferCard .w73if-lb{ font-size:11px !important; font-weight:700 !important; color:#cfe0f7 !important; white-space:nowrap !important; }
+html body #w73InferCard select#w73InferSel{
+  min-width:230px !important; max-width:100% !important; min-height:30px !important; padding:0 10px !important; border-radius:9px !important;
+  background:rgba(13,21,38,.95) !important; color:#eaf3ff !important; font-size:12px !important; font-weight:700 !important;
+  border:1px solid rgba(126,215,255,.42) !important; cursor:pointer !important; font-family:inherit !important; outline:none !important;
+}
+html body #w73InferCard select#w73InferSel:focus{ border-color:rgba(126,215,255,.85) !important; }
+html body #w73InferCard select#w73InferSel option{ background:#0e1729 !important; color:#eaf3ff !important; }
+html body #w73InferCard select#w73InferSel option[disabled]{ color:#7d8ba6 !important; }
+html body #w73InferCard .w73if-btn{
+  flex:none !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:4px !important;
+  min-height:28px !important; padding:0 11px !important; border-radius:9px !important; cursor:pointer !important; white-space:nowrap !important; font-family:inherit !important;
+  border:1px solid rgba(140,175,235,.34) !important; background:rgba(24,34,56,.92) !important; color:#dbe7fb !important; font-size:11.5px !important; font-weight:700 !important;
+}
+html body #w73InferCard .w73if-btn:hover{ border-color:rgba(94,242,255,.62) !important; color:#fff !important; }
+html body #w73InferCard .w73if-btn.pri{ background:linear-gradient(135deg, rgba(35,173,229,.55), rgba(98,102,241,.46)) !important; border-color:rgba(126,215,255,.72) !important; color:#fff !important; }
+html body #w73InferCard .w73if-btn.sm{ min-height:24px !important; font-size:10.5px !important; padding:0 9px !important; }
+html body #w73InferCard .w73if-btn[disabled]{ opacity:.45 !important; cursor:not-allowed !important; }
+html body #w73InferCard .w73if-st{
+  font-size:11px !important; line-height:1.55 !important; color:#9fb4d8 !important; overflow-wrap:anywhere !important;
+}
+html body #w73InferCard .w73if-st b{ color:#eaf6ff !important; font-weight:700 !important; }
+html body #w73InferCard .w73if-st.warn{ color:#ffd48a !important; }
+html body #w73InferCard .w73if-st.ok{ color:#8fe6c0 !important; }
+html body #w73InferCard .w73if-st.bad{ color:#ff9fb0 !important; }
+html body #w73InferCard .w73if-bar{ height:5px !important; border-radius:99px !important; background:rgba(255,255,255,.08) !important; overflow:hidden !important; }
+html body #w73InferCard .w73if-bar > i{ display:block !important; height:100% !important; border-radius:99px !important; background:linear-gradient(90deg, #23ade5, #6266f1) !important; transition:width .25s linear !important; }
+html body #w73InferCard .w73if-guide{
+  display:flex !important; flex-direction:column !important; gap:5px !important; padding:8px 10px !important; border-radius:10px !important;
+  border:1px solid rgba(255,255,255,.1) !important; background:rgba(10,17,32,.72) !important; font-size:10.5px !important; line-height:1.6 !important; color:#a9bccf !important;
+}
+html body #w73InferCard .w73if-guide ol{ margin:0 !important; padding-left:16px !important; display:flex !important; flex-direction:column !important; gap:3px !important; }
+html body #w73InferCard .w73if-guide li{ margin:0 !important; }
+html body #w73InferCard .w73if-guide b{ color:#dbe7fb !important; }
+html body #w73InferCard .w73if-guide a{ color:#8fd8ff !important; text-decoration:underline !important; word-break:break-all !important; }
+html body #w73InferCard .w73if-kv{ display:flex !important; flex-wrap:wrap !important; gap:2px 12px !important; font-size:10px !important; color:#8fa6c8 !important; }
+html body #w73InferCard .w73if-kv code{ font-family:Consolas, monospace !important; color:#bff3ff !important; word-break:break-all !important; }

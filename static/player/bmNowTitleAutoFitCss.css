@@ -1,0 +1,6 @@
+
+html body #nowTitle.pmt-on{
+  display:block !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:clip !important;
+  -webkit-line-clamp:unset !important; -webkit-box-orient:initial !important; word-break:keep-all !important;
+}
+html body #nowTitle.pmt-on .pmt-track{ display:inline-block !important; white-space:nowrap !important; will-change:transform; }

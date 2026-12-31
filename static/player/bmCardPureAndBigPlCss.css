@@ -1,0 +1,159 @@
+
+/* 彻底清理主页残留的内嵌折叠歌单条与旧浮层 */
+html body .upnext, html body .bm-up-bar, html body #bmUpnextFloat{
+  display:none !important; visibility:hidden !important; height:0 !important; max-height:0 !important; min-height:0 !important;
+  margin:0 !important; padding:0 !important; border:0 !important; overflow:hidden !important; pointer-events:none !important;
+}
+
+/* 右下角「列表」按钮改造成当前播放封面大按钮（保留原 id 与点击事件） */
+html body .playerbar #btnPlMgr.pb-pl-btn{
+  width:54px !important; height:54px !important; min-width:54px !important; padding:0 !important;
+  border-radius:13px !important; position:relative !important; overflow:visible !important;
+  background:rgba(255,255,255,0.05) !important; border:1px solid rgba(255,255,255,0.18) !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease !important;
+}
+html body .playerbar #btnPlMgr.pb-pl-btn:hover{ transform:translateY(-2px); border-color:rgba(91,209,255,.55); box-shadow:0 6px 20px rgba(0,0,0,.4); }
+html body #btnPlMgr > .plm-txt, html body #btnPlMgr > svg.ic{ display:none !important; }
+html body #btnPlMgr .pm-cover-img{
+  width:52px; height:52px; border-radius:12px; object-fit:cover; display:block; background:#1b2236;
+}
+html body #btnPlMgr .pm-cover-list-badge{
+  position:absolute; left:-4px; top:-4px; width:20px; height:20px; border-radius:7px;
+  background:rgba(18,23,36,.92); border:1px solid rgba(255,255,255,.2); color:#d6e6ff;
+  display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; line-height:1; pointer-events:none;
+}
+html body #btnPlMgr #pbQueueCount.pb-pl-count{
+  position:absolute !important; right:-7px !important; bottom:-6px !important; left:auto !important; top:auto !important;
+  margin:0 !important; padding:1px 6px !important; min-width:22px; text-align:center;
+  background:linear-gradient(135deg,#fb7299,#ff9b7b) !important; color:#fff !important;
+  font-size:10.5px !important; font-weight:800 !important; border-radius:999px !important; line-height:1.35 !important;
+  box-shadow:0 2px 8px rgba(0,0,0,.45) !important; border:none !important;
+}
+
+/* 放大加宽的原生歌单弹窗（宽度由 JS 对齐 .now-card） */
+html body #plMgrPop{
+  background:rgba(16, 21, 34, 0.985) !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+  border:1px solid rgba(255,255,255,0.15) !important; border-radius:20px !important;
+  box-shadow:0 26px 80px rgba(0,0,0,.65) !important;
+  max-height:min(76vh, 680px) !important; z-index:2400 !important;
+  color:#eaf1ff !important; animation:bmMenuPopIn .2s ease-out;
+}
+html body #plMgrPop .plm-head{ padding:12px 18px !important; }
+html body #plMgrPop .plm-pane{ padding:10px 14px 14px !important; }
+html body #plMgrPop .plm-toolbar{ margin-bottom:10px !important; }
+html body #plMgrPop .plm-list, html body #plMgrPop #plmQList{ gap:6px !important; }
+html body #plMgrPop .plm-row{
+  display:flex !important; align-items:center !important; gap:12px !important;
+  padding:7px 12px !important; border-radius:13px !important; min-height:64px !important;
+  background:rgba(255,255,255,0.035) !important; border:1px solid rgba(255,255,255,0.05) !important;
+  transition:background .16s ease, border-color .16s ease !important;
+}
+html body #plMgrPop .plm-row:hover{ background:rgba(255,255,255,0.075) !important; }
+html body #plMgrPop .plm-row.cur{
+  background:linear-gradient(90deg, rgba(251,114,153,.20), rgba(91,209,255,.10)) !important;
+  border-color:rgba(251,114,153,.4) !important;
+}
+html body #plMgrPop .plm-idx{ flex:0 0 22px !important; width:22px !important; font-size:11.5px !important; color:rgba(220,232,255,.55) !important; text-align:center; }
+html body #plMgrPop .plm-thumb{
+  flex:0 0 48px; width:48px !important; height:48px !important; border-radius:10px !important;
+  object-fit:cover; background:#1d2538; border:1px solid rgba(255,255,255,.12);
+}
+html body #plMgrPop .plm-info{
+  flex:1 1 auto !important; min-width:0 !important; display:flex !important; flex-direction:column !important;
+  justify-content:center !important; gap:3px !important; overflow:hidden !important; cursor:pointer;
+}
+html body #plMgrPop .plm-t-wrap{ width:100%; overflow:hidden; position:relative; }
+html body #plMgrPop .plm-t{
+  font-size:14px !important; font-weight:600 !important; color:#f2f6ff !important; line-height:1.3 !important;
+  white-space:nowrap !important; display:inline-block !important; overflow:visible !important;
+  max-width:none !important; will-change:transform;
+}
+html body #plMgrPop .plm-s{ font-size:11.5px !important; color:rgba(196,212,240,.68) !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html body #plMgrPop .plm-mini-stats{
+  display:flex; align-items:center; flex-wrap:nowrap; gap:11px; margin-top:2px; font-size:11px; color:rgba(200,216,244,.78);
+  font-variant-numeric:tabular-nums; line-height:1.2; white-space:nowrap; overflow:hidden;
+}
+html body #plMgrPop .plm-ms{ display:inline-flex; align-items:center; gap:3px; }
+html body #plMgrPop .plm-ms svg{ width:13px; height:13px; flex:none; opacity:.88; }
+html body #plMgrPop .plm-ms.ms-online{ color:#6ee7b7; }
+html body #plMgrPop .plm-acts{ flex:none !important; display:flex !important; align-items:center !important; gap:4px !important; }
+html body #plMgrPop .plm-acts .plm-ab{
+  width:26px !important; height:26px !important; min-width:26px !important; padding:0 !important;
+  font-size:12px !important; border-radius:7px !important; line-height:1 !important;
+}
+
+/* 卡片右上角：纯净视图切换 + 比例缩放小滑块 */
+html body #stage > .now-card{ position:relative !important; }
+html body #bmCardViewCtl{
+  position:absolute; top:10px; right:14px; z-index:30;
+  display:flex; align-items:center; gap:9px; padding:4px 10px 4px 5px;
+  border-radius:999px; background:rgba(18,24,38,.82); border:1px solid rgba(255,255,255,.13);
+  backdrop-filter:blur(10px); font-size:11.5px; color:#dce8ff; box-shadow:0 4px 16px rgba(0,0,0,.25);
+}
+html body #bmCardViewCtl .cv-btn{
+  border:1px solid rgba(91,209,255,.32); background:rgba(91,209,255,.12); color:#cdefff;
+  border-radius:999px; padding:3px 10px; font-size:11.5px; cursor:pointer; white-space:nowrap; font-weight:600;
+}
+html body #bmCardViewCtl .cv-btn:hover{ background:rgba(91,209,255,.24); color:#fff; }
+html body #bmCardViewCtl label{ display:flex; align-items:center; gap:5px; font-size:11px; color:rgba(210,224,248,.8); white-space:nowrap; }
+html body #bmCardViewCtl input[type=range]{ width:74px; height:3px; accent-color:#5bd1ff; cursor:pointer; }
+html body #bmCardViewCtl .cv-val{ width:32px; text-align:right; font-variant-numeric:tabular-nums; font-size:11px; }
+
+/* 纯净收起态：只显示「带特效的封面 + 歌词本身的滚动框」，其它全部隐去 */
+html body #stage > .now-card.pm-pure-mode{
+  display:grid !important;
+  grid-template-columns:minmax(170px, 30%) minmax(0, 1fr) !important;
+  grid-template-rows:1fr !important; column-gap:26px !important; row-gap:0 !important;
+  align-items:center !important; height:clamp(250px, 46vh, 430px) !important; max-height:clamp(250px, 46vh, 430px) !important;
+  padding:18px 24px !important; overflow:hidden !important;
+}
+html body #stage > .now-card.pm-pure-mode #nowBadge,
+html body #stage > .now-card.pm-pure-mode #nowTitle,
+html body #stage > .now-card.pm-pure-mode #nsLine,
+html body #stage > .now-card.pm-pure-mode #biliOpsBar,
+html body #stage > .now-card.pm-pure-mode #nowSub,
+html body #stage > .now-card.pm-pure-mode #nowChips,
+html body #stage > .now-card.pm-pure-mode #btnEpisodePick,
+html body #stage > .now-card.pm-pure-mode .now-actions,
+html body #stage > .now-card.pm-pure-mode #lyricFoot,
+html body #stage > .now-card.pm-pure-mode #songIdBanner,
+html body #stage > .now-card.pm-pure-mode #btnCoverStage{
+  display:none !important;
+}
+html body #stage > .now-card.pm-pure-mode #coverStage.cover-stage{
+  grid-column:1 !important; grid-row:1 !important;
+  width:calc(min(27vw, 38vh) * var(--pm-scale, 1)) !important;
+  height:auto !important; aspect-ratio:1 / 1 !important;
+  max-width:100% !important; max-height:100% !important;
+  justify-self:center !important; align-self:center !important; margin:0 !important;
+  transition:width .24s ease !important;
+}
+html body #stage > .now-card.pm-pure-mode #lyricBox{
+  grid-column:2 !important; grid-row:1 !important;
+  width:100% !important; height:100% !important; max-height:100% !important; min-height:0 !important;
+  display:flex !important; flex-direction:column !important; margin:0 !important; align-self:center !important;
+}
+html body #stage > .now-card.pm-pure-mode #lyricList{
+  flex:1 1 auto !important; height:100% !important; max-height:100% !important; min-height:0 !important; overflow-y:auto !important;
+}
+html body #stage #lyricList .lyric-line{
+  transition:font-size .2s ease !important;
+}
+html body #stage .now-card:not(.pm-pure-mode) #lyricList .lyric-line{
+  font-size:calc(22px * var(--pm-scale, 1)) !important;
+}
+html body #stage .now-card.pm-pure-mode #lyricList .lyric-line{
+  font-size:calc(23px * var(--pm-scale, 1)) !important;
+}
+html body #stage .now-card.pm-pure-mode #lyricList .lyric-empty{ font-size:15px !important; }
+
+@media (max-width:820px){
+  html body #bmCardViewCtl{ top:6px; right:8px; padding:3px 7px 3px 4px; gap:5px; transform:scale(.9); transform-origin:top right; }
+  html body #bmCardViewCtl label{ display:none; }
+  html body #stage > .now-card.pm-pure-mode{
+    grid-template-columns:minmax(96px, 32%) minmax(0,1fr) !important; height:230px !important; max-height:230px !important; padding:12px !important;
+  }
+  html body #stage > .now-card.pm-pure-mode #coverStage.cover-stage{ width:calc(min(28vw, 120px) * var(--pm-scale, 1)) !important; }
+}

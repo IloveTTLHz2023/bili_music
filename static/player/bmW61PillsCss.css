@@ -1,0 +1,10 @@
+
+/* W61-1：W54 的 #bmMoodPlEntry.show{display:inline-flex!important} / #bmMoodPlPanel.on{display:flex!important} 权重(0,2,2)
+   高于 W60 的 html body #id(0,1,2)，导致左下「🎵 歌单 N」胶囊与旧歌单卡片仍会显示；
+   这里用同权重且更靠后的规则（含 .show/.on）彻底压掉，左栏 #bmMoodPlRail 新入口不受影响。 */
+html body #bmMoodPlEntry, html body #bmMoodPlEntry.show, html body #bmMoodPlEntry.on, html body #bmMoodPlEntry.show.on,
+html body #bmMoodPlPanel, html body #bmMoodPlPanel.on{
+  display:none !important; visibility:hidden !important; pointer-events:none !important;
+}
+/* W61-2：后台任务提示（#bmPerfCard / #bmPerfMini）默认关闭：body 无 .bm-bgtip-on（未手动开启）时强制不显示 */
+html body:not(.bm-bgtip-on) #bmPerfCard, html body:not(.bm-bgtip-on) #bmPerfMini{ display:none !important; }

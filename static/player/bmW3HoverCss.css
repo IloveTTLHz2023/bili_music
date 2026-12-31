@@ -1,0 +1,219 @@
+
+/* ============================================================
+   [W3-HOVER + QUEUEINFO] 自包含前端片段（只含本 style + 下方 script）
+   1) 封面/唱片悬停：默认左列只显示大封面 + 简洁信息，10 键收起；
+      鼠标移入封面/唱片区 → 封面平滑缩小（统一过渡速率）并弹出 10 键；
+      移出（含移到歌词/空白且不在原封面热区）→ 恢复。折叠态 / 纯享态 /
+      pm-fold-stage 完全不受影响，仍走 bmW2UiFixCss / bmW2CompactFitCss。
+   2) 当前队列每行右侧增加互动小图标（点赞/投币/收藏/播放量/正在看），
+      仅图标 + 紧凑数字；不改行高与虚拟窗口 ROW_H(58)。
+   特异性说明：以下规则均带 4 重 #stage + 多次 .now-card/.now-actions 重复，
+   仅覆盖「10 键显隐与封面尺寸」，不声明 grid-template-rows / gap，
+   因此不会破坏 bmW2UiFixCss 与 bmW2CompactFitCss（46/36/36 行高、底沿对齐）。
+   ============================================================ */
+
+/* ---------- 悬停提示小胶囊（室内定位，不占网格行；双 id 压过 body.pm-alpha-on 的按钮透明度） ---------- */
+html body #stage #coverStage #bmW3HoverHint#bmW3HoverHint.bm-w3-hint{
+  position:absolute !important;
+  left:50% !important;
+  bottom:6px !important;
+  transform:translateX(-50%) !important;
+  z-index:9 !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  height:20px !important;
+  max-width:calc(100% - 12px) !important;
+  padding:0 9px !important;
+  margin:0 !important;
+  border-radius:999px !important;
+  border:1px solid rgba(190,214,255,.26) !important;
+  background:rgba(8,12,22,.66) !important;
+  color:#cfe0fb !important;
+  font-size:10.5px !important;
+  font-weight:600 !important;
+  line-height:1 !important;
+  letter-spacing:0 !important;
+  white-space:nowrap !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+  cursor:pointer !important;
+  box-shadow:0 4px 14px rgba(0,0,0,.32) !important;
+  opacity:.92 !important;
+  pointer-events:auto !important;
+  transition:opacity var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+             background .18s ease, border-color .18s ease !important;
+}
+html body #stage #coverStage #bmW3HoverHint#bmW3HoverHint.bm-w3-hint:hover{
+  background:rgba(22,34,56,.82) !important;
+  border-color:rgba(120,200,255,.5) !important;
+  color:#ffffff !important;
+}
+/* 展开操作键 / 歌词折叠态 / 纯享态 / 折叠舞台：提示胶囊淡出且不可点 */
+html body #stage > .now-card.bm-w3-reveal #coverStage #bmW3HoverHint#bmW3HoverHint.bm-w3-hint,
+html body #stage > .now-card.bm-w2-folded #coverStage #bmW3HoverHint#bmW3HoverHint.bm-w3-hint,
+html body #stage > .now-card.pm-pure-mode #coverStage #bmW3HoverHint#bmW3HoverHint.bm-w3-hint,
+html body #stage > .now-card.pm-fold-stage #coverStage #bmW3HoverHint#bmW3HoverHint.bm-w3-hint{
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+@media (max-width:820px){
+  html body #stage #coverStage #bmW3HoverHint#bmW3HoverHint.bm-w3-hint{ display:none !important; }
+}
+
+@media (min-width:821px){
+  /* ---------- 封面舞台：统一过渡速率（只作用在展开/正常态） ----------
+     transform:scale(1) 用来中和既有 bmCleanStageModeCss 在 .bm-clean-hover 下叠加的 scale(.74)，
+     避免“宽度缩小 + transform 缩放”双重缩小；封面尺寸只由本片段宽度过渡单一口径控制。 */
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded) #coverStage.cover-stage{
+    transform:scale(1) !important;
+    transition:width var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               max-width var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               transform var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               box-shadow var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               opacity var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)) !important;
+  }
+  /* 默认（未悬停/未点开）：大封面 */
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded):not(.bm-w3-reveal) #coverStage.cover-stage{
+    width:min(100%, 256px) !important;
+    max-width:256px !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card.bm-tight-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded):not(.bm-w3-reveal) #coverStage.cover-stage{
+    width:min(100%, 200px) !important;
+    max-width:200px !important;
+  }
+  /* 悬停/点开（.bm-w3-reveal）：封面平滑缩小，给 10 键让出空间 */
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded).bm-w3-reveal #coverStage.cover-stage{
+    width:min(100%, 156px) !important;
+    max-width:156px !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card.bm-tight-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded).bm-w3-reveal #coverStage.cover-stage{
+    width:min(100%, 132px) !important;
+    max-width:132px !important;
+  }
+
+  /* ---------- 10 键：默认收起（clipped + 透明 + 不可点），不销毁按钮、不改按钮矩阵 ---------- */
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded):not(.bm-w3-reveal) #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions{
+    max-height:0 !important;
+    min-height:0 !important;
+    margin-top:0 !important;
+    padding-top:0 !important;
+    padding-bottom:0 !important;
+    opacity:0 !important;
+    visibility:hidden !important;
+    pointer-events:none !important;
+    overflow:hidden !important;
+    transform:translateY(6px) !important;
+    transition:max-height var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               opacity .2s ease,
+               transform var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               margin-top var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               visibility 0s linear .26s !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded):not(.bm-w3-reveal) #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions > button,
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded):not(.bm-w3-reveal) #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions > a{
+    visibility:hidden !important;
+    pointer-events:none !important;
+  }
+  /* 悬停/点开：恢复 10 键（网格行高/间距仍由 bmW2CompactFitCss 单一真源给出，这里只负责显隐） */
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded).bm-w3-reveal #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions{
+    max-height:170px !important;
+    opacity:1 !important;
+    visibility:visible !important;
+    pointer-events:auto !important;
+    overflow:visible !important;
+    transform:none !important;
+    transition:max-height var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               opacity .22s ease,
+               transform var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               margin-top var(--pm-ui-dur, .26s) var(--pm-ui-ease, cubic-bezier(.22,.8,.26,1)),
+               visibility 0s linear 0s !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded).bm-w3-reveal #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions > button,
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded).bm-w3-reveal #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions > a{
+    visibility:visible !important;
+    pointer-events:auto !important;
+  }
+}
+
+/* ============================================================
+   当前队列每行互动小图标（右侧一行，不改变行高）
+   ============================================================ */
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats{
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:7px !important;
+  flex:0 0 auto !important;
+  width:auto !important;
+  min-width:0 !important;
+  max-width:none !important;
+  height:auto !important;
+  margin:0 0 0 8px !important;
+  padding:0 !important;
+  box-sizing:border-box !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  line-height:1 !important;
+  position:static !important;
+  opacity:1 !important;
+  visibility:visible !important;
+}
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-st{
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:2px !important;
+  width:auto !important;
+  height:auto !important;
+  padding:0 !important;
+  margin:0 !important;
+  font-size:10.5px !important;
+  font-weight:600 !important;
+  line-height:1 !important;
+  letter-spacing:0 !important;
+  color:#a9bade !important;
+  font-variant-numeric:tabular-nums !important;
+  white-space:nowrap !important;
+  position:static !important;
+  opacity:1 !important;
+  visibility:visible !important;
+  flex:none !important;
+}
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-ic{
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  width:11px !important;
+  height:11px !important;
+  min-width:11px !important;
+  max-width:11px !important;
+  flex:none !important;
+  font-style:normal !important;
+  line-height:0 !important;
+  color:#8fb3e6 !important;
+  opacity:1 !important;
+}
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-ic svg{
+  width:11px !important;
+  height:11px !important;
+  display:block !important;
+  flex:none !important;
+}
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-sv{
+  display:inline-block !important;
+  font-size:10.5px !important;
+  font-weight:600 !important;
+  line-height:1 !important;
+  color:inherit !important;
+  font-variant-numeric:tabular-nums !important;
+  white-space:nowrap !important;
+  background:transparent !important;
+}
+/* 各统计项语义配色：点赞(蓝) / 投币(金) / 收藏(粉) / 播放(青蓝) / 正在看(绿) */
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-st-like .psq-ic{ color:#5fd6ff !important; }
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-st-coin .psq-ic{ color:#f6c445 !important; }
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-st-fav .psq-ic{ color:#ff9fb8 !important; }
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-st-view .psq-ic{ color:#7cc2ff !important; }
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-st-online{ color:#9fe8cf !important; }
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-st-online .psq-ic{ color:#6ee7b7 !important; }
+/* 当前播放行里的统计文字略提亮 */
+html body #stage#stage #pmStageQueue#pmStageQueue .psq-row.cur .psq-stats .psq-st{ color:#d7e4fb !important; }

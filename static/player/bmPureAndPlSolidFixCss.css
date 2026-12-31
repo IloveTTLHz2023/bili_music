@@ -1,0 +1,27 @@
+
+/* 弹窗打开时临时隐去背景弹幕与 K歌小浮条，保证列表阅读零干扰；关闭弹窗自动恢复 */
+html body.bm-pl-open #dmLayerMain, html body.bm-pl-open #dmFxStageLayer, html body.bm-pl-open .dm-layer{
+  visibility:hidden !important; opacity:0 !important; pointer-events:none !important;
+}
+html body.bm-pl-open #karaHardsubBar{ display:none !important; }
+html body #plMgrPop{ background:#101524 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+html body #plMgrPop .plm-row{ background:#161d2e !important; border-color:rgba(255,255,255,0.06) !important; }
+html body #plMgrPop .plm-row.cur{ background:#23283f !important; border-color:rgba(251,114,153,.45) !important; }
+
+/* 纯净态：三重复 ID 超强权重，确保旧 CSS 无法把按钮栏/横幅/恢复胶囊顶出来 */
+html body #stage > .now-card.pm-pure-mode #biliOpsBar#biliOpsBar#biliOpsBar,
+html body #stage > .now-card.pm-pure-mode #songIdBanner#songIdBanner#songIdBanner,
+html body #stage > .now-card.pm-pure-mode #nowBadge#nowBadge#nowBadge,
+html body #stage > .now-card.pm-pure-mode #nowTitle#nowTitle#nowTitle,
+html body #stage > .now-card.pm-pure-mode #nsLine#nsLine#nsLine,
+html body #stage > .now-card.pm-pure-mode #nowSub#nowSub#nowSub,
+html body #stage > .now-card.pm-pure-mode #nowChips#nowChips#nowChips,
+html body #stage > .now-card.pm-pure-mode .now-actions.now-actions.now-actions,
+html body #stage > .now-card.pm-pure-mode #lyricFoot#lyricFoot#lyricFoot,
+html body #stage > .now-card.pm-pure-mode #btnEpisodePick#btnEpisodePick#btnEpisodePick{
+  display:none !important; visibility:hidden !important; height:0 !important; margin:0 !important; padding:0 !important;
+}
+html body #stage > .now-card.pm-pure-mode #bmLyricRestorePill{ display:none !important; }
+html body #bmCardViewCtl{ z-index:80 !important; }
+html body #stage > .now-card.pm-pure-mode #lyricBox{ padding-top:36px !important; box-sizing:border-box !important; }
+html body #stage > .now-card.pm-pure-mode #lyricList .lyric-line{ font-size:calc(23px * var(--pm-scale, 1)) !important; }

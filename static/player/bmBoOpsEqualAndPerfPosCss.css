@@ -1,0 +1,28 @@
+
+/* 点赞/投币/收藏/一键三连：严格 4 列等宽等高，图标+数字一行，绝不被挤窄或裁切 */
+html body #stage#stage > .now-card #biliOpsBar#biliOpsBar{
+  display:grid !important; grid-template-columns:repeat(4, minmax(0, 1fr)) !important;
+  gap:5px !important; width:100% !important; max-width:100% !important; flex-wrap:nowrap !important;
+  overflow:hidden !important; margin:0 !important; padding:0 !important;
+}
+html body #stage#stage > .now-card #biliOpsBar#biliOpsBar > .bo-btn{
+  width:100% !important; min-width:0 !important; max-width:100% !important; flex:none !important;
+  height:30px !important; min-height:30px !important; max-height:30px !important; padding:0 3px !important; margin:0 !important;
+  display:inline-flex !important; flex-direction:row !important; align-items:center !important; justify-content:center !important;
+  gap:3px !important; font-size:10.5px !important; line-height:1 !important; white-space:nowrap !important;
+  overflow:hidden !important; box-sizing:border-box !important; border-radius:8px !important; position:static !important;
+}
+html body #stage#stage > .now-card #biliOpsBar#biliOpsBar .bo-ic{ width:12px !important; height:12px !important; min-width:12px !important; flex:none !important; margin:0 !important; }
+html body #stage#stage > .now-card #biliOpsBar#biliOpsBar .bo-btn > span{
+  min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important;
+  font-variant-numeric:tabular-nums !important; line-height:1 !important; font-size:10.5px !important;
+}
+/* 性能与任务进度浮窗/胶囊统一移到右下角底栏上方，不再压左侧栏与左栏按钮 */
+html body #bmPerfCard#bmPerfCard{
+  left:auto !important; right:16px !important; bottom:108px !important; top:auto !important;
+  width:min(280px, 84vw) !important; z-index:60 !important;
+}
+html body #bmPerfMini#bmPerfMini{
+  left:auto !important; right:16px !important; bottom:108px !important; top:auto !important;
+  max-width:min(300px, 84vw) !important; z-index:60 !important;
+}

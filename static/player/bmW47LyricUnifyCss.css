@@ -1,0 +1,38 @@
+
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm- */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText.fxs-text{
+  left: 0 !important; right: 0 !important; top: auto !important; bottom: max(19vh, 188px) !important;
+  width: 100% !important; max-width: 100% !important; transform: none !important; translate: none !important;
+  margin: 0 !important; padding: 4px 6vw 6px !important; box-sizing: border-box !important;
+  text-align: left !important; background: none !important; background-color: transparent !important;
+  transition: bottom .25s ease !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on.fxs-dock-on:not(.fxs-idle) #fxStageText.fxs-text{
+  bottom: 198px !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageText #fxStageTitle{
+  text-align: left !important; margin: 0 0 6px 4% !important; max-width: 88% !important; opacity: .75 !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageCur{
+  display: block !important; width: 88% !important; max-width: 88% !important;
+  margin: 0 0 0 4% !important; padding: 0 !important; box-sizing: border-box !important;
+  text-align: left !important;
+  font-size: var(--uni-k2a-fs-final, var(--uni-fs, 46px)) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageNextBlk{
+  width: 88% !important; max-width: 88% !important;
+  margin: 14px 0 0 11% !important; padding: 0 !important; box-sizing: border-box !important;
+  text-align: left !important;
+  font-size: var(--uni-k2b-fs-final, var(--uni-next-fs, 26px)) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageCur .fxs-univ-phon,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageCur .fxs-univ-tr,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageNextBlk .fxs-univ-phon,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-ktv2-on #fxStageNextBlk .fxs-univ-tr{
+  text-align: left !important;
+}
+/* 列表面板对称：两栏等宽铺满；面板过窄（flt-narrow / <=820px）自动单列满宽，隐藏预览不再留半栏空白 */
+html body #fxsLyrTools.flt-narrow .flt-body{ grid-template-columns: 1fr !important; }
+html body #fxsLyrTools.flt-narrow .flt-preview{ display: none !important; }
+html body #fxsLyrTools .flt-body{ width: 100%; }
+html body #fxsLyrTools .flt-side{ width: 100%; }

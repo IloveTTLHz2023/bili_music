@@ -1,0 +1,209 @@
+
+/* ============================================================================
+   统一列表渲染 / 排序筛选 / 喜欢+加号 / 唯一列表弹层
+   仅新增 bm9 / bmW9 前缀节点与样式；对既有列表只追加统一动作簇与低调排序入口。
+   ============================================================================ */
+
+/* ---------- 1) 统一行动作簇（喜欢 + 加号）：所有列表位置同一套美术/交互 ---------- */
+html body .bm9-actbar{
+  display:inline-flex !important; align-items:center !important; gap:4px !important; flex:none !important;
+  margin-left:2px; vertical-align:middle;
+}
+html body .bm9-ab{
+  width:26px !important; height:26px !important; min-width:26px !important; max-width:26px !important;
+  padding:0 !important; margin:0 !important; box-sizing:border-box !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:8px !important; border:1px solid rgba(140,175,235,.26) !important;
+  background:rgba(255,255,255,.06) !important; color:#cfdcf5 !important;
+  font-family:inherit !important; font-size:13px !important; font-weight:700 !important; line-height:1 !important;
+  cursor:pointer !important; white-space:nowrap !important; box-shadow:none !important; text-shadow:none !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease, transform .12s ease !important;
+}
+html body .bm9-ab:hover{
+  background:rgba(94,209,255,.2) !important; border-color:rgba(94,209,255,.58) !important; color:#fff !important;
+}
+html body .bm9-ab:active{ transform:scale(.94) !important; }
+html body .bm9-ab.bm9-like{ color:#ffb3cc !important; background:rgba(251,114,153,.1) !important; border-color:rgba(251,114,153,.32) !important; }
+html body .bm9-ab.bm9-like:hover{ background:rgba(251,114,153,.24) !important; border-color:rgba(251,114,153,.68) !important; color:#fff !important; }
+html body .bm9-ab.bm9-like.on{
+  color:#ff6f9c !important; background:rgba(251,114,153,.24) !important; border-color:rgba(251,114,153,.72) !important;
+  box-shadow:0 0 10px rgba(251,114,153,.24) !important;
+}
+html body .bm9-ab.bm9-plus{ color:#9fe8ff !important; background:rgba(35,173,229,.12) !important; border-color:rgba(35,173,229,.38) !important; font-size:14px !important; }
+html body .bm9-ab.bm9-plus:hover{ background:rgba(35,173,229,.3) !important; border-color:rgba(94,209,255,.72) !important; color:#fff !important; }
+
+/* 统计角标 / 失败占位 */
+html body .bm9-stat{
+  display:inline-flex !important; align-items:center !important; gap:2px !important;
+  margin-left:6px; padding:0 6px; height:17px; border-radius:6px;
+  font-size:10.5px !important; font-weight:700 !important; line-height:1 !important; vertical-align:baseline;
+  white-space:nowrap !important; color:#8fe8ff !important;
+  background:rgba(35,173,229,.12) !important; border:1px solid rgba(35,173,229,.28) !important;
+  font-variant-numeric:tabular-nums;
+}
+html body .bm9-stat.loading{ color:#a9b8d6 !important; background:rgba(255,255,255,.06) !important; border-color:rgba(255,255,255,.14) !important; }
+html body .bm9-stat.fail{ color:#ffb39f !important; background:rgba(255,120,110,.1) !important; border-color:rgba(255,120,110,.3) !important; }
+
+/* ---------- 2) 低调排序/筛选入口（隐藏式下拉，不占版面） ---------- */
+html body .bm9-bar{ display:inline-flex !important; align-items:center !important; gap:5px !important; flex:none !important; margin:0 !important; }
+html body .bm9-sf-btn{
+  height:25px !important; padding:0 8px !important; margin:0 !important; box-sizing:border-box !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:3px !important;
+  border-radius:8px !important; border:1px solid rgba(140,175,235,.24) !important;
+  background:rgba(24,33,52,.9) !important; color:#cddaf2 !important;
+  font-family:inherit !important; font-size:11px !important; font-weight:600 !important; line-height:1 !important;
+  cursor:pointer !important; white-space:nowrap !important; box-shadow:none !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body .bm9-sf-btn:hover{ background:rgba(35,173,229,.18) !important; border-color:rgba(94,209,255,.55) !important; color:#fff !important; }
+html body .bm9-sf-btn.on{
+  color:#e6f8ff !important; border-color:rgba(94,209,255,.62) !important;
+  background:linear-gradient(135deg, rgba(35,173,229,.26), rgba(99,102,241,.22)) !important;
+}
+
+#bmW9SfPop{
+  position:fixed !important; z-index:100010 !important; display:none; width:232px; box-sizing:border-box;
+  padding:9px 10px 8px; border-radius:13px;
+  background:rgba(15,21,35,.985); color:#e9f1ff;
+  border:1px solid rgba(120,170,245,.36); box-shadow:0 18px 52px rgba(0,0,0,.66);
+  font-size:12px; line-height:1.4; font-family:inherit;
+}
+#bmW9SfPop.open{ display:block; }
+#bmW9SfPop .bm9-sf-h{ display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:12px; font-weight:700; color:#e8f2ff; margin-bottom:7px; }
+#bmW9SfPop .bm9-sf-h b{ color:#8fe8ff; font-weight:700; }
+#bmW9SfPop .bm9-sf-x{ border:none; background:transparent; color:#9fb2d4; font-size:17px; line-height:1; cursor:pointer; padding:0 3px; }
+#bmW9SfPop .bm9-sf-x:hover{ color:#fff; }
+#bmW9SfPop .bm9-sf-qrow{ display:flex; align-items:center; gap:5px; margin-bottom:7px; }
+#bmW9SfPop .bm9-sf-in{
+  flex:1 1 auto; min-width:0; height:28px; padding:0 8px; box-sizing:border-box;
+  border-radius:8px; border:1px solid rgba(140,175,235,.3); background:rgba(8,13,24,.85);
+  color:#eef4ff; font-family:inherit; font-size:12px; outline:none;
+}
+#bmW9SfPop .bm9-sf-in:focus{ border-color:rgba(94,209,255,.66); }
+#bmW9SfPop .bm9-sf-qclr{
+  flex:none; height:28px; padding:0 8px; border-radius:8px; cursor:pointer; font-family:inherit; font-size:11.5px;
+  border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.07); color:#cfdbf3;
+}
+#bmW9SfPop .bm9-sf-qclr:hover{ background:rgba(255,255,255,.16); color:#fff; }
+#bmW9SfPop .bm9-sf-opts{ display:flex; flex-direction:column; gap:3px; }
+#bmW9SfPop .bm9-sf-opt{
+  display:flex; align-items:center; gap:7px; width:100%; height:29px; padding:0 8px; box-sizing:border-box;
+  border-radius:8px; border:1px solid transparent; background:rgba(255,255,255,.035); color:#dbe7ff;
+  font-family:inherit; font-size:12px; font-weight:600; text-align:left; cursor:pointer; white-space:nowrap;
+}
+#bmW9SfPop .bm9-sf-opt:hover{ background:rgba(35,173,229,.16); border-color:rgba(35,173,229,.36); color:#fff; }
+#bmW9SfPop .bm9-sf-opt.on{ background:linear-gradient(135deg, rgba(35,173,229,.3), rgba(251,114,153,.22)); border-color:rgba(94,209,255,.62); color:#fff; }
+#bmW9SfPop .bm9-sf-ico{ width:16px; flex:none; text-align:center; font-size:12px; opacity:.9; }
+#bmW9SfPop .bm9-sf-chk{ margin-left:auto; color:#8fe8ff; font-size:12px; }
+#bmW9SfPop .bm9-sf-tip{ margin-top:6px; font-size:10.5px; line-height:1.45; color:#8195ba; }
+
+/* ---------- 3) 统一加号菜单（加入喜欢 / K歌 / 屏保 / 本地歌单 / 新建） ---------- */
+#bmW9AddPop{
+  position:fixed !important; z-index:100011 !important; display:none; width:272px; max-height:min(430px, 74vh);
+  box-sizing:border-box; flex-direction:column; overflow:hidden;
+  border-radius:13px; background:rgba(15,21,35,.985); color:#e9f1ff;
+  border:1px solid rgba(120,170,245,.36); box-shadow:0 20px 56px rgba(0,0,0,.68);
+  font-size:12px; font-family:inherit;
+}
+#bmW9AddPop.open{ display:flex; }
+#bmW9AddPop .bm9-add-h{ flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 11px 6px; font-size:12.5px; font-weight:700; color:#eef5ff; }
+#bmW9AddPop .bm9-add-x{ border:none; background:transparent; color:#9fb2d4; font-size:17px; line-height:1; cursor:pointer; padding:0 3px; }
+#bmW9AddPop .bm9-add-x:hover{ color:#fff; }
+#bmW9AddPop .bm9-add-cur{ flex:none; margin:0 11px 7px; padding:6px 8px; border-radius:9px; background:rgba(35,173,229,.09); border:1px solid rgba(35,173,229,.24); min-width:0; }
+#bmW9AddPop .bm9-add-ct{ display:block; font-size:12px; font-weight:600; color:#eaf5ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bmW9AddPop .bm9-add-cu{ display:block; margin-top:2px; font-size:10.5px; color:#93a8cf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bmW9AddPop .bm9-add-list{ flex:1 1 auto; min-height:0; overflow-y:auto; padding:0 8px 9px; display:flex; flex-direction:column; gap:3px; }
+#bmW9AddPop .bm9-add-item{
+  display:flex; align-items:center; gap:8px; width:100%; min-height:38px; padding:5px 7px; box-sizing:border-box;
+  border-radius:9px; border:1px solid transparent; background:rgba(255,255,255,.035); color:#e4eeff;
+  font-family:inherit; text-align:left; cursor:pointer;
+}
+#bmW9AddPop .bm9-add-item:hover{ background:rgba(35,173,229,.17); border-color:rgba(35,173,229,.4); color:#fff; }
+#bmW9AddPop .bm9-add-ic{ flex:none; width:24px; height:24px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12); font-size:12px; }
+#bmW9AddPop .bm9-add-info{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; }
+#bmW9AddPop .bm9-add-n{ font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bmW9AddPop .bm9-add-d{ font-size:10.5px; color:#8ea2c8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bmW9AddPop .bm9-add-badge{ flex:none; font-size:10px; font-weight:700; color:#8fe8ff; background:rgba(35,173,229,.14); border:1px solid rgba(35,173,229,.3); border-radius:6px; padding:1px 5px; }
+#bmW9AddPop .bm9-add-sep{ height:1px; margin:4px 4px; background:rgba(255,255,255,.08); }
+#bmW9AddPop .bm9-add-newbox{ padding:4px 11px 10px; display:flex; flex-direction:column; gap:6px; }
+#bmW9AddPop .bm9-add-newin{
+  width:100%; height:30px; padding:0 8px; box-sizing:border-box; border-radius:8px;
+  border:1px solid rgba(94,209,255,.42); background:rgba(8,13,24,.88); color:#eef4ff;
+  font-family:inherit; font-size:12px; outline:none;
+}
+#bmW9AddPop .bm9-add-newbtns{ display:flex; gap:6px; }
+#bmW9AddPop .bm9-add-ok, #bmW9AddPop .bm9-add-cancel{
+  flex:1 1 0; height:28px; border-radius:8px; cursor:pointer; font-family:inherit; font-size:11.5px; font-weight:600;
+  border:1px solid rgba(35,173,229,.5); background:rgba(35,173,229,.2); color:#e6f8ff;
+}
+#bmW9AddPop .bm9-add-ok:hover{ background:rgba(35,173,229,.34); color:#fff; }
+#bmW9AddPop .bm9-add-cancel{ border-color:rgba(255,255,255,.16); background:rgba(255,255,255,.06); color:#cfdbf3; }
+
+/* ---------- 4) 唯一统一歌单弹层（UP 主 / 分区推荐 / 任意歌单共用同一渲染） ---------- */
+#bmW9ListPop{
+  position:fixed !important; left:50% !important; top:51% !important; transform:translate(-50%,-50%) !important;
+  width:min(960px, calc(100vw - 120px)) !important; min-width:min(660px, calc(100vw - 24px)) !important;
+  height:min(690px, calc(100vh - 130px)) !important; min-height:380px !important;
+  z-index:100002 !important; display:none; flex-direction:column; box-sizing:border-box; overflow:hidden;
+  border-radius:18px; background:rgba(14,19,32,.985); color:#eaf1ff;
+  border:1px solid rgba(120,170,245,.32); box-shadow:0 28px 90px rgba(0,0,0,.72);
+  font-family:inherit;
+}
+#bmW9ListPop.open{ display:flex; }
+#bmW9ListPop .bm9-head{
+  flex:none; display:flex; align-items:center; gap:8px; padding:13px 16px;
+  border-bottom:1px solid rgba(255,255,255,.1); background:rgba(22,30,50,.95);
+}
+#bmW9ListPop .bm9-head-main{ flex:1 1 auto; min-width:0; margin-right:4px; }
+#bmW9ListPop .bm9-title{ font-size:15px; font-weight:700; color:#f4f8ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bmW9ListPop .bm9-sub{ margin-top:3px; font-size:11.5px; color:#9fb0d4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bmW9ListPop .bm9-hbtn{
+  flex:none; height:30px; padding:0 11px; border-radius:9px; cursor:pointer; white-space:nowrap;
+  font-family:inherit; font-size:12px; font-weight:600;
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); color:#e8f0ff;
+}
+#bmW9ListPop .bm9-hbtn:hover{ background:rgba(255,255,255,.16); color:#fff; }
+#bmW9ListPop .bm9-hbtn.pri{ background:rgba(35,173,229,.24); border-color:rgba(35,173,229,.6); color:#e3f8ff; }
+#bmW9ListPop .bm9-hbtn:disabled{ opacity:.42; cursor:default; }
+#bmW9ListPop .bm9-list{ flex:1 1 auto; min-height:0; overflow-y:auto; padding:10px 14px 14px; display:flex; flex-direction:column; gap:6px; }
+#bmW9ListPop .bm9-foot{ flex:none; padding:8px 16px; font-size:11.5px; color:#93a6cf; border-top:1px solid rgba(255,255,255,.07); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bmW9ListPop .bm9-empty, #bmW9ListPop .bm9-note{ padding:14px 8px; text-align:center; font-size:12px; color:#9fb0d4; }
+#bmW9ListPop .bm9-note{ padding:8px; }
+
+/* 统一行美术（与搜索/UP 弹窗现有深色行同一视觉语言） */
+.bm9-row{
+  display:flex; align-items:center; gap:12px; width:100%; box-sizing:border-box;
+  padding:7px 10px; border-radius:11px; cursor:pointer;
+  background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.06);
+  transition:background .15s ease, border-color .15s ease;
+}
+.bm9-row:hover{ background:rgba(35,173,229,.12); border-color:rgba(35,173,229,.38); }
+.bm9-row .bm9-idx{ flex:none; width:22px; text-align:center; font-size:11.5px; color:#93a6cc; font-variant-numeric:tabular-nums; }
+.bm9-row .bm9-th{ flex:none; width:84px; height:48px; border-radius:8px; object-fit:cover; background:#1b2438; border:1px solid rgba(255,255,255,.08); display:block; }
+.bm9-row .bm9-th-ph{ display:flex; align-items:center; justify-content:center; color:#7f92b8; font-size:18px; }
+.bm9-row .bm9-info{ flex:1 1 auto; min-width:0; }
+.bm9-row .bm9-t{ font-size:13px; font-weight:600; color:#f0f5ff; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bm9-row .bm9-sub{ font-size:11.5px; color:#a3b4d8; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bm9-row .bm9-row-btn{
+  flex:none; height:28px; padding:0 11px; border-radius:8px; cursor:pointer; white-space:nowrap;
+  font-family:inherit; font-size:11.5px; font-weight:600;
+  background:rgba(251,114,153,.16); border:1px solid rgba(251,114,153,.42); color:#ffdbe8;
+}
+.bm9-row:hover .bm9-row-btn{ background:rgba(251,114,153,.28); color:#fff; }
+
+/* ---------- 5) 自定义渲染：plm 当前队列（排序/筛选激活时接管为统一全量列表） ---------- */
+html body #plMgrPop #plmQList.pm-vlist-custom{
+  display:flex !important; flex-direction:column !important; gap:6px !important;
+  flex:1 1 0px !important; min-height:160px !important; overflow-y:auto !important;
+  padding:6px 10px 12px !important; box-sizing:border-box !important;
+}
+html body #plMgrPop #plmQList.pm-vlist-custom .plm-row{ position:static !important; height:auto !important; min-height:62px !important; }
+html body .bm9-vnote{ padding:8px 10px; text-align:center; font-size:11.5px; color:#8fa3c8; }
+
+/* K歌 / 屏保自定义完整列表：沿用 kw-row 结构，仅追加统一动作簇与占位 */
+html body #kwManageSec .kw-row .bm9-actbar{ margin-left:2px; }
+html body #kwManageSec .kw-list .kw-row{ min-width:0; }
+html body #kwManageSec .kw-tab.bm9-kwbadge-on b{ color:#ffd7e6; }
+
+/* 列表空态/占位样式与现有深色玻璃风格统一 */
+html body .bm9-hidden{ display:none !important; }

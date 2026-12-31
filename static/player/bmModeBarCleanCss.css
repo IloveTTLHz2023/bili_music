@@ -1,0 +1,14 @@
+
+/* 工作负载只有两项：字幕自动生成 关 / 开；K 歌是独立动作按钮，不混进分段组样式 */
+html body #pmBar .pm-seg .pm-btn{ min-width:118px !important; font-size:12px !important; font-weight:600 !important; }
+html body #pmBar #pmOpenUnifiedKaraBtn{
+  margin-left:12px !important; height:32px !important; padding:0 14px !important; border-radius:999px !important;
+  font-size:12px !important; font-weight:700 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  background:rgba(251,114,153,.16) !important; border:1px solid rgba(251,114,153,.45) !important; color:#ffd8e6 !important;
+  cursor:pointer !important; transition:background .26s ease, border-color .26s ease, color .26s ease, box-shadow .26s ease !important;
+}
+html body #pmBar #pmOpenUnifiedKaraBtn:hover{ background:rgba(251,114,153,.28) !important; border-color:rgba(251,114,153,.75) !important; color:#fff !important; }
+html body #pmBar #pmOpenUnifiedKaraBtn.pm-ktv-on{
+  background:linear-gradient(135deg, rgba(251,114,153,.85), rgba(155,108,255,.82)) !important;
+  border-color:rgba(255,190,215,.8) !important; color:#fff !important; box-shadow:0 0 14px rgba(251,114,153,.3) !important;
+}

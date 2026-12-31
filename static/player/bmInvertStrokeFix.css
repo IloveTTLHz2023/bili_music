@@ -1,0 +1,75 @@
+
+/* ===== 反色开关 + 外描边 + 内描边（独立于反色，内外描边可同时叠加） ===== */
+#lyricList .lyric-line .ll-b{
+  -webkit-text-stroke:var(--lyr-sw,0px) var(--lyr-sc,#000) !important;
+  paint-order:stroke fill !important;
+}
+#lyricList .lyric-line .ll-b .ph-t{
+  -webkit-text-stroke:calc(var(--lyr-sw,0px) * .42) var(--lyr-sc,#000) !important;
+}
+/* 反色开启（fontInkMode=cursor）时：当前行底色与全屏/舞台底层字用 difference 填充，描边仍由外/内描边层负责 */
+body[data-font-ink="cursor"] #lyricList .lyric-line.cur .ll-b{
+  mix-blend-mode:difference !important; color:#fff !important; -webkit-text-fill-color:#fff !important;
+}
+body[data-font-ink="cursor"] #lyricList .lyric-line.cur .ll-b .ph-t,
+body[data-font-ink="cursor"] #lyricList .lyric-line.cur .ll-b .ph-b{
+  color:#fff !important; -webkit-text-fill-color:#fff !important;
+}
+body[data-font-ink="cursor"] #fxStageCur{ filter:none !important; }
+body[data-font-ink="cursor"] #fxStageBase{
+  mix-blend-mode:difference !important; color:#fff !important; -webkit-text-fill-color:#fff !important;
+}
+body[data-font-ink="cursor"] #fxStageBase .ph-t,
+body[data-font-ink="cursor"] #fxStageBase .ph-b{
+  color:#fff !important; -webkit-text-fill-color:#fff !important;
+}
+body[data-font-ink="cursor"] #ktvLayer .ktv-cur{ filter:none !important; }
+body[data-font-ink="cursor"] #ktvLayer .ktv-base{
+  mix-blend-mode:difference !important; color:#fff !important; -webkit-text-fill-color:#fff !important;
+}
+/* 内描边同构覆盖层：透明字色只画内描边，位置/字号与底字像素对齐 */
+#lyricList .lyric-line .ll-istroke,
+#fxStage .fxs-lr-istroke,
+#ktvLayer .ktv-istroke{
+  position:absolute !important; left:0 !important; right:0 !important; top:0 !important; bottom:0 !important;
+  display:block !important; visibility:visible !important; pointer-events:none !important; z-index:5 !important;
+  margin:0 !important; padding:0 !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  background:none !important; background-image:none !important; text-shadow:none !important;
+  mix-blend-mode:normal !important; filter:none !important; clip-path:none !important;
+  -webkit-text-stroke:var(--isw,0px) var(--isc,transparent) !important;
+  paint-order:fill stroke !important;
+}
+#lyricList .ll-istroke *,
+#fxStageInner *,
+#ktvInner *{
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  background:none !important; background-image:none !important; text-shadow:none !important;
+  mix-blend-mode:normal !important;
+  -webkit-text-stroke:var(--isw,0px) var(--isc,transparent) !important;
+  paint-order:fill stroke !important;
+}
+#lyricList .ll-istroke .ph-t, #fxStageInner .ph-t, #ktvInner .ph-t{
+  -webkit-text-stroke:var(--isw-p,0px) var(--isc,transparent) !important;
+}
+/* ===== 上下前后句字体粗细统一（700），以当前句大/周边句小拉开层级，平滑缩放过渡 ===== */
+#lyricList .lyric-line, #lyricList .lyric-line .ll-b, #lyricList .lyric-line .ll-f, #lyricList .lyric-line .ll-istroke{
+  font-weight:700 !important;
+  font-size:calc(13px * var(--lyr-scale,1)) !important;
+  transition:font-size .44s cubic-bezier(.22,.75,.24,1), opacity .38s ease !important;
+}
+#lyricList .lyric-line.cur, #lyricList .lyric-line.cur .ll-b, #lyricList .lyric-line.cur .ll-f, #lyricList .lyric-line.cur .ll-istroke{
+  font-size:calc(17.5px * var(--lyr-scale,1)) !important; font-weight:700 !important;
+}
+#lyricList .lyric-line .ph-t, #fxStage .fxs-lr-base .ph-t, #fxStage .fxs-lr-fill .ph-t, #fxStage .fxs-lr-istroke .ph-t{
+  font-weight:500 !important;
+}
+#fxStage #fxStageCur, #fxStage #fxStageNext, #fxStage #fxStageBase, #fxStage #fxStageFill, #fxStage #fxStageInner,
+#fxStage #fxStageBase .ph-b, #fxStage #fxStageFill .ph-b, #fxStage #fxStageInner .ph-b, #fxStage #fxStageNext .ph-b,
+#ktvLayer .ktv-base, #ktvLayer .ktv-fill, #ktvLayer .ktv-istroke, #ktvLayer .ktv-next{
+  font-weight:700 !important;
+}
+#fxStage #fxStageNext, #fxStage #fxStageNext .fxs-lr-base{
+  -webkit-text-stroke:var(--lyr-sw,0px) var(--lyr-sc,#000) !important;
+  paint-order:stroke fill !important;
+}

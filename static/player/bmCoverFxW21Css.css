@@ -1,0 +1,37 @@
+
+/* ---------- 1) 封面显示兜底 ---------- */
+/* m-cover-off 只是首页「视频封面」图层开关（mainLayers.coverOn），不能误伤共用 .cover-wrap 的 K歌/全屏/独立窗封面 */
+html body.m-cover-off #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap,
+html body.m-cover-off #mvWin #mvBody #ukCoverBox .cover-wrap.uk-disc,
+html body.m-cover-off #fxStage .fxs-cover #fxCoverWrap.cover-wrap,
+html body.m-cover-off #fxStage .fxs-cover .cover-wrap,
+html body.m-cover-off #popCoverBox.cover-wrap{
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+html body.m-cover-off #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-pulse > img#ukCoverImg,
+html body.m-cover-off #fxStage .fxs-cover .cover-wrap.m-pulse img{
+  opacity: 0 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card #coverStage.cover-stage #coverWrap.cover-wrap{ /* 保持首页原有可交互（W17） */ }
+/* 封面失败占位（用 data-URI SVG，彻底避免破图标/白块） */
+html body img.bm21-img-ph{
+  object-fit: cover !important;
+  background: linear-gradient(135deg, rgba(94,242,255,.18), rgba(251,114,153,.18)) !important;
+}
+/* 封面错误重试瞬间不显示破裂状态 */
+html body img.bm21-img-retry{ opacity: .001 !important; }
+
+/* ---------- 2) W25 动次打次：只作用内层 plain 图像与 brightness 光影（外层盒几何零改动） ---------- */
+html body #fxStage #fxCoverWrap.cover-wrap.m-plain > img.bm21-beat-img,
+html body #stage #coverStage #coverWrap.cover-wrap.m-plain > img.bm21-beat-img{
+  transform-origin: 50% 50% !important;
+}
+/* 历史旧类若残留一律清掉对首页/全屏外层盒与外延浮层的缩放位移（双保险） */
+html body.bm21-shake-on #coverStage #coverWrap.cover-wrap,
+html body.bm21-shake-on #fxStage .fxs-cover,
+html body.bm21-ringpulse #bmW18FxOverlay{
+  scale: 1 !important;
+  rotate: none !important;
+  translate: none !important;
+}

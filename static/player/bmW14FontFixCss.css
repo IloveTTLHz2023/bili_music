@@ -1,0 +1,11 @@
+
+/* 修复歌词字号不生效：原 calc(var(--lyr-main-cur) * var(--lyr-scale)) 规则在当前内核失效回退 22px；
+   这里以 --lyr-main-cur 直出内联 !important（由 JS 同步到每个行节点）；非当前行的周边字号比由 --lyr-sub-tf 缩放控制。 */
+html body #lyricBox #lyricList .lyric-line.bm-uni{
+  font-size:calc(var(--lyr-main-cur, 22px) * var(--lyr-scale, 1)) !important;
+}
+html body #lyricBox #lyricList .lyric-line.bm-uni .ll-b,
+html body #lyricBox #lyricList .lyric-line.bm-uni .ll-f,
+html body #lyricBox #lyricList .lyric-line.bm-uni .ll-istroke{
+  font-size:inherit !important;
+}

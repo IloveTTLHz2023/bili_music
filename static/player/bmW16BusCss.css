@@ -1,0 +1,8 @@
+
+/* WebGL 为主背景特效时，隐藏旧 2D 背景/环绕画布，保证画面只有一个背景特效实例 */
+html body.bm-bus-gl-master #bgFx,
+html body.bm-bus-gl-master #fxBgArtCanvas,
+html body.bm-bus-gl-master #coverFx,
+html body.bm-bus-gl-master #fxCanvas{ opacity:0 !important; }
+/* 镜像槽不拦截交互 */
+html body canvas[data-bm-bus-slot]{ pointer-events:none !important; }

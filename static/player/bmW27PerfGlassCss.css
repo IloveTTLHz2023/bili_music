@@ -1,0 +1,19 @@
+
+/* W27 DESIGN-PERF：削减叠床架屋的子级 backdrop-filter 重磨砂。
+   仅去掉已处于磨砂父容器内部的子卡/小控件重复 backdrop-filter，保留外层 .now-card / #bmW15Card 整体磨砂观感；
+   不修改任何 background / background-color / opacity / 透明度变量数值（用户透明度与卡片模糊变量均完全不动）。
+   选择器中同 ID 重复仅为压过原文件 25~26 个 #stage 堆叠出的高特异性 !important 规则（最多 27 个 ID），不扩大匹配范围。 */
+html body .now-card #lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox#lyricBox,
+html body .now-card #bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl#bmW6Ctl,
+html body .now-card #bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que#bmW6Que,
+html body .now-card #bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap#bmW22CmWrap,
+html body .now-card #bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card#bmW15Card{
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}
+html body .now-card #bmCardViewCtl,
+html body #bmW15Card#bmW15Card#bmW15Card#bmW15Card > #bmW18Tool,
+html body .now-card .cs-full{
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}

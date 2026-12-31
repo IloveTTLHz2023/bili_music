@@ -1,0 +1,133 @@
+
+/* =========================================================================
+ * W9-B：K歌歌单 / 屏保歌单 回归「有特殊功能的本地歌单」
+ * 1) 隐藏 W3 挂在左侧的整块管理区 #kwManageSec（DOM 保留，避免 W3 巡检反复重建），左侧只留原有入口；
+ * 2) 恢复原来「K歌加歌/管理」「屏保加歌/管理」入口（点开即原来的大界面 #pmScopeMgrModal）；
+ * 3) 把「一键精选生成」从显眼位置迁到 K歌/屏保歌单入口旁边并收小，可一键隐去/恢复；
+ * 4) 点选 K歌歌单 / 屏保歌单（播放范围）时切换大屏显示逻辑：屏保/默认不显示歌词，K歌显示 K歌大字；
+ * 5) 首次使用引导弹层（仅一次）；大界面内新增「自动新增 N 首（只追加不覆盖）」等扩展卡片。
+ * 只做本地歌单式增删改查（/api/playmodes/* 既有接口），绝不改后端工作模式 / 字幕开关。
+ * ========================================================================= */
+
+/* ---------- 1) 去掉难看且占空间的左侧挂件 ---------- */
+html body .sidebar .side-sec#kwManageSec,
+html body #kwManageSec#kwManageSec{
+  display:none !important;
+  margin:0 !important; padding:0 !important; border:0 !important; height:0 !important; overflow:hidden !important;
+}
+
+/* ---------- 2) 恢复原来的大界面入口（W3 曾把 #pmScopeToolRow 隐藏） ---------- */
+html body .sidebar #modeList + #pmScopeToolRow#pmScopeToolRow,
+html body #pmScopeToolRow#pmScopeToolRow{
+  display:flex !important; gap:6px; margin-top:6px !important; padding:0 2px !important; flex-wrap:wrap;
+}
+html body #pmScopeToolRow#pmScopeToolRow .pst-btn{
+  flex:1 1 0; min-width:0; font-size:11px; padding:5px 4px; border-radius:8px; cursor:pointer;
+  color:#cfe4ff; background:rgba(91,209,255,.08); border:1px solid rgba(91,209,255,.2); white-space:nowrap; transition:.15s;
+}
+html body #pmScopeToolRow#pmScopeToolRow .pst-btn:hover{ background:rgba(91,209,255,.2); color:#fff; border-color:rgba(91,209,255,.42); }
+
+/* ---------- 3) 「一键精选生成」迁到歌单入口旁，收小、变低调，可隐去 ---------- */
+html body .sidebar #bmW2BuildDock#bmW2BuildDock{
+  display:flex !important; align-items:center; gap:6px;
+  padding:0 2px 4px !important; margin-top:2px !important; box-sizing:border-box;
+}
+html body .sidebar #bmW2BuildDock#bmW2BuildDock #pmBuildBtn.pm-build-btn{
+  flex:1 1 auto; width:auto !important; min-width:0; height:27px !important; padding:0 8px !important;
+  border-radius:8px !important; display:inline-flex !important; align-items:center; justify-content:center; gap:4px;
+  font-size:11.5px !important; font-weight:600 !important; box-sizing:border-box;
+  background:rgba(255,255,255,.055) !important; border:1px solid rgba(255,255,255,.13) !important;
+  color:#cfdcf3 !important; box-shadow:none !important; opacity:.94;
+  filter:none !important; transform:none !important;
+}
+html body .sidebar #bmW2BuildDock#bmW2BuildDock #pmBuildBtn.pm-build-btn:hover{
+  background:rgba(94,242,255,.14) !important; border-color:rgba(94,242,255,.42) !important; color:#fff !important;
+}
+html body .sidebar #bmW2BuildDock#bmW2BuildDock #kwBuildHideBtn{
+  flex:none; height:26px; padding:0 8px; border-radius:8px; border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.035); color:#8fa3c8; font-family:inherit; font-size:11px; font-weight:600;
+  cursor:pointer; white-space:nowrap; line-height:24px;
+}
+html body .sidebar #bmW2BuildDock#bmW2BuildDock #kwBuildHideBtn:hover{ color:#dbe7ff; border-color:rgba(255,255,255,.24); background:rgba(255,255,255,.08); }
+
+/* 隐去状态：只留一个很小的「＋ 精选」恢复钮 */
+html body.kw-build-hidden .sidebar #bmW2BuildDock#bmW2BuildDock{ justify-content:flex-end !important; padding-bottom:2px !important; }
+html body.kw-build-hidden .sidebar #bmW2BuildDock#bmW2BuildDock #pmBuildBtn{ display:none !important; }
+html body.kw-build-hidden .sidebar #bmW2BuildDock#bmW2BuildDock #kwBuildHideBtn{
+  height:22px; line-height:20px; font-size:10.5px; padding:0 7px; opacity:.78;
+}
+
+/* 恢复入口所在播放范围区的小提示 */
+html body .sidebar #pmScopeToolRow#pmScopeToolRow .pst-btn.kw-hl-on{ box-shadow:0 0 0 2px rgba(94,242,255,.48) inset; }
+
+/* ---------- 4) 点选歌单切换大屏显示逻辑：屏保/默认不显示歌词，K歌显示 K歌大字 ---------- */
+/* 屏保歌单 / 默认：大屏（全屏舞台、MV/K歌窗）不显示程序歌词，只留画面与特效 */
+html body.kw-big-wall #fxStage .fxs-text,
+html body.kw-big-wall #fxStage #fxStageText{ opacity:0 !important; visibility:hidden !important; pointer-events:none !important; }
+html body.kw-big-wall #mvWin #ktvLayer{ opacity:0 !important; visibility:hidden !important; }
+/* K歌歌单：大屏显示 K歌大字（即使此前被模式/屏保隐藏歌词也恢复显示，并放大当前句与下一句） */
+html body.kw-big-kara #fxStage.on #fxStageText.pm-lyrics-off,
+html body.kw-big-kara #fxStage.on.pm-lyrics-off #fxStageText{
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+}
+html body.kw-big-kara #fxStage.on:not(.fxs-lyrics-off) #fxStageText{
+  opacity:1 !important; visibility:visible !important; transform:translateX(-50%) scale(1.14) !important;
+  transform-origin:center bottom !important;
+}
+html body.kw-big-kara #mvWin:not(.hidden) #ktvLayer{ opacity:1 !important; visibility:visible !important; }
+html body.kw-big-kara #mvWin:not(.hidden) #ktvLayer .ktv-cur{ transform:scale(1.12); transform-origin:center bottom; }
+
+/* ---------- 5) 大界面扩展卡片（自动新增 / 子集自动同步 / 永久保存说明） ---------- */
+html body #pmScopeMgrModal .kwx-card{
+  background:linear-gradient(135deg, rgba(94,242,255,.075), rgba(251,114,153,.06));
+  border:1px solid rgba(94,242,255,.24); border-radius:14px; padding:11px 14px;
+  display:flex; flex-direction:column; gap:8px; flex:none;
+  transition:box-shadow .25s ease, border-color .25s ease;
+}
+html body #pmScopeMgrModal .kwx-card.kwx-hl{ box-shadow:0 0 0 2px rgba(94,242,255,.55), 0 0 26px rgba(94,242,255,.22); border-color:rgba(94,242,255,.7); }
+html body #pmScopeMgrModal .kwx-card .kwx-title{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; font-weight:800; color:#eaf6ff;
+}
+html body #pmScopeMgrModal .kwx-card .kwx-title .kwx-sub{ font-size:10.5px; font-weight:500; color:#8fd7ee; }
+html body #pmScopeMgrModal .kwx-card .kwx-note{ font-size:11px; line-height:1.55; color:#9eb4d8; }
+html body #pmScopeMgrModal .kwx-card .kwx-note b{ color:#bfe8ff; }
+html body #pmScopeMgrModal .kwx-card .kwx-row{ display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; }
+html body #pmScopeMgrModal .kwx-card .kwx-row.kwx-sub{ padding-top:6px; border-top:1px dashed rgba(255,255,255,.1); }
+html body #pmScopeMgrModal .kwx-card .kwx-lab{ display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#dbe7fb; cursor:pointer; }
+html body #pmScopeMgrModal .kwx-card .kwx-lab input[type="checkbox"]{ accent-color:#5bd1ff; cursor:pointer; }
+html body #pmScopeMgrModal .kwx-card .kwx-num{
+  width:58px; height:26px; padding:0 6px; box-sizing:border-box; border-radius:8px;
+  background:rgba(10,15,26,.85); border:1px solid rgba(255,255,255,.18); color:#fff; font-size:12px; outline:none;
+}
+html body #pmScopeMgrModal .kwx-card .kwx-num:focus{ border-color:rgba(91,209,255,.6); }
+html body #pmScopeMgrModal .kwx-card .kwx-hint{ font-size:10.5px; color:#8fa8d4; line-height:1.5; flex:1 1 100%; }
+html body #pmScopeMgrModal .kwx-card .kwx-msg{ font-size:11.5px; line-height:1.45; color:#7ef0bc; min-height:16px; flex:1 1 100%; word-break:break-word; }
+html body #pmScopeMgrModal .kwx-card .kwx-msg.err{ color:#ff9ea6; }
+html body #pmScopeMgrModal #kwxAutoAdd.pmm-btn, html body #pmScopeMgrModal #kwxOneClick.pmm-btn{ padding:6px 12px; font-size:12px; }
+
+/* ---------- 6) 首次使用一次性引导弹层 ---------- */
+html body #kwRedoGuide{
+  position:fixed; inset:0; z-index:2800; display:none; align-items:center; justify-content:center;
+  background:rgba(4,7,14,.6); backdrop-filter:blur(5px);
+}
+html body #kwRedoGuide.on{ display:flex; animation:bmMenuPopIn .2s ease-out; }
+html body #kwRedoGuide .kwg-card{
+  width:min(520px, 92vw); box-sizing:border-box; padding:20px 22px 16px; border-radius:18px;
+  background:linear-gradient(160deg,#111a2c,#0d1322); border:1px solid rgba(94,242,255,.32);
+  box-shadow:0 28px 80px rgba(0,0,0,.68), 0 0 0 1px rgba(251,114,153,.1); color:#eaf1ff;
+}
+html body #kwRedoGuide .kwg-title{ font-size:15.5px; font-weight:800; color:#fff; margin-bottom:10px; }
+html body #kwRedoGuide .kwg-body p{ margin:0 0 8px; font-size:12.5px; line-height:1.65; color:#c6d4ee; }
+html body #kwRedoGuide .kwg-body b{ color:#bfe8ff; }
+html body #kwRedoGuide .kwg-acts{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+html body #kwRedoGuide .kwg-btn{
+  padding:8px 16px; border-radius:10px; font-family:inherit; font-size:12.5px; font-weight:700; cursor:pointer;
+  background:rgba(255,255,255,.08); color:#e8f0ff; border:1px solid rgba(255,255,255,.14);
+}
+html body #kwRedoGuide .kwg-btn:hover{ background:rgba(255,255,255,.16); }
+html body #kwRedoGuide .kwg-btn.primary{ background:linear-gradient(135deg,#fb7299,#ff9f76); color:#fff; border-color:transparent; }
+html body #kwRedoGuide .kwg-tip{ margin-top:10px; font-size:10.5px; color:#7f93b8; }
+html body #kwRedoGuide .kwg-x{
+  float:right; border:none; background:rgba(255,255,255,.07); color:#dfe8fa; width:26px; height:26px;
+  border-radius:8px; cursor:pointer; font-size:15px; line-height:24px; padding:0; margin:-6px -6px 0 0;
+}

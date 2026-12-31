@@ -1,0 +1,191 @@
+
+/* ===== W22-1) 5 页签条 ===== */
+html body #bmW10SetPanel.w22-set .w18-tabs{ flex-wrap:wrap !important; row-gap:6px !important; gap:5px !important; padding:9px 12px 0 !important; }
+html body #bmW10SetPanel.w22-set .w18-tab{ padding:0 13px !important; }
+html body #bmW10SetPanel.w22-set .w18-panes{ gap:0 !important; }
+
+/* ===== W22-2) 长标签 + 右对齐入口按钮通用行 ===== */
+html body #bmW10SetPanel .w22-row{
+  display:flex !important; align-items:center !important; gap:7px !important;
+  min-height:30px !important; margin:4px 0 0 !important; font-size:12px !important; color:#c9d5eb !important; min-width:0 !important;
+}
+html body #bmW10SetPanel .w22-row > span{
+  flex:0 1 auto !important; min-width:0 !important; color:#9fb0cc !important; font-size:12px !important;
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+}
+html body #bmW10SetPanel .w22-row > .w22-go{ margin-left:auto !important; flex:0 0 auto !important; }
+html body #bmW10SetPanel .w22-row > .w18-btns{ margin-left:auto !important; flex:none !important; }
+html body #bmW10SetPanel .w22-row > .w18-seg{ margin-left:auto !important; }
+
+/* ===== W22-3) 画面页：单一 fx 宿主 + 主题背景行 ===== */
+html body #bmW10SetPanel #bmW18SetFx{ display:block !important; min-width:0 !important; margin-top:8px !important; }
+html body #bmW10SetPanel #bmW18SetFx > #bmW18FxBody{ padding:0 !important; overflow:visible !important; flex:none !important; max-height:none !important; min-height:0 !important; }
+html body #bmW10SetPanel .w22-mirror-auto{ display:none !important; }
+html body #bmW10SetPanel #w22CardTheme .look-row{
+  display:flex !important; align-items:center !important; justify-content:flex-start !important; gap:8px !important;
+  padding:0 !important; min-height:30px !important; margin:4px 0 0 !important; border-bottom:none !important;
+}
+html body #bmW10SetPanel #w22CardTheme .look-row > span{
+  flex:0 0 96px !important; width:96px !important; color:#9fb0cc !important; font-size:12px !important;
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+}
+html body #bmW10SetPanel #w22CardTheme .look-row > select{
+  flex:1 1 auto !important; min-width:0 !important; max-width:220px !important; height:28px !important; padding:0 6px !important;
+  border-radius:8px !important; border:1px solid rgba(126,215,255,.28) !important; background:rgba(7,11,20,.94) !important;
+  color:#eaf3ff !important; font-family:inherit !important; font-size:12px !important; outline:none !important; cursor:pointer !important;
+}
+html body #bmW10SetPanel #w22CardTheme .look-row > input[type="range"]{
+  flex:1 1 80px !important; min-width:60px !important; max-width:220px !important; height:18px !important;
+  accent-color:#5ef2ff !important; cursor:pointer !important; margin:0 !important;
+}
+html body #bmW10SetPanel #w22CardTheme .look-row > b{
+  flex:0 0 40px !important; text-align:right !important; color:#8ff4ff !important; font-size:12px !important; font-variant-numeric:tabular-nums !important;
+}
+html body #bmW10SetPanel #w22CardTheme #valBgBlur::after{ content:' px' !important; opacity:.72 !important; }
+
+/* ===== W22-4) 二级浮窗内隐藏与一级重复的档位/开关行 ===== */
+html body #bmW14L2 #bmPhTierCard{ display:none !important; }
+html body #bmW14L2 .bm-ph-item[data-bm-ph-row="uiTrans"],
+html body #bmW14L2 .bm-ph-item[data-bm-ph-row="anim"],
+html body #bmW14L2 .bm-ph-item[data-bm-ph-row="homeFx"],
+html body #bmW14L2 .bm-ph-item[data-bm-ph-row="stageFx"],
+html body #bmW14L2 .bm-ph-item[data-bm-ph-row="lyricAnim"],
+html body #bmW14L2 .bm-ph-item[data-bm-ph-row="guardOn"],
+html body #bmW14L2 .bm-ph-item[data-bm-ph-row="autoAlign"]{ display:none !important; }
+
+/* ===== W22-5) 路由聚焦提示 ===== */
+html body #bmW10SetPanel .w22-focus{ box-shadow:0 0 0 2px rgba(94,242,255,.72), 0 0 20px rgba(94,242,255,.32) !important; border-radius:12px !important; transition:box-shadow .22s ease !important; }
+
+/* ===== W22-6) 窄面板 ===== */
+html body #bmW10SetPanel.bm-w19-narrow .w22-row,
+html body #bmW10SetPanel.bm-w19-narrow #w22CardTheme .look-row{ flex-wrap:wrap !important; row-gap:4px !important; }
+html body #bmW10SetPanel.bm-w19-narrow .w22-row > span,
+html body #bmW10SetPanel.bm-w19-narrow #w22CardTheme .look-row > span{
+  flex:0 1 auto !important; width:auto !important; min-width:0 !important; white-space:normal !important;
+  overflow:visible !important; text-overflow:clip !important; line-height:1.35 !important;
+}
+html body #bmW10SetPanel.bm-w19-narrow .w22-row > .w22-go,
+html body #bmW10SetPanel.bm-w19-narrow .w22-row > .w18-btns,
+html body #bmW10SetPanel.bm-w19-narrow .w22-row > .w18-seg{ margin-left:0 !important; }
+html body #bmW10SetPanel.bm-w19-narrow .w22-row > .w18-btns{ flex-wrap:wrap !important; }
+html body #bmW10SetPanel.bm-w19-narrow #w22CardTheme .look-row > select,
+html body #bmW10SetPanel.bm-w19-narrow #w22CardTheme .look-row > input[type="range"]{ max-width:none !important; flex:1 1 120px !important; }
+
+/* ===================== W25-UI 设置重分类与内嵌子分类样式 ===================== */
+html body #bmW10SetPanel.bm25-set .w18-panes{ padding:10px 12px 14px !important; overflow-y:auto !important; }
+html body #bmW10SetPanel.bm25-set .w18-grid2{ display:grid !important; grid-template-columns:repeat(2, minmax(0, 1fr)) !important; gap:10px !important; }
+html body #bmW10SetPanel.bm25-set .w18-card{ min-width:0 !important; box-sizing:border-box !important; }
+html body #bmW10SetPanel.bm25-set details.bm25-more{
+  margin:8px 0 0 !important; padding:5px 9px 7px !important; border:1px solid rgba(126,175,235,.2) !important;
+  border-radius:9px !important; background:rgba(255,255,255,.025) !important;
+}
+html body #bmW10SetPanel.bm25-set details.bm25-more > summary{
+  cursor:pointer !important; font-size:12px !important; font-weight:600 !important; color:#b9d8ff !important;
+  line-height:22px !important; user-select:none !important; list-style-position:inside !important; outline:none !important;
+}
+html body #bmW10SetPanel.bm25-set .bm25-l2-chips{ display:flex; flex-wrap:wrap; gap:5px; margin:6px 0 4px; }
+html body #bmW10SetPanel.bm25-set .bm25-l2-chip{ height:26px !important; padding:0 9px !important; font-size:11.5px !important; }
+html body #bmW10SetPanel.bm25-set .bm25-l2-chip.on{ border-color:#5ef2ff !important; background:rgba(35,173,229,.26) !important; color:#fff !important; }
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount{
+  margin-top:8px; padding:8px 10px; border:1px solid rgba(126,175,235,.22); border-radius:10px;
+  background:rgba(8,14,26,.5); color:#dce9fb; max-height:460px; overflow-y:auto; overflow-x:hidden;
+}
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount:empty{ display:none !important; }
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount #bmW10PerfHost,
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount .w14-dock{
+  display:flex !important; flex-direction:column !important; gap:8px !important; width:100% !important; max-width:100% !important;
+}
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount .look-row,
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount .bm-ph-card,
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount .ss-card,
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount .ink-mode-card,
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount .bm-ph-group{
+  background:rgba(255,255,255,.035) !important; color:#dce9fb !important; border-radius:8px !important;
+  padding:8px 10px !important; margin:0 !important; border:1px solid rgba(126,175,235,.12) !important;
+}
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount .set-sec-t{ color:#b9d8ff !important; font-size:12px !important; margin:4px 0 0 !important; }
+html body #bmW10SetPanel.bm25-set .bm25-inline-mount .bm-w2-sec-t{ display:none !important; }
+html body #bmW10SetPanel.bm25-set .bm25-inline-perf .bm-ph-item[data-bm-ph-row="uiTrans"],
+html body #bmW10SetPanel.bm25-set .bm25-inline-perf .bm-ph-item[data-bm-ph-row="anim"],
+html body #bmW10SetPanel.bm25-set .bm25-inline-perf .bm-ph-item[data-bm-ph-row="homeFx"],
+html body #bmW10SetPanel.bm25-set .bm25-inline-perf .bm-ph-item[data-bm-ph-row="stageFx"],
+html body #bmW10SetPanel.bm25-set .bm25-inline-perf .bm-ph-item[data-bm-ph-row="lyricAnim"],
+html body #bmW10SetPanel.bm25-set .bm25-inline-perf .bm-ph-item[data-bm-ph-row="guardOn"],
+html body #bmW10SetPanel.bm25-set .bm25-inline-perf .bm-ph-item[data-bm-ph-row="autoAlign"]{ display:none !important; }
+
+/* 统一字体宽卡 */
+html body #bm25-font-unified-card{ font-size:12px; color:#dce9fb; }
+html body #bm25-font-unified-card .bm25-font-top{ display:flex; flex-wrap:wrap; gap:8px 18px; padding:6px 0 8px; border-bottom:1px solid rgba(126,175,235,.2); }
+html body #bm25-font-unified-card .bm25-ftop-item{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+html body #bm25-font-unified-card .bm25-fchk{ display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:#cfe0f7; user-select:none; }
+html body #bm25-font-unified-card select{ height:26px; border-radius:7px; border:1px solid rgba(126,215,255,.28); background:#0a1222; color:#eaf3ff; font-size:11.5px; padding:0 5px; max-width:100%; }
+html body #bm25-font-unified-card input[type=range]{ accent-color:#5ef2ff; min-width:0; width:100%; margin:0; height:18px; }
+html body #bm25-font-unified-card input[type=color]{ width:26px; height:22px; padding:0; border:1px solid rgba(140,190,255,.3); border-radius:5px; background:none; cursor:pointer; flex:none; }
+html body #bm25-font-unified-card input[type=range]:disabled{ opacity:.38; cursor:default; }
+html body #bm25-font-unified-card select:disabled{ opacity:.55; }
+html body #bm25-font-unified-card .bm25-fg-scl{ width:120px; }
+html body #bm25-font-unified-card .bm25-fval{ color:#8fe8ff; font-variant-numeric:tabular-nums; font-size:11px; min-width:34px; text-align:right; }
+html body #bm25-font-unified-card .bm25-font-row{
+  display:grid; grid-template-columns:90px minmax(96px,.9fr) minmax(135px,1.15fr) minmax(150px,1.25fr);
+  gap:8px; align-items:center; padding:6px 0; border-bottom:1px dashed rgba(126,175,235,.12);
+}
+html body #bm25-font-unified-card .bm25-font-head{ font-size:11px; font-weight:700; color:#9fb8d8; padding:8px 0 4px; border-bottom:1px solid rgba(126,175,235,.18); }
+html body #bm25-font-unified-card .bm25-fscene{ font-weight:700; color:#e6f2ff; font-size:12px; }
+html body #bm25-font-unified-card .bm25-sz-box{ display:flex; align-items:center; gap:6px; }
+html body #bm25-font-unified-card .bm25-sw-box{ display:flex; align-items:center; gap:5px; }
+html body #bm25-font-unified-card .bm25-swv{ color:#8fb8d8; font-size:10.5px; min-width:28px; text-align:right; font-weight:500; }
+html body #bm25-font-unified-card .bm25-fnote{ font-size:10.5px; color:#9fb4d4; line-height:1.4; }
+html body #bm25-font-unified-card .bm25-fsub{ font-size:10px; color:#8aa2c4; margin-top:2px; line-height:1.35; }
+html body #bmW10SetPanel.bm-w19-narrow #bm25-font-unified-card .bm25-font-row{ grid-template-columns:1fr 1fr; }
+html body #bmW10SetPanel.bm25-set .bm25-cache-grid{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px 10px; margin-top:4px; }
+html body #bmW10SetPanel.bm25-set .bm25-cache-item{ display:flex; flex-direction:column; gap:3px; font-size:11px; color:#a9c3e4; min-width:0; }
+html body #bmW10SetPanel.bm25-set .bm25-cache-item select{
+  height:28px; border-radius:7px; border:1px solid rgba(126,215,255,.28); background:#0a1222; color:#eaf3ff; font-size:12px; padding:0 6px; width:100%;
+}
+html body #bmW10SetPanel.bm25-set .bm25-pb-lb{ font-size:11.5px; color:#a9c3e4; margin-top:6px; }
+html body #bmW10SetPanel.bm25-set .bm25-pb-items-box{ display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:4px; }
+html body #bmW10SetPanel.bm25-set .bm25-pb-it{ display:inline-flex; align-items:center; gap:4px; font-size:11px; color:#cfe0f7; cursor:pointer; user-select:none; background:rgba(255,255,255,.04); padding:2px 6px; border-radius:6px; }
+html body #bmW10SetPanel.bm25-set .bm25-pb-it input{ accent-color:#5ef2ff; margin:0; }
+html body #bmW10SetPanel.bm25-set .w18-switches{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px 10px; }
+
+/* ===================== W26-UIX 设置消歧、归位与内嵌当前曲歌词预览 ===================== */
+html body #bmW10SetPanel .bm26-xspace-hide{ display:none !important; }
+html body #bmW10SetPanel .bm26-scope-pill{
+  display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px;
+  font-size:10.5px; font-weight:600; line-height:16px; vertical-align:middle;
+  color:#9be9ff; background:rgba(35,173,229,.16); border:1px solid rgba(94,214,255,.34);
+}
+html body #bmW10SetPanel .bm26-scope-pill.home{ color:#c8f7d9; background:rgba(61,220,151,.13); border-color:rgba(61,220,151,.32); }
+html body #bmW10SetPanel details.bm25-more.bm26-page-fold{ margin:10px 0 0 !important; }
+html body #bmW10SetPanel #w22CardTheme .bm25-skin-grid2{
+  display:grid !important; grid-template-columns:repeat(2, minmax(0, 1fr)) !important; gap:0 16px !important;
+}
+html body #bmW10SetPanel #bmW25UiSkinHostFx .bm25-skin-grid2 .w24s-row > span{ flex:0 0 78px !important; font-size:11.5px !important; }
+html body #bmW10SetPanel #bmW25UiSkinHostFx .bm25-skin-grid2 .w24s-row{ gap:6px !important; }
+html body #bmW10SetPanel #bmW25UiSkinHostFx .bm25-skin-grid2 .w24s-row b{ flex:0 0 38px !important; }
+html body #bmW10SetPanel #bmW26UiGenInlineBtn{ width:100% !important; min-height:32px !important; height:32px !important; font-weight:700 !important; margin:4px 0 6px !important; }
+html body #bmW10SetPanel #bmW26UiGenInlineBtn.bm26-busy{ background:rgba(35,173,229,.24) !important; border-color:rgba(94,214,255,.55) !important; }
+html body #bmW10SetPanel #bmW26UiGenStateLine{
+  font-size:11px; color:#a9c8ea; line-height:1.45; margin:0 0 6px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+html body #bmW10SetPanel #bmW26LyricPreviewBox{
+  border:1px solid rgba(126,185,245,.26); border-radius:10px;
+  background:rgba(6,12,24,.55); overflow:hidden;
+}
+html body #bmW10SetPanel #bmW26LyricPreviewBox .bm26-lp-head{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:5px 9px; border-bottom:1px solid rgba(126,185,245,.16); font-size:11.5px; color:#d8ecff;
+}
+html body #bmW10SetPanel #bmW26UiLyricPreviewStatus{ font-size:10.5px; color:#8fd8ff; font-weight:500; white-space:nowrap; }
+html body #bmW10SetPanel #bmW26UiLyricPreviewList{
+  max-height:146px; min-height:84px; overflow-y:auto; overflow-x:hidden;
+  padding:5px 9px; font-family:Consolas, "Cascadia Mono", "Microsoft YaHei", monospace;
+  font-size:11.5px; line-height:1.55; color:#e5f1ff; user-select:text; -webkit-user-select:text;
+}
+html body #bmW10SetPanel #bmW26UiLyricPreviewList .bm26-lp-row{ display:flex; gap:9px; align-items:baseline; padding:1px 0; }
+html body #bmW10SetPanel #bmW26UiLyricPreviewList .bm26-lp-t{ flex:none; min-width:62px; color:#7fd8ff; font-variant-numeric:tabular-nums; }
+html body #bmW10SetPanel #bmW26UiLyricPreviewList .bm26-lp-x{ flex:1 1 auto; min-width:0; word-break:break-all; color:#eef6ff; }
+html body #bmW10SetPanel #bmW26UiLyricPreviewList .bm26-lp-empty{ color:#8ea8cc; font-size:11.5px; line-height:1.6; padding:6px 2px; }
+html body #bmW10SetPanel .bm26-mini-rng{ flex:1 1 auto; min-width:40px; accent-color:#5ef2ff; }
+html body #bmW10SetPanel .bm26-inline-note{ font-size:11px; color:#8ea8cc; line-height:1.5; margin-top:5px; }

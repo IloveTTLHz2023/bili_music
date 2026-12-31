@@ -1,0 +1,19 @@
+
+html body #plMgrPop #plmQList.pm-virt{
+  display:block !important; position:relative !important; overflow-y:auto !important;
+  contain:layout paint style !important; min-height:220px; box-sizing:border-box;
+}
+html body #plMgrPop #plmQList .pm-vinner{ position:relative !important; width:100% !important; }
+html body #plMgrPop #plmQList .plm-row.pm-vrow{
+  position:absolute !important; left:0 !important; right:0 !important; margin:0 !important;
+  height:64px !important; min-height:64px !important; max-height:64px !important; box-sizing:border-box !important;
+  display:flex !important; align-items:center !important; gap:10px !important; padding:6px 10px !important;
+}
+html body #plMgrPop .plm-thumb.pm-vth{
+  width:46px !important; height:46px !important; min-width:46px !important; max-width:46px !important;
+  height:46px !important; border-radius:9px !important; object-fit:cover !important; flex:none !important; display:block !important;
+}
+html body #plMgrPop .plm-row.pm-vrow .plm-info{ flex:1 1 auto !important; min-width:0 !important; overflow:hidden !important; }
+html body #plMgrPop .plm-row.pm-vrow .plm-t{ white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+html body #plMgrPop .plm-row.pm-vrow .plm-acts{ flex:none !important; display:flex !important; gap:4px !important; align-items:center !important; }
+html body #plMgrPop .pm-vstats{ display:flex !important; flex-wrap:nowrap !important; gap:8px !important; font-size:10.5px !important; color:#8fa6cc !important; margin-top:2px !important; white-space:nowrap !important; overflow:hidden !important; }

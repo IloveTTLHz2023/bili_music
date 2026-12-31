@@ -1,0 +1,34 @@
+
+/* ===== bmS2 Phase 2: 收口样式（全部限定 html body ... 作用域；只隐藏重复壳 / 只给新迁入条目补排版，不改旧模板） ===== */
+
+/* 播放与声音偏好：Phase 2 新迁入的真实控件（底栏按钮显隐列表）与通用行在 .bmS2-slot 内的排版 */
+html body #bmS2Root .bmS2-slot > .w18-row{ margin:0 !important; width:100% !important; display:flex !important; align-items:center !important; gap:8px !important; padding:0 !important; flex-wrap:wrap !important; }
+html body #bmS2Root .bmS2-slot > .w18-row > span:first-child{ flex:0 0 auto !important; font-size:11.5px !important; color:#b9c9e4 !important; min-width:72px !important; }
+html body #bmS2Root .bmS2-slot > .bmS2P2-pbwrap{ display:flex !important; flex-direction:column !important; gap:4px !important; width:100% !important; min-width:0 !important; }
+html body #bmS2Root .bmS2-slot .bm25-pb-lb{ font-size:11px !important; color:#93a8ca !important; line-height:1.5 !important; margin:0 !important; }
+html body #bmS2Root .bmS2-slot .bm25-pb-items-box{ display:flex !important; flex-wrap:wrap !important; gap:5px 8px !important; margin:0 !important; }
+html body #bmS2Root .bmS2-slot .bm25-pb-it{
+  display:inline-flex !important; align-items:center !important; gap:4px !important; font-size:11px !important; line-height:1.5 !important;
+  color:#dbe9ff !important; cursor:pointer !important; user-select:none !important;
+  background:rgba(255,255,255,.055) !important; border:1px solid rgba(255,255,255,.1) !important; padding:2px 7px !important; border-radius:999px !important;
+}
+html body #bmS2Root .bmS2-slot .bm25-pb-it input{ accent-color:#5ef2ff !important; margin:0 !important; }
+html body #bmS2Root .bmS2-item[data-bm-s2-moved="1"]{ border-style:dashed !important; }
+
+/* 重复壳统一隐藏（节点保留、事件与 W2 状态镜像照旧写入） */
+html body #bmS2Root .bm26-xspace-hide{ display:none !important; }
+html body #bmW10SetPanel #bmS2PerfHost #bmPhRoot .bm-ph-group{ display:none !important; }
+html body #bmW10SetPanel #bmS2PerfHost #bmPhRoot .bm-ph-group [data-bm-ph-item="mediaCache"],
+html body #bmW10SetPanel #bmS2PerfHost #bmPhRoot .bm-ph-group [data-bm-ph-item="subAuto"],
+html body #bmW10SetPanel #bmS2PerfHost #bmPhRoot .bm-ph-group [data-bm-ph-item="asrAhead"]{ display:none !important; }
+
+/* 控制台工具栏（旧监控卡内，已随旧监控台退役，仅留兼容选择器）：名称 / 预设统一为控制台 */
+html body #bmW15Card #bmW18Tool .bmS2P2-mongrp{ display:inline-flex !important; align-items:center !important; gap:5px !important; flex-wrap:nowrap !important; }
+html body #bmW15Card #bmW18Tool .bmS2P2-mongrp .bmS2P2-moninp{
+  height:24px !important; min-width:0 !important; width:86px !important; padding:0 6px !important; border-radius:6px !important;
+  border:1px solid rgba(130,180,240,.32) !important; background:rgba(9,15,28,.9) !important; color:#eaf4ff !important;
+  font-family:inherit !important; font-size:11px !important; line-height:22px !important; outline:none !important;
+}
+html body #bmW15Card #bmW18Tool .bmS2P2-mongrp select.bmS2P2-moninp{ width:82px !important; }
+html body #bmW15Card #bmW18Tool .bmS2P2-mongrp .bmS2P2-moninp:focus{ border-color:#5ef2ff !important; }
+html body #bmW15Card #bmW18Tool .bmS2P2-mongrp #bmS2P2MonConsole{ white-space:nowrap !important; }

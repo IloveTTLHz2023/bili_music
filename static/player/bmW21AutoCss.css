@@ -1,0 +1,118 @@
+
+/* ===================== 0) 统一动效令牌（复用 W19 / W14-M；off / reduced 合规） ===================== */
+html body{
+  --w21-dur: var(--bm-dur-base, 240ms);
+  --w21-slow: var(--bm-dur-slow, 360ms);
+  --w21-ease: var(--bm-ease, cubic-bezier(.22,.72,.24,1));
+}
+html body.bm-mo-off, html body[data-bm-motion="off"]{ --w21-dur: 0ms; --w21-slow: 0ms; }
+
+/* ===================== 1) 防闪烁：压掉 W15-E 自动切换时的硬闪动画 ===================== */
+/* 1.1 整层画布 opacity .32 + scale .972 的“闪一下”→ 去掉；显隐交回 W19 的 opacity 过渡 */
+html body #fxStage#fxStage#fxStage.bm-w15e-fx-swap #fxCanvas,
+html body #fxStage#fxStage#fxStage.bm-w15e-fx-swap #fxBgArtCanvas,
+html body #fxStage#fxStage#fxStage.bm-w15e-fx-swap #w2FxCanvas,
+html body #fxStage#fxStage#fxStage.bm-w15e-fx-swap #bmGlVizCanvas{
+  animation: none !important;
+}
+/* 1.2 歌词换句 10px 位移 + 0.12 透明闪入 → 去掉（保留 W19 的 240ms 淡入淡出） */
+html body #fxStage#fxStage#fxStage.bm-w15e-lyr-swap:not(.fxs-lyrics-off) .fxs-text{
+  animation: none !important;
+}
+/* 1.3 封面切换从 0.18 透明度闪出 → 去掉（位置/尺寸仍走 W19 统一缓动） */
+html body #fxStage#fxStage#fxStage .fxs-cover.bm-w15e-cv-anim .cover-wrap{
+  animation: none !important;
+}
+/* 1.4 自动方案提交瞬间“吸附”：不做 v1 → W21 两段滑动（仅 140ms 短窗） */
+html body.bm-w21-snap #fxStage .fxs-cover,
+html body.bm-w21-snap #fxStage .fxs-cover .cover-wrap,
+html body.bm-w21-snap #fxStage #bm16FsCoverWrap,
+html body.bm-w21-snap #fxStage #fxCoverWrap.cover-wrap{
+  transition: none !important;
+}
+/* 1.5 舞台背景层显隐过渡与 W19 同令牌、更高优先级（避免瞬时 display/visibility 切换） */
+html body #fxStage#fxStage#fxStage#fxStage #fxBgArtCanvas{ display:block !important; transition: opacity var(--w21-dur) var(--w21-ease), visibility 0s linear 0s !important; }
+html body #fxStage#fxStage#fxStage#fxStage.w2-hide-bg2d #fxBgArtCanvas{ opacity:0 !important; visibility:hidden !important; transition: opacity var(--w21-dur) var(--w21-ease), visibility 0s linear var(--w21-dur) !important; }
+
+/* ===================== 2) 硬字幕「避让」：中置信时歌词保持可见但整体上移，不遮挡画面字幕带 ===================== */
+html body.bm-w21-lyr-avoid #fxStage#fxStage .fxs-text,
+html body.bm-w21-lyr-avoid #fxStage#fxStage #fxStageText.fxs-text{
+  bottom: max(19vh, 112px) !important;
+}
+html body.bm-mo-off.bm-w21-lyr-avoid #fxStage#fxStage .fxs-text{ transition:none !important; }
+
+/* ===================== 3) 「🎨 自动风格」入口胶囊 + 判定/覆盖面板 ===================== */
+html body #bmW21AutoChip.bm-w21-chip,
+html body #bmW21AutoHeadBtn.bm-w21-chip{
+  appearance:none; -webkit-appearance:none; display:inline-flex; align-items:center; gap:5px;
+  height:26px; padding:0 10px; border-radius:999px; cursor:pointer; white-space:nowrap; flex:none;
+  border:1px solid rgba(126,215,255,.38);
+  background:linear-gradient(135deg, rgba(94,242,255,.12), rgba(185,139,255,.14));
+  color:#dff4ff; font:600 11.5px/1 'Segoe UI','Microsoft YaHei',sans-serif;
+  transition: background var(--w21-dur) var(--w21-ease), border-color var(--w21-dur) var(--w21-ease), color var(--w21-dur) var(--w21-ease);
+  max-width:230px; overflow:hidden; text-overflow:ellipsis;
+}
+html body #bmW21AutoChip.bm-w21-chip:hover,
+html body #bmW21AutoHeadBtn.bm-w21-chip:hover{
+  border-color:rgba(126,215,255,.8); background:linear-gradient(135deg, rgba(94,242,255,.22), rgba(185,139,255,.24)); color:#fff;
+}
+html body #bmW21AutoChip.bm-w21-chip[data-auto="0"]{ opacity:.72; border-color:rgba(255,255,255,.18); }
+html body #bmW21AutoHeadBtn.bm-w21-chip{ height:24px; padding:0 8px; font-size:11px; margin-left:4px; }
+
+html body.dark #bmW21AutoPop, html body #bmW21AutoPop#bmW21AutoPop{
+  position:fixed; right:16px; top:64px; width:min(392px, calc(100vw - 24px)); max-height:min(78vh, 720px); overflow:auto;
+  z-index:2147481600; box-sizing:border-box; padding:12px 13px 13px;
+  border-radius:16px; border:1px solid rgba(126,215,255,.34);
+  background:linear-gradient(135deg, rgba(13,19,36,.975), rgba(24,17,38,.975));
+  box-shadow:0 20px 54px rgba(0,0,0,.58), 0 0 26px rgba(94,242,255,.08);
+  color:#eaf3ff; font:12px/1.5 'Segoe UI','Microsoft YaHei',sans-serif; text-align:left;
+  opacity:0; visibility:hidden; pointer-events:none; translate:0 -8px; scale:.985;
+  transition: opacity var(--w21-dur) var(--w21-ease), translate var(--w21-dur) var(--w21-ease), scale var(--w21-dur) var(--w21-ease), visibility 0s linear var(--w21-dur);
+}
+html body #bmW21AutoPop#bmW21AutoPop.open{
+  opacity:1; visibility:visible; pointer-events:auto; translate:0 0; scale:1;
+  transition: opacity var(--w21-dur) var(--w21-ease), translate var(--w21-dur) var(--w21-ease), scale var(--w21-dur) var(--w21-ease), visibility 0s linear 0s;
+}
+html body.bm-mo-off #bmW21AutoPop, html body[data-bm-motion="off"] #bmW21AutoPop{ translate:0 0; scale:1; transition:none !important; }
+html body #bmW21AutoPop .w21-head{ display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+html body #bmW21AutoPop .w21-head strong{ font-size:14px; font-weight:700; color:#f4f9ff; flex:none; }
+html body #bmW21AutoPop .w21-head .w21-state{ flex:1 1 auto; min-width:0; font-size:11px; color:#93b6d8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html body #bmW21AutoPop .w21-x{ appearance:none; border:none; background:rgba(255,255,255,.08); color:#dce5ff; width:24px; height:24px; border-radius:8px; cursor:pointer; font-size:15px; line-height:22px; padding:0; flex:none; }
+html body #bmW21AutoPop .w21-x:hover{ background:rgba(255,255,255,.18); color:#fff; }
+html body #bmW21AutoPop .w21-card{ border:1px solid rgba(255,255,255,.085); border-radius:11px; padding:9px 10px; margin-top:8px; background:rgba(255,255,255,.028); }
+html body #bmW21AutoPop .w21-card:first-of-type{ margin-top:0; }
+html body #bmW21AutoPop .w21-ct{ font-size:11.5px; font-weight:700; letter-spacing:.4px; color:#9fe8ff; margin-bottom:6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+html body #bmW21AutoPop .w21-tag{ font-size:10px; font-weight:600; padding:1px 7px; border-radius:999px; background:rgba(94,242,255,.14); color:#8fe9ff; border:1px solid rgba(94,242,255,.3); }
+html body #bmW21AutoPop .w21-tag.man{ background:rgba(255,196,84,.14); color:#ffd58a; border-color:rgba(255,196,84,.36); }
+html body #bmW21AutoPop .w21-tag.off{ background:rgba(255,255,255,.07); color:#9aa8c2; border-color:rgba(255,255,255,.12); }
+html body #bmW21AutoPop .w21-prof{ font-size:12.5px; font-weight:700; color:#eaf6ff; }
+html body #bmW21AutoPop .w21-reasons{ margin:5px 0 0; padding:0 0 0 15px; color:#a9bcd8; font-size:11px; line-height:1.55; }
+html body #bmW21AutoPop .w21-reasons li{ margin:1px 0; }
+html body #bmW21AutoPop .w21-row{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:4px 0; border-top:1px dashed rgba(255,255,255,.06); }
+html body #bmW21AutoPop .w21-row:first-of-type{ border-top:none; }
+html body #bmW21AutoPop .w21-name{ flex:0 0 62px; font-size:11.5px; font-weight:600; color:#cfe0f5; }
+html body #bmW21AutoPop .w21-cur{ flex:1 1 96px; min-width:0; font-size:11px; color:#9fe0ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html body #bmW21AutoPop .w21-seg{ display:inline-flex; flex:0 0 auto; max-width:100%; border-radius:8px; overflow:hidden; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); }
+html body #bmW21AutoPop .w21-seg button{
+  appearance:none; border:none; background:transparent; color:#b9c9e0; font:600 10.5px/1 'Segoe UI','Microsoft YaHei',sans-serif;
+  height:24px; padding:0 8px; cursor:pointer; white-space:nowrap;
+  transition: background var(--w21-dur) var(--w21-ease), color var(--w21-dur) var(--w21-ease);
+}
+html body #bmW21AutoPop .w21-seg button + button{ border-left:1px solid rgba(255,255,255,.09); }
+html body #bmW21AutoPop .w21-seg button:hover{ background:rgba(255,255,255,.09); color:#fff; }
+html body #bmW21AutoPop .w21-seg button.on{ background:linear-gradient(135deg, rgba(94,242,255,.26), rgba(185,139,255,.28)); color:#fff; }
+html body #bmW21AutoPop .w21-btn{
+  appearance:none; height:28px; padding:0 11px; border-radius:9px; cursor:pointer; flex:none;
+  border:1px solid rgba(126,215,255,.32); background:rgba(94,242,255,.1); color:#d7f5ff;
+  font:600 11.5px/1 'Segoe UI','Microsoft YaHei',sans-serif; white-space:nowrap;
+  transition: background var(--w21-dur) var(--w21-ease), border-color var(--w21-dur) var(--w21-ease);
+}
+html body #bmW21AutoPop .w21-btn:hover{ background:rgba(94,242,255,.2); border-color:rgba(126,215,255,.6); color:#fff; }
+html body #bmW21AutoPop .w21-btn.pink{ border-color:rgba(251,114,153,.36); background:rgba(251,114,153,.12); color:#ffd7e4; }
+html body #bmW21AutoPop .w21-btn.ghost{ border-color:rgba(255,255,255,.16); background:rgba(255,255,255,.05); color:#cfdaf0; }
+html body #bmW21AutoPop .w21-btn[data-on="1"]{ background:linear-gradient(135deg, rgba(94,242,255,.26), rgba(185,139,255,.3)); border-color:rgba(126,215,255,.7); color:#fff; }
+html body #bmW21AutoPop .w21-tip{ font-size:10.5px; color:#93a6c8; line-height:1.55; margin-top:6px; }
+html body #bmW21AutoPop .w21-actions{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+html body #bmW21AutoPop .w21-chk{ display:flex; align-items:center; gap:6px; font-size:11px; color:#c7d7ee; margin-top:7px; cursor:pointer; }
+html body #bmW21AutoPop .w21-chk input{ accent-color:#5ef2ff; }
+html body .bm-w19-narrow #bmW21AutoPop, html body .bm-w19-tiny #bmW21AutoPop{ width:min(360px, calc(100vw - 16px)); right:8px; top:52px; }

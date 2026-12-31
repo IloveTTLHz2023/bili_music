@@ -1,0 +1,65 @@
+
+/* 歌词底栏「固化歌词」按钮：风格与 #lyricFoot .lyric-mini 一致，绿色确认态；不隐藏、可 hover，不影响其它按钮 */
+html body #lyricFoot .lyric-mini#lfcConfirm{
+  display:inline-flex !important;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  flex:none !important;
+  white-space:nowrap;
+  font-weight:700;
+  background:rgba(61,220,151,.15) !important;
+  border:1px solid rgba(94,242,173,.48) !important;
+  color:#dfffe9 !important;
+  text-shadow:0 1px 2px rgba(0,0,0,.65);
+  transition:background-color .15s ease, border-color .15s ease, color .15s ease, opacity .15s ease !important;
+}
+html body #lyricFoot .lyric-mini#lfcConfirm:hover{
+  background:rgba(61,220,151,.30) !important;
+  border-color:rgba(140,255,200,.86) !important;
+  color:#ffffff !important;
+}
+html body #lyricFoot .lyric-mini#lfcConfirm:focus-visible{
+  outline:2px solid rgba(140,255,200,.85);
+  outline-offset:1px;
+}
+html body #lyricFoot .lyric-mini#lfcConfirm.on,
+html body #lyricFoot .lyric-mini#lfcConfirm[data-confirmed="1"]{
+  background:rgba(61,220,151,.34) !important;
+  border-color:rgba(140,255,200,.92) !important;
+  color:#ffffff !important;
+  box-shadow:0 0 0 1px rgba(140,255,200,.25), 0 2px 10px rgba(0,0,0,.30);
+}
+html body #lyricFoot .lyric-mini#lfcConfirm:disabled{
+  opacity:.55 !important;
+  cursor:default !important;
+}
+html body #lyricFoot .lyric-mini#lfcConfirm .lfc-cf-ic{
+  display:inline-block;
+  font-size:11px;
+  line-height:1;
+  transform:translateY(-.5px);
+}
+#lfcConfirmToast{
+  position:fixed;
+  left:50%;
+  bottom:96px;
+  transform:translateX(-50%) translateY(8px);
+  z-index:199500;
+  max-width:min(620px, calc(100vw - 28px));
+  padding:9px 16px;
+  border-radius:999px;
+  background:rgba(14,26,32,.96);
+  border:1px solid rgba(94,242,173,.58);
+  color:#e6fff2;
+  font-size:13px;
+  font-weight:600;
+  line-height:1.35;
+  text-align:center;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .16s ease, transform .16s ease;
+}
+#lfcConfirmToast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+#lfcConfirmToast.err{ border-color:rgba(255,120,120,.7); color:#ffe2e2; }

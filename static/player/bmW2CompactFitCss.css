@@ -1,0 +1,21 @@
+
+/* 收尾：左列（状态/歌名/统计/三连/10 键）总高度超过卡片可用高度时，适度压缩 10 键行高与间距，
+   让按钮组底沿与右侧歌词框底沿对齐，绝不被卡片 overflow 裁切；折叠态/纯享态不受影响。 */
+@media (min-width:821px){
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded) .now-actions.now-actions{
+    grid-template-rows:46px 36px 36px !important;
+    gap:6px !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded) #pmLeftMetaBox#pmLeftMetaBox{
+    gap:3px !important;
+    padding-bottom:0 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) #biliOpsBar#biliOpsBar{
+    margin-top:1px !important;
+  }
+  /* 信息区行距与 chip 高度略收紧，给左列腾出余量（字体大小保持不变） */
+  html body #bmMiStatsBox{ gap:3px !important; margin:1px 0 0 0 !important; }
+  html body #bmMiStatsLine{ line-height:1.25 !important; gap:3px 8px !important; }
+  html body .bm-mi-chip{ height:22px !important; padding:0 8px !important; }
+  html body .bm-mi-dur{ height:22px !important; padding:0 7px !important; }
+}

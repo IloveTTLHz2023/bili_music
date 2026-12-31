@@ -1,0 +1,639 @@
+
+/* ==========================================================================
+   1) 统一播放栏组件（令牌 + 结构 + 三场景）
+   优先级统一用 html#bm16root body#bm16body 两个 ID 前缀压过历史补丁
+   ========================================================================== */
+html#bm16root body#bm16body [data-bm16-root]{
+  --bm16-gap: 10px;
+  --bm16-colgap: 18px;
+  --bm16-pad-x: 22px;
+  --bm16-h: 34px;
+  --bm16-ease: var(--bm-ease, cubic-bezier(.22,.72,.24,1));
+  --bm16-dur: var(--bm-dur-base, 240ms);
+  --bm16-dur-fast: var(--bm-dur-fast, 140ms);
+  --bm16-dur-slow: var(--bm-dur-slow, 360ms);
+  --bm16-bg: rgba(255,255,255,.065);
+  --bm16-bg-h: rgba(255,255,255,.15);
+  --bm16-bd: rgba(255,255,255,.13);
+  --bm16-bd-h: rgba(255,255,255,.30);
+  --bm16-ink: #eef3ff;
+  --bm16-dim: #a9b6d2;
+  --bm16-accent: rgba(251,114,153,.20);
+  --bm16-accent-bd: rgba(251,114,153,.55);
+  --bm16-accent-ink: #ffd2e0;
+}
+html#bm16root body#bm16body [data-bm16-root][data-bm16-scene="fs"]{ --bm16-gap: 8px; --bm16-colgap: 14px; --bm16-pad-x: 16px; }
+html#bm16root body#bm16body [data-bm16-root][data-bm16-scene="ktv"]{ --bm16-gap: 10px; --bm16-colgap: 16px; --bm16-pad-x: 24px; }
+
+/* 通用三栏行 / 区 / 项 */
+html#bm16root body#bm16body [data-bm16-root] [data-bm16-row].bm16-row{
+  display: grid !important;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) !important;
+  align-items: center !important;
+  column-gap: var(--bm16-colgap) !important;
+  row-gap: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+html#bm16root body#bm16body [data-bm16-root] [data-bm16-zone="left"]{
+  display: flex !important; align-items: center !important; justify-content: flex-start !important;
+  gap: var(--bm16-gap) !important; flex-wrap: nowrap !important; min-width: 0 !important;
+  justify-self: stretch !important; align-self: center !important;
+  margin: 0 !important; padding: 0 !important; transform: none !important;
+}
+html#bm16root body#bm16body [data-bm16-root] [data-bm16-zone="center"]{
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  gap: var(--bm16-gap) !important; flex-wrap: nowrap !important; flex: none !important;
+  justify-self: center !important; align-self: center !important; min-width: 0 !important;
+  margin: 0 !important; padding: 0 !important; width: auto !important; max-width: none !important;
+  height: auto !important; position: static !important; transform: none !important;
+}
+html#bm16root body#bm16body [data-bm16-root] [data-bm16-zone="right"]{
+  display: flex !important; align-items: center !important; justify-content: flex-end !important;
+  gap: var(--bm16-gap) !important; flex-wrap: nowrap !important; flex: none !important;
+  justify-self: end !important; align-self: center !important; min-width: 0 !important;
+  margin: 0 !important; padding: 0 !important; width: auto !important; position: static !important; transform: none !important;
+}
+html#bm16root body#bm16body [data-bm16-root] [data-bm16-zone] > *{
+  flex: none !important; margin: 0 !important; position: static !important; align-self: center !important;
+}
+html#bm16root body#bm16body [data-bm16-root] .bm16-item{
+  flex: none !important; box-sizing: border-box !important; margin: 0 !important;
+}
+html#bm16root body#bm16body [data-bm16-root] .bm16-bal{
+  visibility: hidden !important; pointer-events: none !important; flex: none !important;
+  height: 1px !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important;
+}
+/* 排序不依赖内联 style（页面有全局样式清理会清 inline style）：按 data-bm16-id 用 CSS 固定视觉顺序 */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #bm16BalHome{ order: 0 !important; }
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #bm16BalHomeR{ order: 100 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-controls > [data-bm16-id="btnShuffle"]{ order: 1 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-controls > [data-bm16-id="btnRepeat"]{ order: 2 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-controls > [data-bm16-id="btnSeekBack"]{ order: 3 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-controls > [data-bm16-id="btnPrev"]{ order: 4 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-controls > [data-bm16-id="btnPlay"]{ order: 5 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-controls > [data-bm16-id="btnNext"]{ order: 6 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-controls > [data-bm16-id="btnSeekFwd"]{ order: 7 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-controls > [data-bm16-id="pbRateMod"]{ order: 8 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-controls > [data-bm16-id="btnBarLyric"]{ order: 9 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-right > [data-bm16-id="btnPlMgr"]{ order: 1 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-right > [data-bm16-id="btnDlPb"]{ order: 2 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-right > [data-bm16-id="btnComments"]{ order: 3 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-right > [data-bm16-id="btnMute"]{ order: 4 !important; }
+html#bm16root body#bm16body [data-bm16-root] .pb-right > [data-bm16-id="vol"]{ order: 5 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-transport > [data-bm16-id="fxsShuffle"]{ order: 1 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-transport > [data-bm16-id="fxsPrev"]{ order: 2 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-transport > [data-bm16-id="fxsPlay"]{ order: 3 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-transport > [data-bm16-id="fxsNext"]{ order: 4 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-transport > [data-bm16-id="fxsRepeat"]{ order: 5 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-tools > [data-bm16-id="fxsMute"]{ order: 1 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-tools > [data-bm16-id="fxsVol"]{ order: 2 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-tools > [data-bm16-id="fxsLyrBtn"]{ order: 3 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-tools > [data-bm16-id="fxsSearchBtn"]{ order: 4 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-tools > [data-bm16-id="fxsQueueBtn"]{ order: 5 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-tools > [data-bm16-id="fxsVisualSrcBtn"]{ order: 6 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-tools > [data-bm16-id="fxsDockMixerBtn"]{ order: 7 !important; }
+html#bm16root body#bm16body [data-bm16-root] .fxs-tools > [data-bm16-id="fxsDockEpBtn"]{ order: 8 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-left > [data-bm16-id="kv14Restart"]{ order: 1 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-left > [data-bm16-id="kv14Skip"]{ order: 2 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-left > [data-bm16-id="kv14Lyric"]{ order: 3 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-left > [data-bm16-id="kv14Cover"]{ order: 4 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-left > [data-bm16-id="kv14SheetBtn"]{ order: 5 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-center > [data-bm16-id="kv14Prev"]{ order: 1 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-center > [data-bm16-id="kv14Play"]{ order: 2 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-center > [data-bm16-id="kv14Next"]{ order: 3 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-right > [data-bm16-id="kv14Mixer"]{ order: 1 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-right > [data-bm16-id="kv14Qual"]{ order: 2 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-right > [data-bm16-id="kv14List"]{ order: 3 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-right > [data-bm16-id="kv14Ep"]{ order: 4 !important; }
+html#bm16root body#bm16body [data-bm16-root] .kv14-right > [data-bm16-id="kv14Pop"]{ order: 5 !important; }
+html#bm16root body#bm16body [data-bm16-root] [data-bm16-role="more"]{ order: 99 !important; }
+html#bm16root body#bm16body [data-bm16-root] .bm16-item.bm16-adopted{ order: 50 !important; }
+html#bm16root body#bm16body [data-bm16-root] [data-bm16-zone] svg.ic{ display: block !important; }
+
+/* 「更多 ⋯」按钮（三场景共用） */
+html#bm16root body#bm16body [data-bm16-root] .bm16-more-btn{
+  width: var(--bm16-h) !important; height: var(--bm16-h) !important;
+  min-width: var(--bm16-h) !important; min-height: var(--bm16-h) !important; max-height: var(--bm16-h) !important;
+  border-radius: 50% !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  padding: 0 !important; background: var(--bm16-bg) !important; background-image: none !important;
+  border: 1px solid var(--bm16-bd) !important; color: #dfe8fb !important;
+  font-size: 17px !important; font-weight: 700 !important; line-height: 1 !important; cursor: pointer !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease), color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body [data-bm16-root] .bm16-more-btn:hover,
+html#bm16root body#bm16body [data-bm16-root] .bm16-more-btn[aria-expanded="true"]{
+  background: var(--bm16-bg-h) !important; border-color: var(--bm16-bd-h) !important; color: #fff !important;
+}
+
+/* 「更多 ⋯」二级菜单浮层 */
+html#bm16root body#bm16body .bm16-more-panel{
+  position: fixed !important; z-index: 2147480000 !important;
+  display: flex !important; flex-direction: column !important; gap: 6px !important;
+  min-width: 210px !important; max-width: min(320px, calc(100vw - 24px)) !important;
+  max-height: min(70vh, 560px) !important; overflow-y: auto !important; overflow-x: hidden !important;
+  padding: 10px !important; border-radius: 16px !important; box-sizing: border-box !important;
+  background: rgba(14,18,30,.975) !important; color: #eaf1ff !important;
+  border: 1px solid rgba(255,255,255,.16) !important;
+  box-shadow: 0 18px 50px rgba(0,0,0,.62), 0 0 0 1px rgba(0,0,0,.35) !important;
+  backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important;
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+  transform: translateY(8px) scale(.98) !important; transform-origin: 50% 100% !important;
+  transition: opacity var(--bm16-dur) var(--bm16-ease), transform var(--bm16-dur) var(--bm16-ease), visibility var(--bm16-dur) !important;
+  font-family: "Microsoft YaHei","PingFang SC",system-ui,sans-serif !important;
+}
+html#bm16root body#bm16body .bm16-more-panel.open{
+  opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; transform: none !important;
+}
+html#bm16root body#bm16body .bm16-more-panel .bm16-more-title{
+  flex: none !important; padding: 2px 4px 4px !important; font-size: 11px !important; letter-spacing: .6px !important;
+  color: #93a6c6 !important; font-weight: 600 !important;
+}
+html#bm16root body#bm16body .bm16-more-panel .bm16-more-list{ display: flex !important; flex-direction: column !important; gap: 5px !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-more-list:empty{ display: none !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-more-sep{ height: 1px !important; background: rgba(255,255,255,.09) !important; margin: 2px 2px !important; flex: none !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-more-sep.hidden{ display: none !important; }
+/* 被收纳进菜单的原按钮（保留原节点/事件/状态，仅换外观为菜单行） */
+html#bm16root body#bm16body .bm16-more-panel .bm16-in-more.bm16-in-more{
+  width: 100% !important; height: 36px !important; min-height: 36px !important; max-height: 36px !important;
+  display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important;
+  gap: 8px !important; padding: 0 12px !important; margin: 0 !important;
+  border-radius: 10px !important; background: rgba(255,255,255,.05) !important; background-image: none !important;
+  border: 1px solid rgba(255,255,255,.08) !important; color: #e8eefc !important;
+  font-size: 12.5px !important; font-weight: 600 !important; line-height: 1 !important;
+  white-space: nowrap !important; text-align: left !important; cursor: pointer !important;
+  box-shadow: none !important; filter: none !important; text-shadow: none !important; transform: none !important;
+  letter-spacing: 0 !important;
+}
+html#bm16root body#bm16body .bm16-more-panel .bm16-in-more.bm16-in-more:hover{
+  background: rgba(255,255,255,.13) !important; border-color: rgba(255,255,255,.24) !important; color: #fff !important;
+}
+html#bm16root body#bm16body .bm16-more-panel .bm16-in-more.bm16-in-more.on{
+  background: var(--bm16-accent) !important; border-color: var(--bm16-accent-bd) !important; color: var(--bm16-accent-ink) !important;
+}
+html#bm16root body#bm16body .bm16-more-panel .bm16-in-more svg.ic{ width: 16px !important; height: 16px !important; flex: none !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-in-more img{ max-height: 22px !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-in-more input[type="range"]{ flex: 1 1 auto !important; width: auto !important; min-width: 80px !important; margin: 0 4px !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-in-more .plm-txt{ display: inline !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-in-more .pb-pl-count{ position: static !important; margin-left: 2px !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-in-more .prm-body{ display: none !important; }
+/* 场景专属代理项 */
+html#bm16root body#bm16body .bm16-more-panel .bm16-proxy{
+  width: 100% !important; height: 36px !important; min-height: 36px !important; display: flex !important; align-items: center !important;
+  gap: 9px !important; padding: 0 12px !important; border-radius: 10px !important; cursor: pointer !important;
+  background: rgba(255,255,255,.04) !important; border: 1px solid rgba(255,255,255,.07) !important; color: #e8eefc !important;
+  font-family: inherit !important; font-size: 12.5px !important; font-weight: 600 !important; text-align: left !important; white-space: nowrap !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body .bm16-more-panel .bm16-proxy:hover{ background: rgba(94,209,255,.14) !important; border-color: rgba(94,209,255,.4) !important; color: #fff !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-proxy-ico{
+  flex: none !important; width: 20px !important; height: 20px !important; border-radius: 7px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  background: rgba(94,209,255,.14) !important; color: #9fe6ff !important; font-size: 11px !important; font-weight: 800 !important;
+}
+html#bm16root body#bm16body .bm16-more-panel .bm16-proxy-lb{ flex: none !important; }
+html#bm16root body#bm16body .bm16-more-panel .bm16-proxy-sub{ flex: 1 1 auto !important; min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 10.5px !important; font-weight: 500 !important; color: #8fa4c4 !important; text-align: right !important; }
+/* 让位动画的离开残影（FLIP 辅助，不参与交互） */
+html#bm16root body .bm16-leave-ghost{ pointer-events: none !important; will-change: opacity, transform; }
+
+/* ===================== 1.1 首页底栏 footer.playerbar ===================== */
+html#bm16root body#bm16body footer.playerbar.bm16-bar{
+  position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
+  width: 100% !important; max-width: none !important; z-index: 80 !important;
+  display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: center !important;
+  gap: 4px !important;
+  height: 96px !important; min-height: 96px !important; max-height: 96px !important;
+  padding: 8px var(--bm16-pad-x) 9px !important;
+  box-sizing: border-box !important; margin: 0 !important;
+  grid-template-columns: none !important; grid-template-areas: none !important; transform: none !important; translate: none !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar > .bm16-row{ flex: 1 1 auto !important; min-height: 0 !important; order: 1 !important; }
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-center{
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  width: auto !important; min-width: 0 !important; height: auto !important; max-height: none !important;
+  margin: 0 !important; padding: 0 !important; position: static !important; gap: 0 !important;
+  justify-self: center !important; align-self: center !important; transform: none !important;
+  grid-column: auto !important; grid-area: auto !important;
+}
+/* 进度条独占底边一行，不压按钮 */
+html#bm16root body#bm16body footer.playerbar.bm16-bar > .pb-progress.pb-progress{
+  position: static !important; left: auto !important; right: auto !important; bottom: auto !important; top: auto !important;
+  display: flex !important; align-items: center !important; gap: 10px !important;
+  width: 100% !important; max-width: none !important; height: 16px !important; min-height: 16px !important; max-height: 16px !important;
+  margin: 0 !important; padding: 0 !important; flex: none !important; z-index: auto !important; transform: none !important; order: 2 !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar > .pb-progress #seek{
+  flex: 1 1 auto !important; min-width: 60px !important; width: auto !important; height: 4px !important; margin: 0 !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar > .pb-progress span{
+  flex: none !important; width: 40px !important; min-width: 40px !important; font-size: 10.5px !important; line-height: 1 !important;
+  text-align: center !important; font-variant-numeric: tabular-nums !important;
+}
+/* 左：封面 + 歌名 + ♥喜欢/＋添加（同一组，紧凑贴靠） */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left{
+  display: flex !important; align-items: center !important; justify-content: flex-start !important;
+  gap: var(--bm16-gap) !important; min-width: 0 !important; width: auto !important; max-width: none !important;
+  margin: 0 !important; padding: 0 !important; overflow: visible !important; align-self: center !important; grid-column: auto !important;
+}
+/* 封面歌单按钮兜底：通用 [data-bm16-zone] > * 会把 position 打成 static，
+   这里必须恢复 relative，否则内部 absolute 的 .pbp-menu/.pbp-badge 会按整条 footer 定位，
+   透明遮罩横跨整条底栏挡住所有按钮（点歌单后底栏全部按不动的根因） */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left #pbCoverPlBtn#pbCoverPlBtn{
+  position: relative !important; overflow: visible !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar #pbCoverPlBtn .pbp-menu,
+html#bm16root body#bm16body footer.playerbar.bm16-bar #pbCoverPlBtn .pbp-badge{
+  pointer-events: none !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left #pbCoverPlBtn{
+  width: 54px !important; height: 54px !important; flex: none !important; border-radius: 12px !important;
+  border: 1px solid rgba(255,255,255,.16) !important; background: rgba(255,255,255,.05) !important; padding: 0 !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,.28) !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left #pbCoverPlBtn img{ width: 52px !important; height: 52px !important; border-radius: 11px !important; display: block !important; }
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left .pb-meta{
+  flex: 0 1 auto !important; width: auto !important; min-width: 0 !important;
+  max-width: clamp(120px, 26vw, 360px) !important; overflow: hidden !important; line-height: 1.35 !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left #pbTitle#pbTitle{
+  display: block !important; width: auto !important; max-width: 100% !important; min-width: 0 !important;
+  font-size: 14px !important; font-weight: 700 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left #pbArtist#pbArtist{
+  display: block !important; width: auto !important; max-width: 100% !important; min-width: 0 !important;
+  font-size: 12px !important; color: var(--bm16-dim) !important; margin-top: 2px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left #bm14PbPair{
+  flex: none !important; display: inline-flex !important; align-items: center !important; gap: 6px !important;
+  margin: 0 !important; padding: 0 !important; min-width: 0 !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left #bm14PbPair .bm14-pb-btn{
+  height: 30px !important; min-height: 30px !important; max-height: 30px !important; padding: 0 10px !important; margin: 0 !important;
+  border-radius: 999px !important; font-size: 11.5px !important; font-weight: 700 !important; gap: 4px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important; flex: none !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease), color var(--bm16-dur) var(--bm16-ease) !important;
+}
+@media (max-width: 1180px){
+  html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left #bm14PbPair .bm14-pair-label{ display: none !important; }
+  html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left #bm14PbPair .bm14-pb-btn{ padding: 0 8px !important; }
+}
+/* 中：播放控制 */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-center .pb-controls.pb-controls{
+  display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: center !important;
+  gap: var(--bm16-gap) !important; width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important;
+  height: auto !important; box-sizing: border-box !important; transform: none !important; position: static !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-center .pb-controls > *{
+  margin: 0 !important; position: static !important; flex: none !important; align-self: center !important; transform: none !important; float: none !important;
+}
+/* 随机 / 循环 / 静音：统一 34px 圆钮 */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnShuffle,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnRepeat,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnMute{
+  width: var(--bm16-h) !important; height: var(--bm16-h) !important; min-width: var(--bm16-h) !important; min-height: var(--bm16-h) !important; max-height: var(--bm16-h) !important;
+  border-radius: 50% !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  padding: 0 !important; background: var(--bm16-bg) !important; background-image: none !important;
+  border: 1px solid var(--bm16-bd) !important; color: #dfe8fb !important; opacity: 1 !important; cursor: pointer !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease), color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnShuffle:hover,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnRepeat:hover,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnMute:hover{
+  background: var(--bm16-bg-h) !important; border-color: var(--bm16-bd-h) !important; color: #fff !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnShuffle.on,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnRepeat.on{
+  background: var(--bm16-accent) !important; border-color: var(--bm16-accent-bd) !important; color: var(--bm16-accent-ink) !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnShuffle svg.ic,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnRepeat svg.ic,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnMute svg.ic{ width: 17px !important; height: 17px !important; }
+/* 上一首 / 下一首：38px 圆钮 */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnPrev,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnNext{
+  width: 38px !important; height: 38px !important; min-width: 38px !important; min-height: 38px !important; max-height: 38px !important;
+  border-radius: 50% !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  padding: 0 !important; background: rgba(255,255,255,.09) !important; background-image: none !important;
+  border: 1px solid rgba(255,255,255,.14) !important; color: #f2f6ff !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnPrev:hover,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnNext:hover{ background: rgba(255,255,255,.18) !important; border-color: rgba(255,255,255,.28) !important; }
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnPrev svg.ic,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnNext svg.ic{ width: 19px !important; height: 19px !important; }
+/* 主播放键：突出但干净（沿用 W14-M 情绪色渐变/反色符号） */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnPlay#btnPlay{
+  width: 52px !important; height: 52px !important; min-width: 52px !important; min-height: 52px !important; max-height: 52px !important;
+  margin: 0 !important; padding: 0 !important; border-radius: 50% !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  background: linear-gradient(135deg, rgb(var(--bm-play-a,251,114,153)) 0%, rgb(var(--bm-play-b,35,173,229)) 100%) !important;
+  background-image: linear-gradient(135deg, rgb(var(--bm-play-a,251,114,153)) 0%, rgb(var(--bm-play-b,35,173,229)) 100%) !important;
+  color: var(--bm-play-ink, #fff) !important; border: 1px solid rgba(255,255,255,.30) !important;
+  box-shadow: 0 8px 24px rgba(var(--bm-play-a,251,114,153),.42), inset 0 1px 0 rgba(255,255,255,.42), inset 0 -8px 12px rgba(0,0,0,.16) !important;
+  transition: transform var(--bm16-dur-fast) var(--bm16-ease), filter var(--bm16-dur-fast) var(--bm16-ease), box-shadow var(--bm16-dur-fast) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnPlay#btnPlay:hover{ transform: scale(1.06) !important; filter: brightness(1.08) !important; }
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnPlay#btnPlay:active{ transform: scale(.96) !important; }
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnPlay svg.ic{ width: 24px !important; height: 24px !important; color: inherit !important; fill: currentColor !important; }
+/* 15 秒快退/快进胶囊 */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnSeekBack,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnSeekFwd{
+  height: var(--bm16-h) !important; min-width: 54px !important; min-height: var(--bm16-h) !important; max-height: var(--bm16-h) !important;
+  padding: 0 9px !important; border-radius: 999px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 2px !important;
+  background: var(--bm16-bg) !important; background-image: none !important; border: 1px solid var(--bm16-bd) !important; color: #dbe6fb !important;
+  font-size: 11px !important; font-weight: 600 !important; white-space: nowrap !important; cursor: pointer !important; font-variant-numeric: tabular-nums !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease), color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnSeekBack:hover,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnSeekFwd:hover{ background: var(--bm16-bg-h) !important; border-color: var(--bm16-bd-h) !important; color: #fff !important; }
+/* 倍速内联模块（保留原有弹层/滑块逻辑，仅统一外框尺寸与间距） */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #pbRateMod{ margin: 0 !important; height: 32px !important; flex: none !important; }
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #pbRateMod #pbRatePill{
+  height: 32px !important; min-height: 32px !important; max-height: 32px !important; border-radius: 999px !important;
+}
+/* 歌词开关胶囊 */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnBarLyric{
+  height: var(--bm16-h) !important; min-width: 56px !important; min-height: var(--bm16-h) !important; max-height: var(--bm16-h) !important;
+  padding: 0 11px !important; border-radius: 999px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  background: var(--bm16-bg) !important; background-image: none !important; border: 1px solid var(--bm16-bd) !important; color: #c6d3ea !important;
+  font-size: 11.5px !important; font-weight: 600 !important; cursor: pointer !important; white-space: nowrap !important; letter-spacing: 0 !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease), color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnBarLyric:hover{ background: var(--bm16-bg-h) !important; border-color: var(--bm16-bd-h) !important; color: #fff !important; }
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-controls > #btnBarLyric.on{
+  background: rgba(35,173,229,.16) !important; border-color: rgba(35,173,229,.45) !important; color: #cfeeff !important;
+}
+/* 右：列表 / 下载 / 评论 / 音量 / 更多（统一胶囊与圆钮） */
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnPlMgr,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnDlPb,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnComments{
+  height: var(--bm16-h) !important; min-height: var(--bm16-h) !important; max-height: var(--bm16-h) !important;
+  width: auto !important; min-width: 0 !important; padding: 0 12px !important; margin: 0 !important; border-radius: 999px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 5px !important;
+  background: var(--bm16-bg) !important; background-image: none !important; border: 1px solid var(--bm16-bd) !important;
+  color: #e8eefc !important; font-size: 12px !important; font-weight: 600 !important; letter-spacing: 0 !important; line-height: 1 !important;
+  box-shadow: none !important; filter: none !important; text-shadow: none !important; transform: none !important; cursor: pointer !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease), color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnPlMgr:hover,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnDlPb:hover,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnComments:hover{
+  background: var(--bm16-bg-h) !important; border-color: var(--bm16-bd-h) !important; color: #fff !important; transform: none !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnPlMgr svg.ic,
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnComments svg.ic{ width: 14px !important; height: 14px !important; flex: none !important; }
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #btnPlMgr > #pbQueueCount.pb-pl-count{
+  position: static !important; inset: auto !important; margin: 0 0 0 1px !important; padding: 1px 6px !important; min-width: 0 !important;
+  height: auto !important; width: auto !important; border-radius: 999px !important; display: inline-block !important;
+  background: rgba(255,255,255,.13) !important; color: #dbe9ff !important; font-size: 10.5px !important; font-weight: 700 !important;
+  line-height: 1.35 !important; box-shadow: none !important; border: none !important; vertical-align: middle !important;
+}
+html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-right > #vol#vol{ width: 74px !important; height: 4px !important; flex: none !important; margin: 0 !important; }
+/* 首页较窄时收紧令牌（1440 / 1100 / 900 三档自适应，仍保持等间距） */
+@media (max-width: 1500px){
+  html#bm16root body#bm16body footer.playerbar.bm16-bar{ --bm16-gap: 8px; --bm16-colgap: 14px; --bm16-pad-x: 18px; }
+}
+@media (max-width: 1280px){
+  html#bm16root body#bm16body footer.playerbar.bm16-bar{ --bm16-gap: 8px; --bm16-colgap: 12px; --bm16-pad-x: 14px; }
+  html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left .pb-meta{ max-width: 220px !important; }
+}
+@media (max-width: 1020px){
+  html#bm16root body#bm16body footer.playerbar.bm16-bar{ --bm16-gap: 7px; --bm16-colgap: 10px; --bm16-pad-x: 12px; }
+  html#bm16root body#bm16body footer.playerbar.bm16-bar .pb-left .pb-meta{ max-width: 170px !important; }
+}
+
+/* ===================== 1.2 全屏 / 屏保底栏 #fxsDock ===================== */
+html#bm16root body#bm16body #fxStage #fxsDock.fxs-dock.bm16-bar{
+  width: min(1180px, calc(100vw - 32px)) !important;
+  left: 50% !important; bottom: 16px !important;
+  display: flex !important; flex-direction: column !important; gap: 6px !important;
+  padding: 10px var(--bm16-pad-x) 10px !important; box-sizing: border-box !important; border-radius: 22px !important;
+  background: linear-gradient(180deg, rgba(16,21,36,.90) 0%, rgba(10,14,24,.95) 100%) !important;
+  border: 1px solid rgba(255,255,255,.14) !important;
+  box-shadow: 0 20px 54px rgba(0,0,0,.50) !important;
+  color: #eef3ff !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar > .fxs-dock-main{
+  display: grid !important; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) !important;
+  align-items: center !important; column-gap: var(--bm16-colgap) !important; row-gap: 0 !important;
+  width: 100% !important; min-width: 0 !important; order: 1 !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar > .fxs-dock-main > .fxs-now{
+  display: flex !important; align-items: center !important; justify-content: flex-start !important;
+  gap: var(--bm16-gap) !important; flex: none !important; min-width: 0 !important; max-width: none !important;
+  overflow: hidden !important; position: relative !important; justify-self: stretch !important;
+  grid-column: 1 !important; grid-row: 1 !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-now img#fxsNowCover{
+  width: 42px !important; height: 42px !important; border-radius: 10px !important; flex: none !important; object-fit: cover !important;
+  border: 1px solid rgba(255,255,255,.14) !important; background: rgba(255,255,255,.06) !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-now-txt{ min-width: 0 !important; max-width: clamp(120px, 22vw, 320px) !important; overflow: hidden !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar #fxsNowTitle{ font-size: 12.5px !important; font-weight: 700 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; line-height: 1.35 !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar #fxsNowSub{ font-size: 10.5px !important; color: #93a6c6 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; line-height: 1.35 !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-transport{
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  gap: var(--bm16-gap) !important; flex: none !important; justify-self: center !important; min-width: 0 !important;
+  grid-column: 2 !important; grid-row: 1 !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-tools{
+  display: flex !important; align-items: center !important; justify-content: flex-end !important;
+  flex-wrap: nowrap !important; gap: var(--bm16-gap) !important; flex: none !important; min-width: 0 !important; justify-self: end !important;
+  grid-column: 3 !important; grid-row: 1 !important; max-width: none !important; width: auto !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-progress{
+  display: flex !important; align-items: center !important; gap: 10px !important; margin: 0 !important;
+  font-size: 11px !important; color: #b6c0d6 !important; height: 16px !important; min-height: 16px !important; order: 2 !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-progress span{ width: 38px !important; text-align: center !important; flex: none !important; font-variant-numeric: tabular-nums !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-progress #fxsSeek{ flex: 1 1 auto !important; min-width: 60px !important; height: 4px !important; margin: 0 !important; }
+/* 全屏按钮：圆图标 + 胶囊，和首页同规格 */
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-ib{
+  width: var(--bm16-h) !important; height: var(--bm16-h) !important; min-width: var(--bm16-h) !important; min-height: var(--bm16-h) !important; max-height: var(--bm16-h) !important;
+  border-radius: 50% !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  padding: 0 !important; flex: none !important; background: var(--bm16-bg) !important; background-image: none !important;
+  border: 1px solid var(--bm16-bd) !important; color: #dfe8fb !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease), color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-ib:hover{ background: var(--bm16-bg-h) !important; border-color: var(--bm16-bd-h) !important; color: #fff !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-ib.on{ background: var(--bm16-accent) !important; border-color: var(--bm16-accent-bd) !important; color: var(--bm16-accent-ink) !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-ib svg.ic{ width: 17px !important; height: 17px !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-play{
+  width: 46px !important; height: 46px !important; min-width: 46px !important; min-height: 46px !important; max-height: 46px !important;
+  border-radius: 50% !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  padding: 0 !important; flex: none !important;
+  background: linear-gradient(135deg, rgb(var(--bm-play-a,251,114,153)) 0%, rgb(var(--bm-play-b,35,173,229)) 100%) !important;
+  background-image: linear-gradient(135deg, rgb(var(--bm-play-a,251,114,153)) 0%, rgb(var(--bm-play-b,35,173,229)) 100%) !important;
+  color: var(--bm-play-ink, #fff) !important; border: 1px solid rgba(255,255,255,.30) !important;
+  box-shadow: 0 8px 22px rgba(var(--bm-play-a,251,114,153),.40), inset 0 1px 0 rgba(255,255,255,.42), inset 0 -7px 11px rgba(0,0,0,.16) !important;
+  transition: transform var(--bm16-dur-fast) var(--bm16-ease), filter var(--bm16-dur-fast) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-play:hover{ transform: scale(1.06) !important; filter: brightness(1.08) !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-play:active{ transform: scale(.96) !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-play svg.ic{ width: 22px !important; height: 22px !important; color: inherit !important; fill: currentColor !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-pill{
+  flex: none !important; height: 30px !important; min-height: 30px !important; max-height: 30px !important;
+  padding: 0 10px !important; border-radius: 999px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 4px !important;
+  font-size: 11.5px !important; font-weight: 600 !important; white-space: nowrap !important; max-width: none !important; line-height: 1 !important;
+  background: var(--bm16-bg) !important; background-image: none !important; border: 1px solid var(--bm16-bd) !important; color: #e2ebfb !important;
+  box-shadow: none !important; transform: none !important; cursor: pointer !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease), color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-pill:hover{ background: var(--bm16-bg-h) !important; border-color: var(--bm16-bd-h) !important; color: #fff !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-pill.on{ background: var(--bm16-accent) !important; border-color: var(--bm16-accent-bd) !important; color: var(--bm16-accent-ink) !important; }
+html#bm16root body#bm16body #fxStage #fxsDock.bm16-bar .fxs-vol{ width: 66px !important; height: 4px !important; flex: none !important; margin: 0 !important; }
+
+/* ===================== 1.3 K歌底栏 #kv14Dock（W14-K） ===================== */
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar{
+  flex: none !important; position: relative !important; z-index: 44 !important;
+  flex-direction: column !important; gap: 2px !important;
+  width: 100% !important; box-sizing: border-box !important;
+  padding: 6px var(--bm16-pad-x) 8px !important;
+  background: linear-gradient(180deg, rgba(16,20,34,.90) 0%, rgba(8,11,19,.985) 62%) !important;
+  border-top: 1px solid rgba(251,114,153,.26) !important;
+  box-shadow: 0 -10px 28px rgba(0,0,0,.45) !important;
+  color: #eef3ff !important;
+}
+html#bm16root body#bm16body #mvWin.uk-active #kv14Dock.bm16-bar{ display: flex !important; }
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar > .kv14-row{
+  display: grid !important; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) !important;
+  align-items: center !important; column-gap: var(--bm16-colgap) !important; row-gap: 0 !important;
+  width: 100% !important; min-height: 64px !important; order: 1 !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar > #kv14Prog{
+  display: flex !important; align-items: center !important; gap: 8px !important;
+  height: 16px !important; min-height: 16px !important; order: 2 !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar #kv14ProgBar{
+  flex: 1 !important; min-width: 60px !important; height: 4px !important; border-radius: 99px !important;
+  background: rgba(255,255,255,.14) !important; overflow: hidden !important; cursor: pointer !important; position: relative !important;
+  transition: height var(--bm16-dur-fast) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar #kv14ProgBar:hover{ height: 6px !important; }
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar #kv14ProgFill{
+  height: 100% !important; width: 0%; border-radius: 99px !important;
+  background: linear-gradient(90deg, rgb(var(--bm-play-b,35,173,229)), rgb(var(--bm-play-a,251,114,153))) !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-tm{ font-size: 10.5px !important; color: #a9b6d2 !important; min-width: 34px !important; text-align: center !important; font-variant-numeric: tabular-nums !important; }
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-left{
+  display: flex !important; align-items: center !important; justify-content: flex-start !important;
+  gap: var(--bm16-gap) !important; flex-wrap: nowrap !important; min-width: 0 !important;
+  justify-self: stretch !important; align-self: center !important; margin: 0 !important; padding: 0 !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-center{
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  gap: 12px !important; flex: none !important; justify-self: center !important; align-self: center !important;
+  min-width: 0 !important; margin: 0 !important; padding: 0 !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-right{
+  display: flex !important; align-items: center !important; justify-content: flex-end !important;
+  gap: var(--bm16-gap) !important; flex-wrap: nowrap !important; min-width: 0 !important;
+  justify-self: end !important; align-self: center !important; margin: 0 !important; padding: 0 !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-b{
+  height: var(--bm16-h) !important; min-height: var(--bm16-h) !important; max-height: var(--bm16-h) !important;
+  padding: 0 12px !important; margin: 0 !important; border-radius: 999px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  font-family: inherit !important; font-size: 12px !important; font-weight: 600 !important; line-height: 1 !important; white-space: nowrap !important;
+  color: #e2ebfb !important; background: var(--bm16-bg) !important; background-image: none !important;
+  border: 1px solid var(--bm16-bd) !important; cursor: pointer !important; flex: none !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), border-color var(--bm16-dur) var(--bm16-ease), color var(--bm16-dur) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-b:hover{ background: var(--bm16-bg-h) !important; border-color: var(--bm16-bd-h) !important; color: #fff !important; }
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-b.on{
+  background: var(--bm16-accent) !important; border-color: var(--bm16-accent-bd) !important; color: var(--bm16-accent-ink) !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-nav{
+  width: 38px !important; height: 38px !important; min-width: 38px !important; min-height: 38px !important; max-height: 38px !important;
+  border-radius: 50% !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  padding: 0 !important; flex: none !important; color: #eef3ff !important;
+  background: rgba(255,255,255,.09) !important; border: 1px solid rgba(255,255,255,.16) !important;
+  transition: background var(--bm16-dur) var(--bm16-ease), transform var(--bm16-dur-fast) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-nav:hover{ background: rgba(255,255,255,.20) !important; }
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-nav:active{ transform: scale(.94) !important; }
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-nav svg.ic{ width: 18px !important; height: 18px !important; }
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-play{
+  width: 60px !important; height: 60px !important; min-width: 60px !important; min-height: 60px !important; max-height: 60px !important;
+  border-radius: 50% !important; padding: 0 !important; flex: none !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  background: linear-gradient(135deg, rgb(var(--bm-play-a,251,114,153)) 0%, rgb(var(--bm-play-b,35,173,229)) 100%) !important;
+  background-image: linear-gradient(135deg, rgb(var(--bm-play-a,251,114,153)) 0%, rgb(var(--bm-play-b,35,173,229)) 100%) !important;
+  color: var(--bm-play-ink, #fff) !important; border: 1px solid rgba(255,255,255,.30) !important;
+  box-shadow: 0 8px 26px rgba(var(--bm-play-a,251,114,153),.48), inset 0 1px 0 rgba(255,255,255,.44), inset 0 -9px 13px rgba(0,0,0,.16) !important;
+  transition: transform var(--bm16-dur-fast) var(--bm16-ease), filter var(--bm16-dur-fast) var(--bm16-ease) !important;
+}
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-play:hover{ transform: scale(1.06) !important; filter: brightness(1.08) !important; }
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-play:active{ transform: scale(.96) !important; }
+html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar .kv14-play svg.ic{ width: 26px !important; height: 26px !important; color: inherit !important; fill: currentColor !important; }
+/* K歌小窗（<=900px 宽）收紧令牌；按钮仍由溢出引擎自动收纳 */
+@media (max-width: 900px){
+  html#bm16root body#bm16body #mvWin #kv14Dock.bm16-bar{ --bm16-gap: 7px; --bm16-colgap: 10px; --bm16-pad-x: 12px; }
+}
+
+/* 动效关闭 / 精简：过渡令牌已由 W14-M 改写，这里兜底关闭一切本片段过渡 */
+html#bm16root body#bm16body.bm-mo-off [data-bm16-root] *,
+html#bm16root body#bm16body.bm-mo-off .bm16-more-panel{ transition: none !important; }
+
+/* ==========================================================================
+   2) 封面转场 / 缩放 / 位移动画
+   ========================================================================== */
+/* 首页大封面：只过渡宽度，高度用 aspect-ratio 1:1 实时跟随（每帧宽=高 → 过渡全程正方形/黑胶正圆，绝不拉成椭圆） */
+html#bm16root body#bm16body #coverStage.cover-stage{
+  transition: width var(--bm-dur-slow,360ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)),
+              transform var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)),
+              opacity var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1 !important;
+}
+/* 同一规则压过 W9-G/W6 对 #coverStage 的固定 height 与 transition:none（宽度平滑过渡、高度由比例实时跟随） */
+html#bm16root body#bm16body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage{
+  transition: width var(--bm-dur-slow,360ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)),
+              transform var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1 !important;
+}
+html#bm16root body#bm16body #coverWrap.cover-wrap{
+  transition: transform var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)),
+              opacity var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)),
+              border-radius var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)),
+              box-shadow var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)) !important;
+}
+/* 全屏/屏保封面：外层 .fxs-cover 尺寸由 W2FxFix 内联设置；内层 #fxCoverWrap 用 CSS transition 的
+   scale/translate（CSS 过渡不会被 W2FxFix 的 getAnimations 取消逻辑清掉）做尺寸/位移 FLIP，W2FxFix 周期性
+   巡检也不会打断。 */
+html#bm16root body#bm16body #fxStage .fxs-cover #fxCoverWrap.cover-wrap{
+  transition: opacity var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)),
+              border-radius var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)) !important;
+}
+html#bm16root body#bm16body #fxStage .fxs-cover img,
+html#bm16root body#bm16body #fxStage .fxs-cover .cover-fallback{ transition: opacity var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)) !important; }
+/* K歌封面：图片淡入；位置/尺寸变化由 #bm16UkCoverWrap FLIP 完成（W14-K 对内层 transition:none 不影响） */
+html#bm16root body#bm16body #mvBody #ukCoverImg.uk-img{ transition: opacity var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)) !important; }
+html#bm16root body#bm16body #bm16UkCoverWrap.bm16-uk-cover-wrap{
+  position: absolute !important; inset: 0 !important; pointer-events: none !important; overflow: visible !important; margin: 0 !important; padding: 0 !important;
+}
+/* 底栏小封面 / 全屏底栏小封面 / 顶栏封面：淡入淡出 + 轻微缩放 */
+html#bm16root body#bm16body #pbCover,
+html#bm16root body#bm16body #fxsNowCover{
+  transition: opacity var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)),
+              transform var(--bm-dur-base,240ms) var(--bm-ease,cubic-bezier(.22,.72,.24,1)) !important;
+}
+/* 全屏封面外层包裹：把 .fxs-cover 放进独立包裹层，让尺寸/位移 FLIP 与换封面残影/淡入浮层
+   都动画在 .fxs-cover 子树之外（W2FxFix 的 applyCoverLock 会取消 .fxs-cover 子树内非 CSS 动画） */
+html#bm16root body#bm16body #bm16FsCoverWrap.bm16-fs-cover-wrap{
+  position: absolute !important; left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important;
+  width: 100% !important; height: 100% !important; pointer-events: none !important; overflow: visible !important; z-index: 3 !important;
+  margin: 0 !important; padding: 0 !important;
+}
+html#bm16root body#bm16body .bm16-cover-ghost{ position: absolute !important; pointer-events: none !important; z-index: 6 !important; will-change: opacity, transform; }
+/* 动效总开关关闭：封面不做任何过渡/动画 */
+html#bm16root body#bm16body.bm-mo-off #coverStage.cover-stage,
+html#bm16root body#bm16body.bm-mo-off #coverWrap.cover-wrap,
+html#bm16root body#bm16body.bm-mo-off #fxStage .fxs-cover #fxCoverWrap.cover-wrap,
+html#bm16root body#bm16body.bm-mo-off #fxStage .fxs-cover img,
+html#bm16root body#bm16body.bm-mo-off #ukCoverImg.uk-img,
+html#bm16root body#bm16body.bm-mo-off #pbCover,
+html#bm16root body#bm16body.bm-mo-off #fxsNowCover{ transition: none !important; }

@@ -1,0 +1,62 @@
+
+/* ===== 统一字内填色（最高优先级、最后生效）：固定渐变 + clip-path 进度幕布，子元素全部透明交给父层裁剪 ===== */
+body[data-lyr-fill="custom"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="custom"] #lyricList .lyric-line.sung .ll-f,
+body[data-lyr-fill="theme"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="theme"] #lyricList .lyric-line.sung .ll-f{
+  display:block !important; visibility:visible !important; opacity:1 !important;
+  position:absolute !important; left:0 !important; right:0 !important; top:0 !important; bottom:0 !important; width:100% !important;
+  z-index:5 !important; pointer-events:none !important; mix-blend-mode:normal !important; filter:none !important;
+  background-color:transparent !important; -webkit-background-clip:text !important; background-clip:text !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  text-shadow:none !important; -webkit-text-stroke:0 !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+body[data-lyr-fill="custom"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="custom"] #lyricList .lyric-line.sung .ll-f{
+  background-image:linear-gradient(90deg, var(--bf-c,#ff4f8b) 0%, var(--bf-c,#ff4f8b) 100%) !important;
+}
+body[data-lyr-fill="theme"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="theme"] #lyricList .lyric-line.sung .ll-f{
+  background-image:linear-gradient(90deg, var(--fx-fill-c, rgb(251,114,153)) 0%, var(--fx-fill-c, rgb(251,114,153)) 100%) !important;
+}
+body[data-lyr-fill="custom"] #lyricList .lyric-line .ll-f *,
+body[data-lyr-fill="mood"] #lyricList .lyric-line .ll-f *,
+body[data-lyr-fill="theme"] #lyricList .lyric-line .ll-f *{
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  background:none !important; background-image:none !important; text-shadow:none !important; -webkit-text-stroke:0 !important;
+}
+body[data-lyr-fill="custom"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+body[data-lyr-fill="mood"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+body[data-lyr-fill="theme"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f{ display:none !important; }
+
+/* 全屏与 MV 内嵌：即使在反色差值 fontInk 模式下也显示所选填色层，且子元素透明不遮挡渐变 */
+body[data-lyr-fill="custom"] #fxStage #fxStageCur #fxStageFill,
+body[data-lyr-fill="theme"] #fxStage #fxStageCur #fxStageFill,
+body[data-lyr-fill="custom"] #ktvLayer #ktvFill,
+body[data-lyr-fill="theme"] #ktvLayer #ktvFill{
+  display:block !important; visibility:visible !important; opacity:1 !important;
+  position:absolute !important; left:0 !important; right:0 !important; top:0 !important; bottom:0 !important; width:100% !important;
+  z-index:5 !important; pointer-events:none !important; mix-blend-mode:normal !important; filter:none !important;
+  background-color:transparent !important; -webkit-background-clip:text !important; background-clip:text !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  text-shadow:none !important; -webkit-text-stroke:0 !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+body[data-lyr-fill="custom"] #fxStage #fxStageCur #fxStageFill,
+body[data-lyr-fill="custom"] #ktvLayer #ktvFill{
+  background-image:linear-gradient(90deg, var(--bf-c,#ff4f8b) 0%, var(--bf-c,#ff4f8b) 100%) !important;
+}
+body[data-lyr-fill="theme"] #fxStage #fxStageCur #fxStageFill,
+body[data-lyr-fill="theme"] #ktvLayer #ktvFill{
+  background-image:linear-gradient(90deg, var(--fx-fill-c, rgb(251,114,153)) 0%, var(--fx-fill-c, rgb(251,114,153)) 100%) !important;
+}
+body[data-lyr-fill="custom"] #fxStage #fxStageCur #fxStageFill *,
+body[data-lyr-fill="theme"] #fxStage #fxStageCur #fxStageFill *,
+body[data-lyr-fill="custom"] #ktvLayer #ktvFill *,
+body[data-lyr-fill="theme"] #ktvLayer #ktvFill *{
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  background:none !important; background-image:none !important; text-shadow:none !important; -webkit-text-stroke:0 !important;
+}

@@ -1,0 +1,10 @@
+
+/* W27 DESIGN-PERF：仅为当前正在活动的卡拉OK填色层提升合成层（最多 5 个单行小图层，反色 difference 模式不提升），
+   让 clip-path polygon 裁切与律动亮度 filter 在 GPU 合成器上执行，避免逐帧在主线程重绘文字位图。
+   不改动任何颜色、透明度、背景色、字号或布局数值。 */
+html body:not([data-lyr-fill="invert"]) #lyricList .lyric-line.cur .ll-f,
+html body:not([data-lyr-fill="invert"]) #fxStage #fxStageFill,
+html body:not([data-lyr-fill="invert"]) #ktvLayer .ktv-fill,
+html body:not([data-lyr-fill="invert"]) #bgLyric .bgl-f{
+  will-change:transform, clip-path, filter;
+}

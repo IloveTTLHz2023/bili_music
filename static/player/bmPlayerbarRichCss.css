@@ -1,0 +1,110 @@
+
+/* 底栏三栏重排：左栏拿足歌名宽度不再硬截断，中栏宽阔自适应，右栏统一紧凑按钮规格 */
+@media (min-width: 821px){
+  html body .playerbar.playerbar{
+    grid-template-columns: clamp(280px, 40vw, 720px) minmax(0, 1fr) auto !important;
+    column-gap: 14px !important; padding: 0 22px !important;
+  }
+}
+/* 中等宽度窗口避免左列过宽挤压中栏控制键 */
+@media (min-width: 821px) and (max-width: 1199px){
+  html body .playerbar.playerbar{ grid-template-columns: clamp(260px, 26vw, 400px) minmax(0, 1fr) auto !important; }
+}
+html body .playerbar .pb-left{ width:100% !important; max-width:none !important; min-width:0 !important; gap:12px !important; }
+html body .playerbar .pb-left .pb-meta{ flex:1 1 auto !important; min-width:0 !important; width:100% !important; }
+html body .playerbar #pbTitle#pbTitle,
+html body .playerbar #pbArtist#pbArtist{
+  width:100% !important; max-width:none !important; min-width:0 !important; display:block !important; white-space:nowrap !important;
+}
+html body .playerbar #pbTitle#pbTitle{ font-size:14px !important; font-weight:600 !important; text-overflow:ellipsis; }
+html body #pbTitle.pmt-on{
+  display:block !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:clip !important;
+  -webkit-line-clamp:unset !important; -webkit-box-orient:initial !important;
+}
+html body #pbTitle.pmt-on .pmt-track{ display:inline-block !important; white-space:nowrap !important; will-change:transform; }
+
+/* 中栏控制排：自适应间隙随窗口宽度舒展（不挤不空），主次分明 */
+html body .playerbar .pb-center{ width:100% !important; min-width:0 !important; justify-content:center !important; align-items:center !important; }
+html body .playerbar .pb-center .pb-controls.pb-controls{
+  display:flex !important; flex-wrap:nowrap !important; align-items:center !important; justify-content:center !important;
+  width:100% !important; max-width:100% !important; gap:clamp(8px, 1.1vw, 22px) !important; margin:0 !important; box-sizing:border-box !important;
+}
+html body .playerbar .pb-center .pb-controls > *{ position:static !important; margin:0 !important; flex:none !important; }
+
+/* 第一梯队（主操作）：播放主按钮最大最亮 */
+html body .playerbar .pb-center .pb-controls #btnPlay#btnPlay{
+  order:5 !important; width:48px !important; height:48px !important; min-width:48px !important;
+  box-shadow:0 6px 20px rgba(251,114,153,.34) !important;
+}
+/* 第二梯队（切歌导航）：尺寸稍大、清晰易点 */
+html body .playerbar .pb-center .pb-controls #btnPrev#btnPrev,
+html body .playerbar .pb-center .pb-controls #btnNext#btnNext{
+  width:38px !important; height:38px !important; min-width:38px !important; border-radius:50% !important;
+  background:rgba(255,255,255,.09) !important; color:#f2f6ff !important;
+}
+html body .playerbar .pb-center .pb-controls #btnPrev:hover,
+html body .playerbar .pb-center .pb-controls #btnNext:hover{ background:rgba(255,255,255,.16) !important; }
+/* 快退/快进15秒胶囊 */
+html body .playerbar .pb-center .pb-controls #btnSeekBack,
+html body .playerbar .pb-center .pb-controls #btnSeekFwd{
+  height:34px !important; min-width:54px !important; padding:0 9px !important; border-radius:999px !important;
+  background:rgba(255,255,255,.065) !important; border:1px solid rgba(255,255,255,.14) !important; color:#dce8ff !important;
+  font-size:11.5px !important; font-weight:600 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  gap:2px !important; cursor:pointer !important; white-space:nowrap !important; font-variant-numeric:tabular-nums;
+  transition:background .26s ease, border-color .26s ease !important;
+}
+html body #btnSeekBack:hover, html body #btnSeekFwd:hover{ background:rgba(255,255,255,.14) !important; border-color:rgba(126,215,255,.4) !important; color:#fff !important; }
+html body #btnSeekBack{ order:3 !important; }
+html body #btnSeekFwd{ order:7 !important; }
+html body .playerbar .pb-center .pb-controls #btnPrev{ order:4 !important; }
+html body .playerbar .pb-center .pb-controls #btnNext{ order:6 !important; }
+
+/* 第三梯队（辅助开关）：低调小巧，不抢播放键视觉 */
+html body .playerbar .pb-center .pb-controls #btnShuffle#btnShuffle{ order:1 !important; width:33px !important; height:33px !important; min-width:33px !important; opacity:.85; }
+html body .playerbar .pb-center .pb-controls #btnRepeat#btnRepeat{ order:2 !important; width:33px !important; height:33px !important; min-width:33px !important; opacity:.85; }
+html body .playerbar .pb-center .pb-controls #pbRateMod{ order:8 !important; margin-left:2px !important; }
+html body .playerbar .pb-center .pb-controls #btnBarLyric{
+  order:9 !important; height:33px !important; padding:0 11px !important; min-width:56px !important; border-radius:999px !important;
+  background:rgba(255,255,255,.05) !important; border:1px solid rgba(255,255,255,.11) !important; color:#aebbd8 !important;
+  font-size:11.5px !important; font-weight:600 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  cursor:pointer !important; white-space:nowrap !important;
+}
+html body .playerbar .pb-center .pb-controls #btnBarLyric.on{
+  background:rgba(35,173,229,.16) !important; border-color:rgba(35,173,229,.42) !important; color:#cfeeff !important;
+}
+
+/* 右栏按钮：歌单 / 下载 / 评论 完全统一尺寸、字号、底色，去掉评论的 oversized 发光渐变 */
+html body .playerbar .pb-right.pb-right{ gap:8px !important; flex-wrap:nowrap !important; flex:none !important; align-items:center !important; }
+html body .playerbar .pb-right #btnPlMgr#btnPlMgr,
+html body .playerbar .pb-right #btnDlPb#btnDlPb,
+html body .playerbar .pb-right #btnComments#btnComments{
+  height:34px !important; min-height:34px !important; max-height:34px !important;
+  width:auto !important; min-width:0 !important; padding:0 13px !important; margin:0 !important;
+  border-radius:999px !important; font-size:12.5px !important; font-weight:600 !important; letter-spacing:0 !important;
+  background:rgba(255,255,255,.07) !important; background-image:none !important;
+  border:1px solid rgba(255,255,255,.14) !important; color:#e8eefc !important; box-shadow:none !important; filter:none !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important;
+  text-shadow:none !important; transform:none !important;
+}
+html body .playerbar .pb-right #btnPlMgr#btnPlMgr:hover,
+html body .playerbar .pb-right #btnDlPb#btnDlPb:hover,
+html body .playerbar .pb-right #btnComments#btnComments:hover{
+  background:rgba(255,255,255,.14) !important; border-color:rgba(255,255,255,.3) !important; color:#fff !important;
+  box-shadow:none !important; filter:none !important; transform:none !important;
+}
+html body .playerbar .pb-right #btnComments .ic{ width:14px !important; height:14px !important; }
+html body .playerbar .pb-right #btnDlPb{ font-size:12.5px !important; }
+html body .playerbar .pb-right #btnMute#btnMute{ width:34px !important; height:34px !important; min-width:34px !important; margin:0 !important; }
+html body .playerbar .pb-right #vol#vol{ width:74px !important; margin:0 2px !important; flex:none !important; }
+
+/* 较窄窗口自适应：缩减间距与辅助按钮体积，保证中栏不换行不溢出 */
+@media (max-width: 1280px){
+  html body .playerbar.playerbar{ grid-template-columns: minmax(230px, 270px) minmax(0,1fr) auto !important; column-gap:10px !important; padding:0 14px !important; }
+  html body .playerbar .pb-center .pb-controls.pb-controls{ gap:6px !important; }
+  html body .playerbar .pb-center .pb-controls #btnBarLyric{ padding:0 8px !important; min-width:48px !important; font-size:11px !important; }
+  html body .playerbar .pb-center .pb-controls #btnSeekBack,
+  html body .playerbar .pb-center .pb-controls #btnSeekFwd{ min-width:46px !important; padding:0 6px !important; font-size:11px !important; }
+  html body .playerbar .pb-right #btnPlMgr#btnPlMgr,
+  html body .playerbar .pb-right #btnDlPb#btnDlPb,
+  html body .playerbar .pb-right #btnComments#btnComments{ padding:0 10px !important; }
+}

@@ -1,0 +1,41 @@
+
+/* W27-FX-SYNC：封面容器/黑胶定位与环绕画布几何同步 CSS（只补过渡与正方形约束，不动图层开关/透明度/自转/偏移量） */
+/* 1) ws / 三列（含 data-bm-board="trio-col"）：恢复 #coverStage 的 width 与 translate 平滑过渡（压过 W25 24-ID 只含 width/opacity 的规则） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage#coverStage#coverStage#coverStage#coverStage#coverStage.cover-stage{
+  transition: width var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              translate var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              opacity var(--bm-dur-base, 240ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)) !important;
+}
+/* 动效总开关关闭时仍严格零过渡（高于上方普通规则与 W25 24-ID 规则）；拖拽列宽 bm26-col-dragging（33-ID）仍可压过本规则保持拖拽跟手 */
+html body.bm-mo-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage#coverStage#coverStage#coverStage#coverStage#coverStage.cover-stage,
+html body[data-bm-motion="off"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage#coverStage#coverStage#coverStage#coverStage#coverStage.cover-stage{
+  transition: none !important;
+}
+html body.bm-mo-reduced #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage#coverStage#coverStage#coverStage#coverStage#coverStage.cover-stage{
+  transition-duration: var(--bm-dur-fast, 140ms) !important;
+}
+/* 2) 首页主环画布 #coverFx：在封面舞台内始终正方形且居中于 #coverStage（清残留后由本规则接管，不随非方容器拉成椭圆） */
+html body #stage #bmW6Ctl #coverStage.cover-stage > #coverFx.cover-fx{
+  left: calc(0px - var(--bm-fx-ext, 220px)) !important;
+  top: calc(0px - var(--bm-fx-ext, 220px)) !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: calc(100% + var(--bm-fx-ext, 220px) * 2) !important;
+  height: calc(100% + var(--bm-fx-ext, 220px) * 2) !important;
+  aspect-ratio: 1 / 1 !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+/* 3) 镜像浮层 #bmW18FxOverlay 防竖椭圆硬约束：aspect-ratio 恒为 1/1（7 个 ID 压过 W26-KTV 5-ID 的 aspect-ratio:auto），
+      即便 W18/W25 普通赋值剥掉内联 height 的 !important 触发 height:auto，也只会得到正方形而非 canvas.height 内禀像素高度；
+      不约束 transform / z-index / opacity：保留 W18 用户偏移 translate(dx,dy)、层级与淡入淡出。 */
+html body canvas#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay{
+  aspect-ratio: 1 / 1 !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-sizing: border-box !important;
+}

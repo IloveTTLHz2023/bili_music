@@ -1,0 +1,36 @@
+
+/* 左列 10 键功能矩阵：4 列网格（两个重点键占 2 格加大），图标+语义配色区分，底部与右侧歌词框下沿对齐 */
+@media (min-width:821px){
+  html body #stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) #pmLeftMetaBox{
+    display:flex !important; flex-direction:column !important; align-items:stretch !important;
+    align-self:stretch !important; box-sizing:border-box !important;
+  }
+  html body #stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions{
+    display:grid !important;
+    grid-template-columns:repeat(4, minmax(0, 1fr)) !important;
+    grid-template-rows:52px 42px 42px !important;
+    grid-auto-flow:row !important;
+    gap:8px !important; width:100% !important; max-width:100% !important;
+    flex:0 0 auto !important; margin:8px 0 0 0 !important; padding:0 !important;
+    max-height:none !important; opacity:1 !important; pointer-events:auto !important;
+    align-content:stretch !important; align-items:stretch !important; overflow:visible !important;
+  }
+  html body #stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button,
+  html body #stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > a{
+    position:static !important; transform:none !important; box-shadow:none !important;
+    height:auto !important; min-height:36px !important; max-height:56px !important;
+    padding:0 3px !important; margin:0 !important; border-radius:10px !important; border-width:1px !important; border-style:solid !important;
+    background-image:none !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;
+    gap:3px !important; font-size:11px !important; font-weight:600 !important; line-height:1 !important;
+    white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; text-decoration:none !important;
+    min-width:0 !important; max-width:100% !important; align-self:stretch !important;
+  }
+  html body #stage#stage#stage .now-card.now-card .now-actions.now-actions > button > svg.ic,
+  html body #stage#stage#stage .now-card.now-card .now-actions.now-actions > a > svg.ic{
+    width:12px !important; height:12px !important; min-width:12px !important; flex:none !important;
+  }
+  html body #stage#stage#stage .now-card.now-card .now-actions.now-actions > button > span,
+  html body #stage#stage#stage .now-card.now-card .now-actions.now-actions > a > span{
+    overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; flex:0 1 auto !important;
+  }
+}

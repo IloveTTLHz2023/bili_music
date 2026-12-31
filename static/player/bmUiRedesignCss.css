@@ -1,0 +1,67 @@
+
+/* ===== 右上角调音台：与原生「外观/设置」按钮同款克制风格，去掉突兀渐变大胶囊 ===== */
+.mixer-entry-pill, #btnMixer.mixer-entry-pill{
+  background:transparent !important; border:1px solid rgba(255,255,255,.1) !important;
+  color:inherit !important; font-weight:400 !important; box-shadow:none !important;
+}
+#btnMixer:hover{ background:rgba(255,255,255,.08) !important; border-color:rgba(251,114,153,.35) !important; }
+
+/* ===== 全屏右上工具组：合并为一个精致细胶囊（调音 / 列表 / 分P） ===== */
+.bm-fx-tools{
+  position:absolute !important; top:max(15px,env(safe-area-inset-top,0px)) !important; right:124px !important;
+  display:inline-flex !important; align-items:center !important; gap:0 !important;
+  background:rgba(13,18,30,.56) !important; border:1px solid rgba(255,255,255,.16) !important;
+  border-radius:999px !important; padding:2px !important; z-index:8 !important;
+  backdrop-filter:blur(12px) !important; -webkit-backdrop-filter:blur(12px) !important;
+  box-shadow:0 2px 12px rgba(0,0,0,.22) !important;
+}
+.bm-fx-tools button, .bm-fx-tools button.on{
+  background:transparent !important; border:none !important; box-shadow:none !important;
+  color:rgba(255,255,255,.88) !important; font-size:12px !important; font-weight:500 !important;
+  padding:4px 11px !important; border-radius:999px !important; line-height:1.2 !important;
+  transition:background .15s ease, color .15s ease !important;
+}
+.bm-fx-tools button + button{ border-left:1px solid rgba(255,255,255,.1) !important; border-radius:0 !important; }
+.bm-fx-tools button:hover{ background:rgba(255,255,255,.12) !important; color:#fff !important; }
+.bm-fx-tools button.on{ background:rgba(35,173,229,.28) !important; color:#e8f8ff !important; border-radius:999px !important; }
+
+/* ===== 主界面歌词框：弹性撑满，不再被压成扁条、下方不留大块空白 ===== */
+html body #stage .now-card{ align-items:stretch !important; }
+html body #stage #lyricBox.lyric-box{
+  height:clamp(250px, var(--lyric-h, 32vh), 62vh) !important;
+  min-height:240px !important; max-height:62vh !important;
+  flex:1 0 auto !important; display:flex !important; flex-direction:column !important;
+}
+html body #stage #lyricBox.lyric-box #lyricList.lyric-list{
+  flex:1 1 auto !important; min-height:0 !important; height:auto !important;
+}
+
+/* ===== 「选集」按钮：小标签形态（放进标签行），绝不拉成通栏扁条 ===== */
+html body .now-info #btnEpisodePick{
+  align-self:flex-start !important; width:auto !important; max-width:100% !important;
+  display:inline-flex !important; align-items:center !important; gap:3px;
+  flex:0 0 auto !important; margin:6px 0 2px 0 !important; padding:3px 10px !important;
+  font-size:11.5px !important; border-radius:999px !important; white-space:nowrap !important;
+}
+
+/* ===== 歌词来源弹窗：头部单行不换行、宽度舒适、来源行清爽 ===== */
+body #lyricSrcPop.lyric-src-pop, #fxStage #lyricSrcPop.lyric-src-pop{
+  width:min(560px, calc(100vw - 20px)) !important;
+  max-height:min(76vh, 560px) !important; z-index:1250 !important;
+}
+#lyricSrcPop .lsp-head{
+  display:flex !important; align-items:center !important; flex-wrap:nowrap !important; gap:10px !important;
+  margin-bottom:8px !important;
+}
+#lyricSrcPop .lsp-head > span:first-child{
+  flex:1 1 auto !important; min-width:0 !important; white-space:nowrap !important;
+  overflow:hidden !important; text-overflow:ellipsis !important; font-size:13px !important; line-height:1.35 !important;
+}
+#lyricSrcPop .lsp-head > div{
+  flex:none !important; display:flex !important; align-items:center !important; gap:5px !important; white-space:nowrap !important;
+}
+#lyricSrcPop .lsp-head .lyric-mini{
+  flex:none !important; height:26px; padding:3px 8px !important; font-size:11.5px !important;
+  line-height:1.2 !important; white-space:nowrap !important; margin:0 !important;
+}
+#btnLyricSrcLinewise{ border-color:rgba(35,173,229,.45) !important; color:#a9e8ff !important; background:rgba(35,173,229,.12) !important; }

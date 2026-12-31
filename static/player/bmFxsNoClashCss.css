@@ -1,0 +1,6 @@
+
+#fxStage #fxStageTitle{ margin-bottom:8px !important; }
+#fxStage .fxs-cover.bm-fxs-placed{
+  position:absolute !important; left:50% !important; margin:0 !important; transform:translateX(-50%) !important;
+  max-width:none !important; max-height:none !important; z-index:2 !important; flex:none !important;
+}

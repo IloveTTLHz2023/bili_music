@@ -1,0 +1,40 @@
+
+#mpSettingsModal{
+  position:fixed; inset:0; z-index:130000; display:none; align-items:center; justify-content:center;
+  background:rgba(4,8,18,.62); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+}
+#mpSettingsModal.on{ display:flex; }
+#mpSettingsModal .mp-card{
+  width:580px; max-width:calc(100vw - 28px); max-height:88vh; overflow-y:auto; box-sizing:border-box;
+  background:#111829; color:#e8f1ff; border:1px solid rgba(94,209,255,.32); border-radius:18px;
+  padding:18px 20px 16px; box-shadow:0 24px 70px rgba(0,0,0,.62); font-size:13px;
+}
+#mpSettingsModal .mp-h{ display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+#mpSettingsModal .mp-h b{ font-size:17px; color:#fff; }
+#mpSettingsModal .mp-x{ border:none; background:transparent; color:#9fb2d4; font-size:22px; cursor:pointer; padding:0 4px; line-height:1; }
+#mpSettingsModal .mp-sub{ font-size:12px; color:#95a9cc; margin-bottom:12px; line-height:1.55; }
+#mpSettingsModal .mp-modes{ display:flex; flex-direction:column; gap:7px; margin-bottom:12px; }
+#mpSettingsModal .mp-mode{
+  display:flex; align-items:flex-start; gap:10px; padding:9px 12px; border-radius:11px; cursor:pointer;
+  background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.10); transition:border-color .2s, background .2s;
+}
+#mpSettingsModal .mp-mode.on{ background:rgba(94,209,255,.11); border-color:rgba(94,209,255,.55); }
+#mpSettingsModal .mp-mode input{ margin-top:3px; accent-color:#5bd1ff; flex:none; }
+#mpSettingsModal .mp-mode b{ display:block; font-size:13px; color:#eef5ff; }
+#mpSettingsModal .mp-mode span{ display:block; font-size:11.5px; color:#95a9cc; margin-top:2px; }
+#mpSettingsModal .mp-sec{ background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.09); border-radius:12px; padding:11px 12px; margin-bottom:11px; }
+#mpSettingsModal .mp-sec-t{ font-weight:700; color:#dcebff; margin-bottom:8px; font-size:12.5px; }
+#mpSettingsModal .mp-cnt-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#mpSettingsModal .mp-step{ width:28px; height:28px; border-radius:8px; border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.07); color:#fff; font-size:15px; cursor:pointer; }
+#mpSettingsModal input[type=range].mp-rng{ flex:1; min-width:100px; accent-color:#5bd1ff; }
+#mpSettingsModal input[type=number].mp-num{ width:58px; height:28px; border-radius:8px; background:#0b1220; color:#7ef5dc; border:1px solid rgba(94,209,255,.35); text-align:center; font-size:13px; }
+#mpSettingsModal .mp-radio-row{ display:flex; gap:14px; margin-top:10px; font-size:12.5px; align-items:center; }
+#mpSettingsModal .mp-radio-row label{ display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
+#mpSettingsModal .mp-chk{ display:flex; align-items:flex-start; gap:9px; margin:9px 0; cursor:pointer; line-height:1.5; font-size:12.5px; }
+#mpSettingsModal .mp-chk input{ margin-top:3px; accent-color:#fb7299; width:15px; height:15px; flex:none; }
+#mpSettingsModal .mp-chk small{ display:block; color:#93a7ca; font-size:11px; font-weight:400; }
+#mpSettingsModal .mp-btns{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center; }
+#mpSettingsModal .mp-btn{ padding:6px 12px; border-radius:9px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); color:#e6f0ff; font-size:12px; cursor:pointer; }
+#mpSettingsModal .mp-btn:hover{ background:rgba(91,209,255,.18); }
+#mpSettingsModal .mp-btn.warn{ border-color:rgba(255,160,120,.4); color:#ffd2b8; }
+#mpSettingsModal .mp-save-note{ font-size:11.5px; color:#7ef5dc; }

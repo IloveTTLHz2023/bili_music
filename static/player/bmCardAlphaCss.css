@@ -1,0 +1,40 @@
+
+/* 按钮透明度：只降卡片内按钮与标签，绝不影响右上「透明度/缩放/纯净」控制条和歌词恢复胶囊 */
+html body.pm-alpha-on #stage .now-card button,
+html body.pm-alpha-on #stage .now-card .chip,
+html body.pm-alpha-on #stage .now-card .bili-ops .bo-btn{
+  opacity:var(--pm-btn-op, 1) !important;
+}
+html body.pm-alpha-on #stage .now-card #bmLyricRestorePill{
+  opacity:1 !important;
+}
+/* 字体透明度：只作用在每行歌词容器上，内部注音/译文/KTV 渐变不重复叠加变淡 */
+html body.pm-alpha-on #stage .now-card #lyricBox .lyric-list > *,
+html body.pm-alpha-on #stage .now-card #lyricBox .lyric-line,
+html body.pm-alpha-on #stage .now-card #nowTitle,
+html body.pm-alpha-on #stage .now-card #nowSub,
+html body.pm-alpha-on #stage .now-card #nsLine{
+  opacity:var(--pm-lyr-op, 1) !important;
+}
+
+/* 透明度调节面板 */
+html body #bmCardAlphaPop{
+  position:fixed; z-index:960; width:304px; max-width:calc(100vw - 20px);
+  padding:12px 14px 12px; border-radius:16px;
+  background:#121929; border:1px solid rgba(91,209,255,.30);
+  box-shadow:0 18px 48px rgba(0,0,0,.55); color:#e7f0ff;
+  font-size:12.5px; display:none; box-sizing:border-box;
+}
+html body #bmCardAlphaPop.on{ display:block; }
+html body #bmCardAlphaPop .pa-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+html body #bmCardAlphaPop .pa-title{ font-weight:700; font-size:13px; color:#fff; }
+html body #bmCardAlphaPop .pa-x{ border:none; background:transparent; color:#9fb2d0; font-size:16px; cursor:pointer; padding:0 4px; line-height:1; }
+html body #bmCardAlphaPop .pa-sub{ font-size:11px; color:#93a7c7; margin-bottom:10px; line-height:1.45; }
+html body #bmCardAlphaPop .pa-row{ display:flex; align-items:center; gap:8px; margin:8px 0; }
+html body #bmCardAlphaPop .pa-row > span:first-child{ flex:none; width:96px; color:#d5e3fa; font-size:12px; }
+html body #bmCardAlphaPop .pa-row input[type=range]{ flex:1; min-width:0; height:4px; accent-color:#5bd1ff; cursor:pointer; }
+html body #bmCardAlphaPop .pa-val{ flex:none; width:38px; text-align:right; font-variant-numeric:tabular-nums; font-size:11.5px; color:#7fd6ff; font-weight:600; }
+html body #bmCardAlphaPop .pa-presets{ display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; padding-top:10px; border-top:1px solid rgba(255,255,255,.08); }
+html body #bmCardAlphaPop .pa-p{ flex:1 1 auto; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.05); color:#d5e3fa; border-radius:8px; padding:5px 7px; font-size:11.5px; cursor:pointer; white-space:nowrap; }
+html body #bmCardAlphaPop .pa-p:hover{ background:rgba(91,209,255,.18); border-color:rgba(91,209,255,.45); color:#fff; }
+html body #bmCardViewCtl #bmAlphaBtn.pa-on{ background:rgba(91,209,255,.32); color:#fff; border-color:rgba(91,209,255,.7); }

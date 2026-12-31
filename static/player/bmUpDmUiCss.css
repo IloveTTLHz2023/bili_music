@@ -1,0 +1,111 @@
+
+/* ---------- 菜单展开平滑过渡（用独立 translate 属性，不覆盖元素原有 transform 居中） ---------- */
+@keyframes bmMenuPopIn { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+html body #lyricSrcPop.lyric-src-pop:not(.hidden),
+html body #lyricCatPop:not(.hidden),
+html body #bmTrPop:not(.hidden),
+html body #dmPop:not(.hidden),
+html body .look-pop.settings-pop:not(.hidden),
+html body #mixerPop:not(.hidden),
+html body #subCfgPop:not(.hidden),
+html body #episodePop.share-pop:not(.hidden) .share-card{
+  animation: bmMenuPopIn .2s cubic-bezier(.22,.75,.24,1) !important;
+}
+
+/* ---------- 当前歌单：底部固定 36px 触发条，展开只弹浮层不挤压卡片 ---------- */
+html body #stage > .upnext.bm-up-wrap,
+html body #stage > .upnext.bm-up-wrap.bm-up-folded,
+html body #stage > .upnext.bm-up-wrap:not(.bm-up-folded){
+  height:36px !important; min-height:36px !important; max-height:36px !important;
+  flex:0 0 36px !important; flex-basis:36px !important;
+  margin:2px 0 8px !important; padding:0 !important;
+  background:transparent !important; border:none !important; box-shadow:none !important;
+  overflow:visible !important; position:relative !important; z-index:24 !important;
+  display:block !important; box-sizing:border-box !important;
+}
+html body #stage > .upnext.bm-up-wrap > .bm-up-bar,
+html body #stage > .upnext.bm-up-wrap.bm-up-folded > .bm-up-bar{
+  display:flex !important; align-items:center !important; gap:8px !important;
+  height:36px !important; min-height:36px !important; max-height:36px !important; flex:0 0 36px !important;
+  width:100% !important; padding:0 14px !important; box-sizing:border-box !important;
+  border-radius:12px !important; cursor:pointer; user-select:none;
+  background:rgba(16,21,34,.96) !important; border:1px solid rgba(150,190,255,.2) !important;
+  box-shadow:0 4px 14px rgba(0,0,0,.25) !important;
+  transition:background .18s ease, border-color .18s ease !important;
+}
+html body #stage > .upnext.bm-up-wrap > .bm-up-bar:hover{ background:rgba(28,36,56,.95) !important; border-color:rgba(126,231,255,.38) !important; }
+html body #stage > .upnext.bm-up-wrap > .bm-up-bar.bm-open{
+  background:rgba(35,173,229,.2) !important; border-color:rgba(126,231,255,.55) !important;
+}
+html body #stage > .bm-up-bar .bm-up-title,
+html body #stage > .upnext.bm-up-wrap > .bm-up-bar .bm-up-title{
+  white-space:nowrap !important; font-size:12.5px !important; font-weight:600 !important; color:#e6f2ff !important;
+}
+html body #stage > .upnext.bm-up-wrap > .bm-up-bar .bm-up-sub{
+  font-size:11px !important; color:#93a6c8 !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+}
+html body #stage > .upnext.bm-up-wrap > .bm-up-bar .bm-up-toggle{
+  margin-left:auto !important; flex:none !important; height:25px !important; padding:2px 11px !important;
+  border-radius:999px !important; font-size:11.5px !important; font-weight:600 !important; color:#c6f2ff !important;
+  background:rgba(35,173,229,.18) !important; border:1px solid rgba(126,231,255,.36) !important; white-space:nowrap !important;
+}
+
+/* 向上弹出的歌单悬浮窗 */
+html body #bmUpnextFloat{
+  position:fixed !important; z-index:880 !important;
+  display:flex !important; flex-direction:column !important; box-sizing:border-box !important;
+  padding:10px 12px 10px !important; border-radius:16px !important;
+  background:rgba(16,20,33,.97) !important; border:1px solid rgba(126,210,255,.28) !important;
+  box-shadow:0 22px 60px rgba(0,0,0,.62), 0 0 0 1px rgba(0,0,0,.35) !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transform:translateY(12px) scale(.985) !important; transform-origin:50% 100% !important;
+  transition:opacity .2s ease, transform .22s cubic-bezier(.22,.75,.24,1), visibility .2s !important;
+  overflow:hidden !important; color:#e9f1ff !important;
+}
+html body #bmUpnextFloat.bm-open{
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  transform:translateY(0) scale(1) !important;
+}
+html body #bmUpnextFloat .bm-upf-top{
+  display:flex !important; align-items:center !important; justify-content:space-between !important; gap:10px !important;
+  padding:0 2px 6px !important; flex:none !important;
+}
+html body #bmUpnextFloat .bm-upf-meta{ font-size:11.5px !important; color:#9bb3d8 !important; }
+html body #bmUpnextFloat .bm-upf-x{
+  padding:2px 10px !important; border-radius:8px !important; font-size:12px !important;
+  background:rgba(255,255,255,.08) !important; border:1px solid rgba(255,255,255,.12) !important; color:#d6e6ff !important; cursor:pointer;
+}
+html body #bmUpnextFloat .bm-upf-x:hover{ background:rgba(255,255,255,.16) !important; color:#fff !important; }
+html body #bmUpnextFloat > .upnext-head{
+  display:flex !important; align-items:center !important; gap:6px !important; flex:none !important;
+  padding:0 2px 8px !important; margin:0 !important; position:static !important;
+}
+html body #bmUpnextFloat > .qlist{
+  display:flex !important; flex-direction:column !important; flex:1 1 auto !important;
+  min-height:0 !important; max-height:none !important; height:auto !important;
+  overflow-y:auto !important; overflow-x:hidden !important; margin:0 !important; padding:2px 2px 2px 0 !important;
+  gap:3px !important;
+}
+html body #bmUpnextFloat > .qlist::-webkit-scrollbar{ width:6px !important; }
+html body #bmUpnextFloat > .qlist::-webkit-scrollbar-thumb{ background:rgba(130,180,255,.35) !important; border-radius:6px !important; }
+
+/* 主界面歌词框缩放平滑过渡补充（font-size 跟随变量平滑变化） */
+html body #lyricList .lyric-line.bm-uni .uni-phon,
+html body #lyricList .lyric-line.bm-uni .bm-lrc-tr{ transition:font-size .24s ease !important; }
+
+/* 性能卡精简外观：窄巧不遮字、排队合并条 */
+html body #bmPerfCard{
+  width:min(282px, 86vw) !important; max-width:282px !important; max-height:32vh !important; overflow:hidden !important;
+  border-radius:14px !important; background:rgba(14,18,30,.88) !important; border-color:rgba(126,210,255,.24) !important;
+  padding:9px 12px !important; z-index:18 !important;
+}
+html body #bmPerfCard .bmp-title{ font-size:12px !important; }
+html body #bmPerfCard .bmp-hw{ font-size:10.5px !important; color:#8fa3c4 !important; }
+html body #bmPerfCard .bmp-list{ max-height:22vh !important; margin-top:5px !important; }
+html body #bmPerfCard .bmp-queue-sum{
+  margin:4px 0 6px !important; padding:6px 8px !important; border-radius:8px !important;
+  background:rgba(35,173,229,.1) !important; border:1px solid rgba(35,173,229,.2) !important;
+  font-size:10.5px !important; color:#a9dff5 !important; line-height:1.45 !important;
+}
+html body #bmPerfMini{ z-index:18 !important; max-width:min(320px,86vw) !important; font-size:11px !important; padding:5px 11px !important; }

@@ -1,0 +1,14 @@
+
+/* ===================== W60：KTV / 全屏 底部播放栏唯一化 =====================
+   与 W16 的三场景底栏口径对齐：首页 footer.playerbar、全屏 #fxsDock、K 歌 #kv14Dock，
+   同一时刻只允许一条底栏可见。全部用 body 级 :has() 判定（不依赖元素被挂到哪个父节点），
+   不写 JS 状态、不随切歌/重建 DOM 失效。
+   叠加源2：KTV 场景（body.bm24-ktv-on 或 #mvWin.bm24-on）隐藏首页底栏，避免与 #kv14Dock 叠加；
+   叠加源2/3：全屏舞台 (#fxStage.on，含全屏 KTV2 .bm-ktv2-on) 隐藏首页底栏，避免与 #fxsDock 叠加。
+   注意：#fxsDock 是全屏场景唯一合法底栏，纯全屏 / 纯全屏 KTV2 下不隐藏（否则全屏将没有播放栏）。 */
+html body.bm24-ktv-on footer.playerbar,
+html body:has(#mvWin#mvWin#mvWin.bm24-on) footer.playerbar,
+html body:has(#fxStage#fxStage.on) footer.playerbar,
+html body:has(#fxStage#fxStage.on.bm-ktv2-on) footer.playerbar{
+  display: none !important;
+}

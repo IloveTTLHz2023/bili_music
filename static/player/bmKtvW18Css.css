@@ -1,0 +1,216 @@
+
+/* ===================== 1) 拖拽 / 缩放稳定性（字体闪烁消除） ===================== */
+html body #mvWin.uk-active.uk-dragging,
+html body #mvWin.uk-active.uk-resizing,
+html body #mvWin.uk-dragging,
+html body #mvWin.uk-resizing{
+  transition: none !important;
+}
+/* 拖动/缩放期间冻结歌词字号（--uk-fs-freeze 在按下时快照）与扫色进度（--uk-p-freeze 快照），
+   避免每帧重排/重栅格化导致字体闪烁；松手后一次性恢复 */
+html body #mvWin.uk-dragging #ktvLayer,
+html body #mvWin.uk-resizing #ktvLayer{
+  font-size: var(--uk-fs-freeze, var(--ktv-fs, 44px)) !important;
+  --p: var(--uk-p-freeze, 0%) !important;
+  transition: none !important;
+}
+html body #mvWin.uk-dragging #ktvLayer .ktv-cur,
+html body #mvWin.uk-resizing #ktvLayer .ktv-cur{
+  transition: none !important;
+  animation: none !important;
+}
+/* 自动模式下封面容器本身也有 left/top/width/height .26s 过渡：拖拽/缩放时关掉，避免封面滞后/错位 */
+html body #mvWin.uk-dragging #ukCoverBox,
+html body #mvWin.uk-resizing #ukCoverBox{
+  transition: none !important;
+}
+html body #mvWin.uk-dragging #bm16UkCoverWrap,
+html body #mvWin.uk-resizing #bm16UkCoverWrap{
+  animation: none !important;
+}
+/* 拖动时右侧 15px 正常；缩放期间窗口内容不因底部工具条 auto-chrome 切换而跳动 */
+html body #mvWin.uk-dragging #mvTools,
+html body #mvWin.uk-resizing #mvTools{
+  transition: none !important;
+}
+
+/* ===================== 2) K 歌封面：复用统一封面系统（纯封面 / 黑胶 / CD / 律动光环） ===================== */
+/* 旧的内置圆环画布在 K 歌窗内一律隐藏：它只是首页 #coverFx 的镜像帧，形状/半径与 K 歌封面不一致 */
+html body #mvWin #ukCoverBox > .uk-ring{ display: none !important; }
+html body #mvWin #ukCoverBox{ overflow: visible !important; }
+
+/* 唯一的律动环主画布 #coverFx（由原 fxFrame→drawRing 单源绘制）临时挂到 #ukCoverBox 内：
+   190%? 取 170%：四周各留 35% 空间画外圈律动；中心与封面同心，形状直接读下方 .cover-wrap 的 m-* 类 */
+html body #mvWin #mvBody #ukCoverBox > #coverFx.cover-fx{
+  position: absolute !important;
+  inset: auto !important;
+  left: -35% !important; top: -35% !important;
+  width: 170% !important; height: 170% !important;
+  max-width: none !important; max-height: none !important;
+  margin: 0 !important; padding: 0 !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 封面盘：与主界面/全屏共用 .cover-wrap + m-plain/m-vinyl/m-cd/m-pulse（同一套类名、动画名、纹理、令牌） */
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap{
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important; top: 0 !important;
+  width: 100% !important; height: 100% !important;
+  max-width: none !important; max-height: none !important;
+  min-width: 0 !important; min-height: 0 !important;
+  margin: 0 !important; padding: 0 !important;
+  box-sizing: border-box !important;
+  aspect-ratio: 1 / 1 !important;
+  border: 0 !important;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #151d30;
+  box-shadow: 0 10px 34px rgba(0,0,0,.55), 0 0 0 3px rgba(255,255,255,.08);
+  pointer-events: auto !important;
+  cursor: pointer;
+  z-index: 1;
+  transform-origin: 50% 50% !important;
+  transition: border-radius var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              box-shadow var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              background var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              opacity var(--bm-dur-base, 240ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)) !important;
+}
+/* 封面图：基础（居中、铺满、同源过渡令牌）；各模式在其后细化 */
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap img#ukCoverImg.uk-img{
+  position: absolute !important;
+  inset: 0 !important; left: 0 !important; top: 0 !important;
+  width: 100% !important; height: 100% !important;
+  max-width: none !important; max-height: none !important;
+  margin: auto !important; padding: 0 !important; border: 0 !important;
+  display: block !important;
+  object-fit: cover !important; object-position: center center !important;
+  background: #151d30 !important;
+  box-shadow: none !important;
+  border-radius: 16px !important;
+  opacity: 1;
+  transform: none !important;
+  transition: width var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              height var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              border-radius var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              box-shadow var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              opacity var(--bm-dur-base, 240ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)) !important;
+}
+
+/* —— 纯封面（方/圆角外框，随封面尺寸） —— */
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-plain{
+  border-radius: 16px !important;
+  background: #151d30 !important;
+}
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-plain img#ukCoverImg.uk-img{
+  inset: 0 !important; left: 0 !important; top: 0 !important;
+  width: 100% !important; height: 100% !important;
+  border-radius: 16px !important;
+  background: #151d30 !important;
+  box-shadow: none !important;
+}
+/* —— 黑胶唱片：正圆黑胶盘 + 唱纹/高光（复用全局 .m-vinyl 纹理）+ 封面圆标 60% 居中 + 旋转 —— */
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-vinyl{
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  background: radial-gradient(circle, #0f0f14 0 31%, #191920 32% 100%) !important;
+  box-shadow: 0 14px 36px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08) !important;
+  animation: vinylspin 16s linear infinite !important;
+  animation-play-state: paused !important;
+}
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-vinyl img#ukCoverImg.uk-img{
+  inset: auto !important;
+  left: 20% !important; top: 20% !important; right: auto !important; bottom: auto !important;
+  width: 60% !important; height: 60% !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  background: #0f0f14 !important;
+  box-shadow: 0 0 0 2px rgba(0,0,0,.6) !important;
+  object-fit: cover !important;
+  z-index: 2 !important;
+}
+/* —— CD 镜面：正圆盘 + 彩虹反光 + 中心孔（复用全局 .m-cd 纹理）+ 旋转 —— */
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-cd{
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  background: #121824 !important;
+  box-shadow: 0 16px 44px rgba(0,0,0,.48), inset 0 0 0 1px rgba(255,255,255,.16) !important;
+  animation: vinylspin 12s linear infinite !important;
+  animation-play-state: paused !important;
+}
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-cd img#ukCoverImg.uk-img{
+  inset: 0 !important; left: 0 !important; top: 0 !important;
+  width: 100% !important; height: 100% !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  background: #121824 !important;
+  box-shadow: none !important;
+  object-fit: cover !important;
+  z-index: 2 !important;
+}
+/* —— 律动光环：隐藏封面图，只留圆形律动光晕（复用全局 pulseGlow 关键帧） —— */
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-pulse{
+  border-radius: 50% !important;
+  overflow: visible !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-pulse img#ukCoverImg.uk-img{
+  opacity: 0 !important; pointer-events: none !important;
+}
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-pulse::after{
+  content: "" !important;
+  position: absolute !important; inset: 3% !important;
+  border-radius: 50% !important; pointer-events: none !important; z-index: 0 !important;
+  border: 2px solid rgba(251,114,153,.55) !important;
+  box-shadow: 0 0 22px rgba(251,114,153,.42), inset 0 0 18px rgba(94,242,255,.28) !important;
+  animation: pulseGlow 2.6s ease-in-out infinite !important;
+}
+
+/* 只有播放中才旋转（与首页/全屏 .spinning 同一套约定） */
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-vinyl.spinning,
+html body #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-cd.spinning{
+  animation-play-state: running !important;
+}
+/* 动效总开关关闭：形变零过渡、不旋转（与全局 bm-mo-off 约定一致；保留静态纹理） */
+html body.bm-mo-off #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap,
+html body.bm-mo-off #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap img#ukCoverImg.uk-img{
+  transition: none !important;
+}
+html body.bm-mo-off #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-vinyl,
+html body.bm-mo-off #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-cd,
+html body.bm-mo-off #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap.m-pulse::after{
+  animation: none !important;
+}
+/* 精简动效：形变过渡缩短为快档 */
+html body.bm-mo-reduced #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap,
+html body.bm-mo-reduced #mvWin #mvBody #ukCoverBox > .uk-disc.cover-wrap img#ukCoverImg.uk-img{
+  transition-duration: var(--bm-dur-fast, 140ms) !important;
+}
+
+/* ===================== 3) K 歌内手动控制补齐（抽屉内注入样式） ===================== */
+html body #mvWin #kv14Sheet .kv18-grp{
+  margin: 0 20px 4px; padding: 8px 10px 9px; border-radius: 12px;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07);
+}
+html body #mvWin #kv14Sheet .kv18-grp > b{
+  display:block; margin-bottom:7px; font-size:11.5px; font-weight:700; color:#9fe8ff; letter-spacing:.3px;
+}
+html body #mvWin #kv14Sheet .kv18-sbtn.on{
+  background: rgba(251,114,153,.26) !important; border-color: rgba(251,114,153,.66) !important; color: #ffe2ee !important;
+}
+html body #mvWin #kv14Sheet .kv18-follow.on{
+  background: rgba(94,242,255,.18) !important; border-color: rgba(94,242,255,.55) !important; color: #d6fbff !important;
+}
+html body #mvWin #kv14Sheet .kv18-styles{ row-gap: 5px; }
+
+/* ===================== 4) 全屏：封面可点（W16-P 包裹层 pointer-events 修复）+ 纯封面兜底 ===================== */
+html body #fxStage #bm16FsCoverWrap.bm16-fs-cover-wrap{ pointer-events: none !important; }
+html body #fxStage #bm16FsCoverWrap.bm16-fs-cover-wrap .fxs-cover{ pointer-events: auto !important; }
+html body #fxStage .fxs-cover #fxCoverWrap.cover-wrap.m-plain img,
+html body #fxStage .fxs-cover #fxCoverWrap.cover-wrap.m-plain .cover-fallback{
+  width: 100% !important; height: 100% !important;
+  border-radius: inherit !important;
+}

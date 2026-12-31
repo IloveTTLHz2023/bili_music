@@ -1,0 +1,80 @@
+
+/* ===== 歌词字内填色三模式：custom 特定颜色 / theme 主题自动色 / invert 反色（accent 走原默认高亮色） ===== */
+body[data-lyr-fill="custom"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="custom"] #lyricList .lyric-line.sung .ll-f,
+body[data-lyr-fill="custom"] #fxStage #fxStageFill,
+body[data-lyr-fill="custom"] #ktvLayer #ktvFill,
+body[data-lyr-fill="mood"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="mood"] #lyricList .lyric-line.sung .ll-f,
+body[data-lyr-fill="mood"] #fxStage #fxStageFill,
+body[data-lyr-fill="mood"] #ktvLayer #ktvFill,
+body[data-lyr-fill="theme"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="theme"] #lyricList .lyric-line.sung .ll-f,
+body[data-lyr-fill="theme"] #fxStage #fxStageFill,
+body[data-lyr-fill="theme"] #ktvLayer #ktvFill{
+  display:block !important; visibility:visible !important; mix-blend-mode:normal !important;
+  background-color:transparent !important; -webkit-background-clip:text !important; background-clip:text !important;
+  clip-path:none !important; -webkit-clip-path:none !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important;
+}
+body[data-lyr-fill="custom"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="custom"] #lyricList .lyric-line.sung .ll-f,
+body[data-lyr-fill="custom"] #fxStage #fxStageCur #fxStageFill,
+body[data-lyr-fill="custom"] #ktvLayer #ktvFill{
+  /* 渐变色标固定在整行 0%~100%，不随 --p 伸缩移位；颜色本身稳定，只由 clip-path 按进度揭开 */
+  background-image:linear-gradient(90deg, var(--bf-c,#ff4f8b) 0%, var(--bf-c,#ff4f8b) 100%) !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+body[data-lyr-fill="theme"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="theme"] #lyricList .lyric-line.sung .ll-f,
+body[data-lyr-fill="theme"] #fxStage #fxStageCur #fxStageFill,
+body[data-lyr-fill="theme"] #ktvLayer #ktvFill{
+  background-image:linear-gradient(90deg, var(--fx-fill-c, rgb(251,114,153)) 0%, var(--fx-fill-c, rgb(251,114,153)) 100%) !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+body[data-lyr-fill="mood"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="mood"] #lyricList .lyric-line.sung .ll-f,
+body[data-lyr-fill="mood"] #fxStage #fxStageCur #fxStageFill,
+body[data-lyr-fill="mood"] #ktvLayer #ktvFill{
+  background-image:linear-gradient(90deg, var(--fxpk, rgb(251,114,153)) 0%, var(--fxbl, rgb(35,173,229)) 100%) !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+body[data-lyr-fill="custom"] #lyricList .lyric-line .ll-f *,
+body[data-lyr-fill="mood"] #lyricList .lyric-line .ll-f *,
+body[data-lyr-fill="theme"] #lyricList .lyric-line .ll-f *{
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  background:none !important; background-image:none !important; text-shadow:none !important;
+  -webkit-text-stroke:0 !important;
+}
+body[data-lyr-fill="custom"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+body[data-lyr-fill="mood"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f,
+body[data-lyr-fill="theme"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f{
+  display:none !important;
+}
+/* 反色填色：唱到部分用 difference 白色差值填充 */
+body[data-lyr-fill="invert"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-fill="invert"] #lyricList .lyric-line.sung .ll-f,
+body[data-lyr-fill="invert"] #fxStage #fxStageFill,
+body[data-lyr-fill="invert"] #ktvLayer #ktvFill{
+  display:block !important; visibility:visible !important; mix-blend-mode:difference !important;
+  background:none !important; background-image:none !important; background-color:transparent !important;
+  -webkit-background-clip:initial !important; background-clip:initial !important;
+  color:var(--fx-fill-c, #fff) !important; -webkit-text-fill-color:var(--fx-fill-c, #fff) !important; text-shadow:none !important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0) !important;
+}
+body[data-lyr-fill="invert"] #lyricList .lyric-line .ll-f *{
+  color:var(--fx-fill-c, #fff) !important; -webkit-text-fill-color:var(--fx-fill-c, #fff) !important; text-shadow:none !important; background:none !important;
+}
+body[data-lyr-fill="invert"] #lyricList .lyric-line:not(.cur):not(.sung) .ll-f{ display:none !important; }
+body[data-lyr-fill="invert"] #ktvLayer .ktv-cur, body[data-lyr-fill="invert"] #fxStageCur{ filter:none !important; }
+body[data-lyr-fill="invert"] #fxStageCur{ isolation:auto !important; }
+/* 填色随歌曲节拍律动：只作用于当前句/扫色高亮层，平滑亮度呼吸（反色模式不加 filter 避免隔离混合） */
+body[data-fill-beat="1"]:not([data-lyr-fill="invert"]) #lyricList .lyric-line.cur .ll-f,
+body[data-fill-beat="1"]:not([data-lyr-fill="invert"]) #fxStage #fxStageFill,
+body[data-fill-beat="1"]:not([data-lyr-fill="invert"]) #ktvLayer #ktvFill{
+  filter:brightness(calc(1 + var(--bp,0) * var(--beat-k,0.2))) !important;
+}

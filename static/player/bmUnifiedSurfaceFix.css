@@ -1,0 +1,31 @@
+
+@media (min-width:821px){
+  html body #stage .now-card.now-card{
+    background:linear-gradient(135deg, rgba(23,28,45,calc(.88 * var(--bm-ui-alpha-k, 1))), rgba(16,19,33,calc(.86 * var(--bm-ui-alpha-k, 1)))) !important;
+    backdrop-filter:blur(16px) saturate(130%) !important; -webkit-backdrop-filter:blur(16px) saturate(130%) !important;
+  }
+  html body #stage .now-card #lyricBox.lyric-box{
+    background:linear-gradient(180deg, rgba(11,14,25,calc(.78 * var(--bm-ui-lyr-alpha-k, var(--bm-ui-alpha-k, 1)))), rgba(11,14,25,calc(.72 * var(--bm-ui-lyr-alpha-k, var(--bm-ui-alpha-k, 1))))) !important;
+    backdrop-filter:blur(14px) !important; -webkit-backdrop-filter:blur(14px) !important;
+    border:1px solid rgba(255,255,255,0.08) !important;
+  }
+  html body #stage .now-card.bm-tight-card #nowBadge,
+  html body #stage .now-card.bm-tight-card #nowSub,
+  html body #stage .now-card.bm-tight-card #biliOpsBar{ display:none !important; }
+  html body #stage .now-card.bm-tight-card #nowTitle{ -webkit-line-clamp:1 !important; font-size:18px !important; margin:2px 0 !important; }
+  html body #stage .now-card.bm-tight-card #nowChips{ max-height:26px !important; margin:2px 0 !important; }
+  html body #stage .now-card.bm-tight-card .now-actions{ gap:6px !important; padding-top:4px !important; }
+  html body #stage .now-card.bm-tight-card .now-actions > button,
+  html body #stage .now-card.bm-tight-card .now-actions .btn-primary,
+  html body #stage .now-card.bm-tight-card .now-actions > .btn-ghost{ height:29px !important; padding:4px 9px !important; font-size:11.5px !important; }
+}
+@media (max-width:820px){
+  html body #stage .now-card.now-card{
+    background:linear-gradient(135deg, rgba(23,28,45,calc(.9 * var(--bm-ui-alpha-k, 1))), rgba(16,19,33,calc(.88 * var(--bm-ui-alpha-k, 1)))) !important;
+    backdrop-filter:blur(14px) !important; -webkit-backdrop-filter:blur(14px) !important;
+  }
+  html body #stage .now-card #lyricBox.lyric-box{
+    background:linear-gradient(180deg, rgba(11,14,25,calc(.8 * var(--bm-ui-lyr-alpha-k, var(--bm-ui-alpha-k, 1)))), rgba(11,14,25,calc(.75 * var(--bm-ui-lyr-alpha-k, var(--bm-ui-alpha-k, 1))))) !important;
+    border:1px solid rgba(255,255,255,0.08) !important;
+  }
+}

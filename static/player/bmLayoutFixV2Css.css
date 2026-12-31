@@ -1,0 +1,437 @@
+
+/* ================= V2 统一前端修复样式（集中覆盖历史冲突规则） ================= */
+/* A1 当前歌单折叠为一行紧凑条 + 展开不透明防透出 MV 文字 */
+html body #stage > .upnext.bm-up-wrap{
+  margin:0 0 8px !important; padding:0 12px !important; border-radius:12px !important;
+  background:#161b26 !important; border:1px solid rgba(255,255,255,.11) !important;
+  position:relative !important; z-index:22 !important; box-shadow:0 6px 20px rgba(0,0,0,.32) !important;
+  box-sizing:border-box !important; flex:0 0 auto !important; flex-shrink:0 !important; overflow:hidden !important;
+}
+html body #stage > .upnext.bm-up-wrap.bm-up-folded{
+  height:36px !important; min-height:36px !important; max-height:36px !important;
+  display:flex !important; align-items:center !important;
+}
+html body #stage > .upnext.bm-up-wrap:not(.bm-up-folded){
+  max-height:min(26vh, 230px) !important; overflow-y:auto !important; padding-bottom:8px !important;
+  display:flex !important; flex-direction:column !important;
+}
+html body #stage > .upnext.bm-up-wrap > .bm-up-bar{
+  display:flex !important; align-items:center !important; gap:8px !important; flex:0 0 36px !important;
+  height:36px !important; min-height:36px !important; width:100% !important; cursor:pointer; user-select:none;
+  color:#dfe8fa !important; font-size:12.5px !important; font-weight:600 !important;
+}
+.bm-up-bar .bm-up-title{ white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+.bm-up-bar .bm-up-sub{ color:#8fa1c2 !important; font-size:11.5px !important; font-weight:400 !important; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bm-up-bar .bm-up-toggle{
+  margin-left:auto !important; flex:none !important; height:25px !important; padding:2px 10px !important;
+  border-radius:999px !important; font-size:11.5px !important; color:#bff0ff !important;
+  background:rgba(35,173,229,.14) !important; border:1px solid rgba(35,173,229,.35) !important; cursor:pointer;
+}
+.bm-up-bar .bm-up-toggle:hover{ background:rgba(35,173,229,.28) !important; color:#fff !important; }
+html body #stage > .upnext.bm-up-wrap.bm-up-folded > .upnext-head,
+html body #stage > .upnext.bm-up-wrap.bm-up-folded > .qlist{ display:none !important; }
+html body #stage > .upnext.bm-up-wrap:not(.bm-up-folded) > .upnext-head{ flex:0 0 auto !important; padding:2px 2px 6px !important; }
+html body #stage > .upnext.bm-up-wrap:not(.bm-up-folded) > .qlist{ flex:0 1 auto !important; min-height:0 !important; overflow-y:auto !important; }
+
+/* A2 桌面左列紧凑宽度、封面适中、歌词框撑满卡片释放更多行 */
+@media (min-width:821px) and (min-height:521px){
+  html body #stage .now-card.now-card{
+    grid-template-columns:minmax(230px, 310px) minmax(0, 1fr) !important;
+    column-gap:20px !important; padding:12px 18px !important; row-gap:4px !important; margin:0 auto 8px !important;
+    align-items:stretch !important;
+  }
+  html body #stage .now-card #coverStage.cover-stage{
+    max-width:260px !important; aspect-ratio:1/1 !important; justify-self:center !important; align-self:center !important;
+    margin:0 auto 2px !important; flex:none !important;
+  }
+  html body #stage .now-card #lyricBox.lyric-box,
+  html body #stage #lyricBox.lyric-box{
+    height:auto !important; min-height:0 !important; max-height:none !important;
+    flex:1 1 auto !important; align-self:stretch !important; grid-row:1 / -1 !important;
+  }
+  html body #stage .now-card #lyricBox #lyricList.lyric-list{ flex:1 1 auto !important; min-height:0 !important; height:auto !important; }
+  html body #stage .now-card .now-actions.now-actions{
+    display:flex !important; flex-wrap:wrap !important; gap:6px 8px !important; align-items:center !important;
+    align-self:end !important; padding-top:6px !important; margin:0 !important; width:100% !important;
+  }
+}
+@media (min-width:821px) and (min-height:521px) and (max-height:760px){
+  html body #stage .now-card #coverStage.cover-stage{ max-width:210px !important; }
+}
+
+/* A4 唱片/封面同心铺满、消除内外圈接缝与错位过渡、精致同心中心小圆标、单层柔和投影 */
+.cover-wrap.m-cd, .cover-wrap.m-vinyl{ border-radius:50% !important; overflow:hidden !important; padding:0 !important; margin:0 !important; border:0 !important; }
+.cover-wrap.m-cd{
+  background:#121824 !important;
+  box-shadow:0 16px 44px rgba(0,0,0,.48), inset 0 0 0 1px rgba(255,255,255,.16) !important;
+}
+.cover-wrap.m-vinyl{
+  background:radial-gradient(circle,#101014 0 33%,#1c1c23 34% 100%) !important;
+  box-shadow:0 16px 44px rgba(0,0,0,.48) !important;
+}
+.cover-wrap.m-cd img, .cover-wrap.m-cd .cover-fallback{
+  position:absolute !important; left:0 !important; top:0 !important; right:0 !important; bottom:0 !important;
+  inset:0 !important; width:100% !important; height:100% !important; max-width:none !important; max-height:none !important;
+  margin:0 !important; padding:0 !important; border:0 !important; border-radius:50% !important;
+  object-fit:cover !important; box-shadow:none !important; transform:none !important; translate:none !important; scale:none !important;
+  transition:opacity .25s ease !important;
+}
+.cover-wrap.m-cd::after{
+  inset:0 !important; opacity:.42 !important; border-radius:50% !important;
+  background:conic-gradient(from 20deg,rgba(255,255,255,0) 0deg,rgba(120,225,255,.24) 46deg,rgba(255,150,225,.24) 92deg,rgba(255,255,255,.03) 138deg,rgba(150,255,205,.22) 190deg,rgba(255,215,130,.22) 236deg,rgba(160,170,255,.2) 286deg,rgba(255,255,255,0) 340deg) !important;
+}
+/* CD 中心孔改为直径 20% 的精致小圆标，严格 50% 同心居中，不挡封面人物脸 */
+.cover-wrap.m-cd::before{
+  content:"" !important; position:absolute !important;
+  left:50% !important; top:50% !important; width:20% !important; height:20% !important;
+  transform:translate(-50%,-50%) !important; translate:none !important;
+  border-radius:50% !important; z-index:3 !important; pointer-events:none !important;
+  background:radial-gradient(circle, rgba(7,10,18,.95) 0 21%, rgba(228,238,252,.86) 23% 29%, rgba(24,32,50,.28) 32% 100%) !important;
+  border:1px solid rgba(255,255,255,.22) !important; box-shadow:0 0 0 1px rgba(0,0,0,.18) !important; opacity:.9 !important;
+}
+/* 黑胶内标签严格同心 60% 居中，去掉多层错位阴影 */
+.cover-wrap.m-vinyl img, .cover-wrap.m-vinyl .cover-fallback{
+  position:absolute !important; left:20% !important; top:20% !important; width:60% !important; height:60% !important;
+  margin:0 !important; padding:0 !important; border-radius:50% !important; object-fit:cover !important;
+  box-shadow:0 0 0 2px rgba(0,0,0,.55) !important; transition:opacity .25s ease !important;
+}
+/* 全屏封面容器内层填满外框，不溢出 */
+#fxStage .fxs-cover .cover-wrap{ width:100% !important; height:100% !important; max-width:none !important; max-height:none !important; margin:0 !important; }
+
+/* B 全屏歌词护眼：默认经典居中、去灰黑脏影、预览浅灰白、KTV2 微错位不岔开 */
+/* KTV2 两行都左对齐，仅 4% / 10% 微错位，宽度 88%，视线不再左右大幅来回跑 */
+html body #fxStage.bm-ktv2-on #fxStageText{
+  padding-left:4vw !important; padding-right:4vw !important; text-align:left !important;
+  background:none !important; width:min(1120px, 96vw) !important; max-width:96vw !important;
+  bottom:max(14vh, 118px) !important; box-sizing:border-box !important;
+}
+html body #fxStage.bm-ktv2-on.fxs-dock-on:not(.fxs-idle) #fxStageText{ bottom:142px !important; }
+html body #fxStage.bm-ktv2-on #fxStageTitle{ font-size:14px !important; opacity:.72 !important; margin-bottom:6px !important; text-align:left !important; }
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：#bmKtv2Wrap .bk2-row */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：#bmKtv2Wrap .bk2-top, #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-top */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：#bmKtv2Wrap .bk2-bot, #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-bot */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：#bmKtv2Wrap .bk2-fill, #bk2FillA, #bk2FillB */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：#fxStage #bmKtv2Wrap .bk2-preview #bk2BaseB */
+/* 经典模式：当前句白字清晰细描边 + 单层轻投影，去掉稳定模式 8px 灰黑光晕叠影 */
+html body #fxStage #fxStageCur #fxStageBase,
+html body[data-font-ink="stable-stroke"] #fxStage #fxStageBase,
+html body #fxStage #fxStageBase .ph-b,
+html body[data-font-ink="stable-stroke"] #fxStage #fxStageBase .ph-b,
+html body[data-font-ink="stable-stroke"] #fxStage #fxStageBase *{
+  text-shadow:0 2px 8px rgba(0,0,0,.45) !important;
+}
+html body #fxStage #fxStageFill, html body #fxStage #fxStageInner,
+html body #fxStage #fxStageFill *, html body #fxStage #fxStageInner *{
+  text-shadow:none !important;
+}
+/* 经典下一句：覆盖原 rgba(255,255,255,.62) 暗灰压制，浅亮可读、轻投影 */
+html body #fxStage #fxStageNext,
+html body[data-font-ink="stable-stroke"] #fxStage #fxStageNext,
+html body[data-font-ink="off"] #fxStage #fxStageNext{
+  color:#e8f0ff !important; -webkit-text-fill-color:rgba(232,240,255,.92) !important;
+  text-shadow:0 2px 8px rgba(0,0,0,.45) !important;
+}
+html body #fxStage #fxStageNext .ph-t, html body #fxStage #fxStageNext .lyric-phon-sub{
+  text-shadow:none !important;
+}
+
+/* ================= C 多分辨率自适应防遮挡/裁切与顶栏不超屏 ================= */
+/* 顶栏基础：子项 min-width:0，搜索框弹性伸缩完整可见，永不换行 */
+html body .topbar{ flex-wrap:nowrap !important; }
+html body .topbar > *{ min-width:0 !important; }
+html body .topbar .brand{ flex:none !important; min-width:0 !important; }
+html body .topbar .top-actions{ flex:none !important; min-width:0 !important; display:flex !important; align-items:center !important; gap:6px !important; }
+html body .topbar .top-search, html body .topbar #topSearchWrap{
+  flex:1 1 140px !important; min-width:90px !important; max-width:420px !important; width:auto !important;
+}
+html body .topbar .ts-bar{ max-width:100% !important; box-sizing:border-box !important; }
+html body .topbar #topSearchInput{ min-width:0 !important; flex:1 1 auto !important; width:auto !important; }
+@media (max-width:1520px){
+  html body .topbar .stats{ max-width:175px !important; }
+}
+@media (max-width:1420px){
+  html body .topbar .stats{ max-width:150px !important; }
+  html body .topbar .stats .l2{ display:none !important; }
+  html body .topbar #btnReimport .btn-label, html body .topbar #btnHelp .btn-label{ display:none !important; }
+  html body .topbar #btnReimport, html body .topbar #btnHelp{ width:32px !important; min-width:32px !important; padding:0 !important; justify-content:center !important; }
+}
+@media (max-width:1180px){
+  html body .topbar .stats{ display:none !important; }
+  html body .topbar #btnShare .btn-label, html body .topbar #btnLook .btn-label, html body .topbar #btnSysBtn .btn-label, html body .topbar #btnTempoTop .btn-label{ display:none !important; }
+  html body .topbar #btnShare, html body .topbar #btnLook, html body .topbar #btnSysBtn, html body .topbar #btnTempoTop{ width:32px !important; min-width:32px !important; padding:0 !important; justify-content:center !important; }
+  html body .topbar #btnReimport{ display:none !important; }
+}
+@media (max-width:900px){
+  html body .topbar{ gap:6px !important; padding-left:10px !important; padding-right:10px !important; }
+  html body .topbar .brand-title, html body .topbar .ver-badge, html body .topbar .stats{ display:none !important; }
+  html body .topbar #btnReimport, html body .topbar #btnHelp, html body .topbar #btnShare{ display:none !important; }
+  html body .topbar .top-actions .btn-label{ display:none !important; }
+  html body .topbar .top-actions > button{ width:31px !important; min-width:31px !important; height:31px !important; padding:0 !important; justify-content:center !important; }
+  html body .topbar .top-search, html body .topbar #topSearchWrap{ flex:1 1 120px !important; min-width:90px !important; max-width:none !important; }
+}
+@media (max-width:600px){
+  html body .topbar{ padding-left:8px !important; padding-right:8px !important; gap:5px !important; }
+  html body .topbar .search-scope-sel{ display:none !important; }
+  html body .topbar .top-actions{ gap:4px !important; }
+  html body .topbar .top-actions > button{ width:29px !important; min-width:29px !important; height:30px !important; }
+  html body .topbar #btnMixer{ display:none !important; }
+}
+
+/* 歌词底栏工具栏：横向可滚动单行、按钮不折行不被压缩，#lyricSrc 独立占位不遮挡按钮 */
+html body #lyricFoot.lyric-foot{
+  display:flex !important; flex-wrap:wrap !important; overflow-x:hidden !important; overflow-y:visible !important;
+  max-width:100% !important; width:100% !important; align-items:center !important; gap:5px !important;
+  position:relative !important; flex:none !important; box-sizing:border-box !important; padding-bottom:2px !important;
+  scrollbar-width:none !important;
+}
+html body #lyricFoot.lyric-foot::-webkit-scrollbar{ display:none !important; }
+html body #lyricFoot.lyric-foot > *{ flex:none !important; white-space:nowrap !important; margin-top:0 !important; margin-bottom:0 !important; }
+html body #lyricFoot.lyric-foot > .lf-grp{ font-size:inherit !important; padding:0 !important; }
+html body #lyricFoot.lyric-foot .lf-grp > *{ flex:none !important; white-space:nowrap !important; margin-top:0 !important; margin-bottom:0 !important; }
+html body #lyricFoot #lyricSrc{
+  max-width:96px !important; width:auto !important; flex:0 0 auto !important; position:static !important;
+  overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important;
+  display:inline-block !important; left:auto !important; right:auto !important; top:auto !important; bottom:auto !important;
+  margin:0 4px 0 0 !important; padding:2px 6px !important; font-size:11px !important; line-height:1.3 !important;
+  background:rgba(255,255,255,.07) !important; border-radius:6px !important;
+}
+
+/* 桌面常规高度（>680px）：左列信息行与按钮不挤压不重叠 */
+@media (min-width:821px) and (min-height:681px){
+  html body #stage .now-card.now-card{
+    grid-template-rows:auto auto auto auto auto auto auto auto auto !important; align-content:stretch !important;
+  }
+  #stage .now-card .now-actions > button, #stage .now-card .now-actions .btn-primary, #stage .now-card .now-actions > .btn-ghost, #stage .now-card .now-actions > a{
+    margin:0 !important; transform:none !important; padding:5px 10px !important; font-size:12px !important; height:32px !important;
+  }
+}
+
+/* 桌面短屏（<=680px，如 1024x590 短屏笔记本）：3 列紧凑卡片，固定行高杜绝 grid 轨道压碎重叠 */
+@media (min-width:821px) and (max-height:680px){
+  html body .topbar{ height:52px !important; }
+  html body #stage.stage{ padding:8px 14px 8px !important; }
+  html body #stage .now-card.now-card{
+    grid-template-columns:112px minmax(0, 1fr) minmax(0, 1.2fr) !important;
+    grid-template-rows:104px 26px minmax(58px, 1fr) !important;
+    column-gap:12px !important; row-gap:6px !important; padding:10px 14px !important;
+    align-items:stretch !important; align-content:stretch !important; margin:0 auto 6px !important;
+  }
+  html body #stage .now-card .now-info{ display:contents !important; }
+  html body #stage .now-card #coverStage.cover-stage{
+    grid-column:1 !important; grid-row:1 !important; align-self:center !important; justify-self:center !important; margin:0 !important;
+    max-width:104px !important;
+  }
+  html body #stage .now-card #btnEpisodePick:not(.hidden){
+    display:inline-flex !important; grid-column:1 !important; grid-row:2 !important; align-self:center !important; justify-self:start !important;
+    height:24px !important; padding:2px 7px !important; font-size:11px !important; margin:0 !important; width:auto !important; max-width:106px !important;
+  }
+  html body #stage .now-card #nowTitle, html body #stage .now-card.bm-tight-card #nowTitle{
+    grid-column:2 !important; grid-row:1 !important; display:-webkit-box !important; -webkit-box-orient:vertical !important;
+    -webkit-line-clamp:2 !important; white-space:normal !important; height:40px !important; max-height:40px !important;
+    font-size:15px !important; line-height:20px !important; align-self:start !important; margin:2px 0 0 !important; width:100% !important;
+  }
+  html body #stage .now-card #biliOpsBar.bili-ops, html body #stage .now-card.bm-tight-card #biliOpsBar.bili-ops{
+    grid-column:2 !important; grid-row:2 !important; align-self:center !important; height:26px !important; margin:0 !important;
+    flex-wrap:nowrap !important; overflow:hidden !important; max-width:100% !important; gap:4px !important; padding:0 !important;
+  }
+  html body #stage .now-card #biliOpsBar.bili-ops:not([style*="display:none"]):not([style*="display: none"]){ display:flex !important; }
+  html body #stage .now-card #biliOpsBar .bo-btn, html body #stage .now-card #biliOpsBar .bo-triple-btn{
+    height:24px !important; min-height:24px !important; padding:2px 5px !important; font-size:10.5px !important; gap:3px !important;
+  }
+  html body #stage .now-card #nowBadge,
+  html body #stage .now-card #nsLine,
+  html body #stage .now-card #nowSub,
+  html body #stage .now-card #nowChips{ display:none !important; }
+  html body #stage .now-card .now-actions.now-actions{
+    grid-column:1 / span 2 !important; grid-row:3 !important; align-self:center !important; align-content:center !important;
+    display:flex !important; flex-wrap:wrap !important; gap:5px !important; padding:0 !important; margin:0 !important; width:100% !important;
+  }
+  #stage .now-card .now-actions > button, #stage .now-card .now-actions .btn-primary, #stage .now-card .now-actions > .btn-ghost, #stage .now-card .now-actions .dl-main-btn, #stage .now-card .now-actions > a{
+    flex:0 0 auto !important; width:auto !important; min-width:0 !important; height:28px !important;
+    padding:3px 8px !important; font-size:11px !important; margin:0 !important; transform:none !important;
+    display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:4px !important; white-space:nowrap !important;
+  }
+  html body #stage .now-card #lyricBox.lyric-box, html body #stage #lyricBox.lyric-box{
+    grid-column:3 !important; grid-row:1 / -1 !important; height:auto !important; min-height:0 !important; max-height:none !important;
+    width:100% !important; margin:0 !important; padding:8px 8px 6px !important;
+  }
+}
+
+/* 手机/平板竖屏（<=820px 且高度 >520px）：flex 换行按钮 4 枚一行，padding 充足不裁左字 */
+@media (max-width:820px) and (min-height:521px){
+  html body #stage .now-card .now-actions.now-actions{
+    display:flex !important; flex-wrap:wrap !important; gap:6px !important; align-items:center !important; align-content:center !important;
+    margin:0 !important; padding:2px 0 0 !important; width:100% !important;
+  }
+  html body #stage .now-card .now-actions > button, html body #stage .now-card .now-actions .btn-primary,
+  html body #stage .now-card .now-actions > .btn-ghost, html body #stage .now-card .now-actions .dl-main-btn,
+  html body #stage .now-card .now-actions > a{
+    flex:1 1 calc(25% - 6px) !important; min-width:0 !important; max-width:100% !important; width:auto !important;
+    height:32px !important; padding:4px 6px !important; font-size:11.5px !important; margin:0 !important; transform:none !important;
+    display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:3px !important;
+    white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; box-sizing:border-box !important;
+  }
+  html body #stage .now-card #btnEpisodePick{ margin-left:0 !important; transform:none !important; padding-left:10px !important; }
+}
+
+/* 手机横屏短屏（宽 <=960 且高 <=520，如 844x390）：左 100px 封面 + 中标题/按钮 + 右歌词，全部落在屏幕内 */
+@media (max-width:960px) and (max-height:520px){
+  html body .topbar{ height:46px !important; min-height:46px !important; padding:0 8px !important; gap:6px !important; }
+  html body .topbar .brand-title, html body .topbar .ver-badge, html body .topbar .stats{ display:none !important; }
+  html body .topbar #btnReimport, html body .topbar #btnHelp, html body .topbar #btnShare{ display:none !important; }
+  html body .topbar .top-actions .btn-label{ display:none !important; }
+  html body .topbar .top-actions > button{ width:29px !important; min-width:29px !important; height:29px !important; padding:0 !important; justify-content:center !important; }
+  html body .topbar .top-actions{ gap:4px !important; }
+  html body .topbar .search-scope-sel{ display:none !important; }
+
+  html body #stage.stage{ padding:5px 10px 5px !important; overflow-y:hidden !important; }
+  html body #stage > .upnext.bm-up-wrap{ margin:4px 0 0 !important; }
+  html body #stage > .upnext.bm-up-wrap.bm-up-folded{ height:32px !important; min-height:32px !important; max-height:32px !important; flex-basis:32px !important; }
+  html body #stage > .upnext.bm-up-wrap.bm-up-folded > .bm-up-bar{ height:32px !important; flex-basis:32px !important; min-height:32px !important; }
+
+  html body #stage .now-card.now-card{
+    grid-template-columns:104px minmax(0, 1fr) minmax(0, 1.1fr) !important;
+    grid-template-rows:100px minmax(56px, 1fr) !important;
+    column-gap:10px !important; row-gap:4px !important; padding:8px 10px !important;
+    margin:0 !important; width:100% !important; min-height:0 !important; align-items:stretch !important; align-content:stretch !important;
+  }
+  html body #stage .now-card .now-info{ display:contents !important; }
+  html body #stage .now-card #coverStage.cover-stage{
+    grid-column:1 !important; grid-row:1 / span 2 !important; align-self:center !important; justify-self:center !important;
+    width:100px !important; height:100px !important; margin:0 !important; min-height:0 !important;
+  }
+  html body #stage .now-card #nowTitle, html body #stage .now-card.bm-tight-card #nowTitle{
+    grid-column:2 !important; grid-row:1 !important; align-self:start !important; justify-self:stretch !important;
+    font-size:13.5px !important; line-height:1.3 !important; -webkit-line-clamp:2 !important; max-height:36px !important; height:auto !important;
+    margin:1px 0 0 !important; white-space:normal !important; width:100% !important;
+  }
+  html body #stage .now-card #btnEpisodePick:not(.hidden){
+    display:inline-flex !important; grid-column:2 !important; grid-row:1 !important; align-self:end !important; justify-self:start !important;
+    height:23px !important; padding:2px 8px !important; font-size:10.5px !important; margin:0 !important; width:auto !important; max-width:100% !important;
+  }
+  html body #stage .now-card #nowBadge, html body #stage .now-card #nsLine, html body #stage .now-card #nowSub,
+  html body #stage .now-card #nowChips{ display:none !important; }
+  html body #stage .now-card #biliOpsBar.bili-ops, html body #stage .now-card.bm-tight-card #biliOpsBar.bili-ops,
+  html body #stage .now-card #biliOpsBar.bili-ops:not([style*="display:none"]):not([style*="display: none"]){ display:none !important; }
+  html body #stage .now-card .now-actions.now-actions{
+    grid-column:2 !important; grid-row:2 !important; align-self:center !important; align-content:center !important;
+    display:flex !important; flex-wrap:wrap !important; gap:4px !important; margin:0 !important; padding:0 !important; width:100% !important;
+  }
+  html body #stage .now-card .now-actions > button, html body #stage .now-card .now-actions .btn-primary,
+  html body #stage .now-card .now-actions > .btn-ghost, html body #stage .now-card .now-actions .dl-main-btn,
+  html body #stage .now-card .now-actions > a{
+    flex:0 0 auto !important; width:auto !important; min-width:0 !important; height:26px !important;
+    padding:2px 7px !important; font-size:10.5px !important; margin:0 !important; transform:none !important;
+    display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:3px !important;
+    white-space:nowrap !important; border-radius:8px !important;
+  }
+  html body #stage .now-card .now-actions > button svg, html body #stage .now-card .now-actions > a svg{ width:11px !important; height:11px !important; flex:none !important; }
+  html body #stage .now-card #lyricBox.lyric-box, html body #stage #lyricBox.lyric-box{
+    grid-column:3 !important; grid-row:1 / span 2 !important; align-self:stretch !important;
+    width:100% !important; height:auto !important; min-height:0 !important; max-height:none !important;
+    margin:0 !important; padding:6px 8px 6px !important;
+  }
+}
+
+/* 全屏舞台顶部工具条：右上「调音/列表/分P」与「退出全屏」一行，画面工具胶囊带独立第二行，互不重叠不压歌词 */
+html body #fxStage .fxs-exit, html body #fxStage #btnFxStageExit{
+  top:12px !important; right:12px !important; bottom:auto !important; height:30px !important; padding:4px 12px !important;
+  font-size:12px !important; z-index:12 !important; display:inline-flex !important; align-items:center !important; white-space:nowrap !important;
+}
+html body #fxStage .bm-fx-tools{
+  position:absolute !important; top:12px !important; right:108px !important; left:auto !important; bottom:auto !important;
+  max-width:calc(100vw - 250px) !important; width:auto !important; display:inline-flex !important; flex-wrap:nowrap !important;
+  gap:0 !important; z-index:11 !important; padding:1px !important; margin:0 !important; overflow:visible !important;
+}
+html body #fxStage .bm-fx-tools button{
+  font-size:11.5px !important; font-weight:500 !important; padding:3px 9px !important; height:26px !important; line-height:18px !important; white-space:nowrap !important;
+}
+html body #fxStage #fxsArtBar, html body #fxsArtBar.fxs-artbar{
+  position:absolute !important; top:48px !important; left:50% !important; right:auto !important;
+  transform:translateX(-50%) !important; width:max-content !important; max-width:calc(100vw - 28px) !important;
+  flex-wrap:nowrap !important; justify-content:flex-start !important; overflow-x:auto !important; overflow-y:hidden !important;
+  gap:5px !important; padding:4px 9px !important; border-radius:999px !important; box-sizing:border-box !important;
+  scrollbar-width:none !important; z-index:10 !important; margin:0 !important;
+}
+html body #fxStage #fxsArtBar::-webkit-scrollbar{ display:none !important; }
+html body #fxStage #fxsArtBar > *{ flex:none !important; white-space:nowrap !important; }
+html body #fxStage #fxsArtBar select, html body #fxStage #fxsArtBar .gs-btn{
+  font-size:11px !important; padding:3px 7px !important; height:26px !important; max-width:112px !important; min-height:0 !important;
+  display:inline-flex !important; align-items:center !important; box-sizing:border-box !important;
+}
+html body #fxStage #fxsArtBar button, html body #fxStage #fxsArtBar button.fxs-tgl{
+  font-size:11px !important; padding:3px 8px !important; height:26px !important; min-height:0 !important; white-space:nowrap !important; box-sizing:border-box !important;
+}
+html body #fxStage #fxsArtBar .fxs-art-sep{ height:14px !important; }
+@media (max-width:900px){
+  html body #fxStage .bm-fx-tools{ right:106px !important; max-width:calc(100vw - 230px) !important; }
+  html body #fxStage .bm-fx-tools button{ font-size:11px !important; padding:3px 6px !important; height:24px !important; line-height:16px !important; }
+  html body #fxStage .fxs-exit, html body #fxStage #btnFxStageExit{ top:12px !important; right:10px !important; width:auto !important; min-width:0 !important; max-width:82px !important; height:28px !important; padding:3px 9px !important; font-size:11px !important; }
+  html body #fxStage #fxsArtBar{ top:46px !important; max-width:calc(100vw - 16px) !important; padding:3px 7px !important; }
+}
+
+/* ================= D 信用行默认收起（可开关）与弹幕可读性 ================= */
+html body #lyricList .lyric-line.is-credit{ display:none !important; }
+html body.bm-show-credit #lyricList .lyric-line.is-credit{ display:block !important; }
+
+/* 主界面弹幕图层：高于卡片背景但 pointer-events:none 不挡任何按钮点击 */
+html body #dmLayerMain.dm-main-layer{ position:fixed !important; z-index:24 !important; pointer-events:none !important; }
+#dmLayerMain .dm-item{ pointer-events:none !important; text-shadow:0 1px 3px rgba(0,0,0,.92), 0 0 4px rgba(0,0,0,.55) !important; font-weight:700 !important; }
+/* 弹幕设置弹窗总开关醒目突出 */
+#dmPop .dm-row:has(#dmOn){ background:rgba(94,242,200,.10); border:1px solid rgba(94,242,200,.32); border-radius:10px; padding:8px 10px !important; margin:6px 0 10px !important; }
+#dmPop #dmOn{ width:16px !important; height:16px !important; accent-color:#5ef2c8; }
+#dmPop .dm-row:has(#dmOn) label{ font-size:13.5px !important; font-weight:700 !important; color:#d8fff4 !important; display:inline-flex !important; align-items:center !important; gap:8px !important; cursor:pointer; }
+
+/* ================= G 对照译文行（不灰黑、当前行高亮、不改变 .lyric-line 数量） ================= */
+html body #lyricList .lyric-line .bm-lrc-tr{
+  display:block; margin-top:3px; font-size:.82em; line-height:1.45; font-weight:600;
+  color:#bfe8ff !important; -webkit-text-fill-color:#bfe8ff !important;
+  text-shadow:none !important; -webkit-text-stroke:0px transparent !important; paint-order:normal !important;
+  pointer-events:none !important; letter-spacing:.2px; opacity:.88 !important; word-break:break-word;
+}
+html body #lyricList .lyric-line.cur .bm-lrc-tr,
+html body[data-font-ink] #lyricList .lyric-line.cur .bm-lrc-tr{
+  color:#6ef3ff !important; -webkit-text-fill-color:#6ef3ff !important; opacity:1 !important;
+  text-shadow:0 0 10px rgba(94,242,255,.25) !important;
+}
+html body #lyricList .lyric-line.sung .bm-lrc-tr{ opacity:.84 !important; }
+html body #lyricList .lyric-line .bm-lrc-tr .bm-tr-sep{ opacity:.65; font-weight:400; }
+html body #lyricList .lyric-line .bm-tr-phon-line{
+  display:block; margin-top:3px; font-size:.72em; line-height:1.35; color:#a8d8f8 !important; -webkit-text-fill-color:#a8d8f8 !important;
+  text-shadow:none !important; -webkit-text-stroke:0px transparent !important; pointer-events:none !important;
+}
+/* 并排一行模式：.lyric-line 变 flex 容器，原词 .ll-wrap 与译文 flex 项同行排列、过长自动换行，扫色层 .ll-f 仍只在 .ll-wrap 内 */
+html body.bm-tr-mode-inline #lyricList .lyric-line{
+  display:flex !important; flex-wrap:wrap !important; align-items:baseline !important; justify-content:center !important;
+  column-gap:0 !important; row-gap:2px !important; text-align:center !important;
+}
+html body.bm-tr-mode-inline #lyricList .lyric-line > .ll-wrap{ flex:0 1 auto !important; display:block !important; width:auto !important; max-width:100% !important; }
+html body.bm-tr-mode-inline #lyricList .lyric-line > .bm-lrc-tr{ flex:0 1 auto !important; display:block !important; max-width:100% !important; margin-top:0 !important; font-size:.8em !important; }
+html body.bm-tr-mode-inline #lyricList .lyric-line > .bm-tr-phon-line{ flex:0 0 100% !important; }
+
+/* 对照浮层 */
+#bmTrPop{ position:fixed; z-index:2147482300; width:min(344px, calc(100vw - 20px)); box-sizing:border-box; padding:12px 13px 11px;
+  border-radius:12px; background:rgba(14,21,36,.98); border:1px solid rgba(130,195,255,.38); box-shadow:0 14px 40px rgba(0,0,0,.6);
+  color:#eaf2ff; font-size:12.5px; }
+#bmTrPop.hidden{ display:none !important; }
+#bmTrPop .bmtr-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; padding-bottom:7px; border-bottom:1px solid rgba(255,255,255,.1); font-weight:700; color:#9ee8ff; }
+#bmTrPop .bmtr-x{ background:none; border:none; color:#9eb2d4; font-size:18px; cursor:pointer; padding:0 4px; line-height:1; }
+#bmTrPop .bmtr-on-row{ display:flex; align-items:center; gap:8px; font-weight:700; font-size:13px; color:#eafff8; cursor:pointer; margin-bottom:10px; }
+#bmTrPop .bmtr-on-row input{ width:15px; height:15px; accent-color:#5ef2c8; }
+#bmTrPop .bmtr-sec-lb{ font-size:11.5px; color:#9fb5d8; margin-bottom:6px; font-weight:600; }
+#bmTrPop .bmtr-modes{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+#bmTrPop .bmtr-modes label{ display:inline-flex; align-items:center; gap:4px; padding:5px 9px; border-radius:8px; background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.12); cursor:pointer; font-size:12px; color:#dfeaff; }
+#bmTrPop .bmtr-modes label:has(input:checked){ background:rgba(94,242,255,.18); border-color:rgba(94,242,255,.55); color:#eaffff; }
+#bmTrPop .bmtr-modes input{ margin:0; accent-color:#5ef2ff; }
+#bmTrPop .bmtr-reload{ width:100%; height:30px; border-radius:8px; font-size:12px; font-weight:700; color:#c9f2ff; background:rgba(35,173,229,.18); border:1px solid rgba(35,173,229,.45); cursor:pointer; }
+#bmTrPop .bmtr-reload:hover{ background:rgba(35,173,229,.3); color:#fff; }
+#bmTrPop .bmtr-reload:disabled{ opacity:.5; cursor:default; }
+#bmTrPop .bmtr-status{ margin-top:8px; font-size:11.5px; line-height:1.55; color:#a9bede; word-break:break-word; }
+
+html body #btnEpisodePick.hidden, html body #stage .now-card #btnEpisodePick.hidden{ display:none !important; }
+html body #lyricFoot .lyric-mini.hidden{ display:none !important; }
+#fxStage .fxs-cur{ font-size:clamp(30px, 3.8vw, 56px); }
+html body #fxStage #fxStageNext{ font-size:var(--fxs-next-eff, 22px); }
+
+/* @@BM_V2_CSS_END */

@@ -1,0 +1,307 @@
+
+/* ============ 0) 卡片禁止横向滚动 ============
+   .now-card 是 overflow:hidden 的滚动容器且内容比卡片宽 120px；焦点/scrollIntoView/滚动锚定会改 card.scrollLeft，
+   导致整列内容左移、封面被裁、按钮跑到卡片左侧（用户看到的“左侧小折叠按钮”/封面消失）。overflow-x:clip 让它不再是滚动容器。 */
+html body #stage > .now-card{
+  overflow-x: clip !important;
+}
+@media (min-width:821px){
+  /* ============ 1) 唱片下方 10 键矩阵：唯一真源（CSS） ============
+     背景：bmBtn10DesignJs 每 600ms 写内联 order/grid/尺寸/配色/标题，bmLayoutInlineLockJs 每 450ms 又把这些内联删掉，
+     删掉后回落到旧 CSS 的 order/span → 按键每 150ms 换位换尺寸（真实采集：每个按钮 8.5s 内 style 属性变更 196 次）。
+     本片段把这两个定时器的内联写入在运行时冻结，由下面这组高优先级 CSS 一次算准，之后稳态零 DOM 写入。 */
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions{
+    display:grid !important;
+    grid-template-columns:repeat(4, minmax(0, 1fr)) !important;
+    grid-template-rows:52px 42px 42px !important;
+    grid-auto-flow:row !important;
+    grid-auto-rows:auto !important;
+    gap:8px !important;
+    width:100% !important; max-width:100% !important;
+    height:auto !important; min-height:0 !important; max-height:none !important;
+    flex:0 0 auto !important;
+    margin:8px 0 0 0 !important; padding:0 !important;
+    opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+    align-content:stretch !important; align-items:stretch !important; justify-items:stretch !important;
+    overflow:visible !important;
+  }
+  /* 展开态：卡片第二行吃掉剩余高度，左列 stretch + 按钮组 margin-top:auto → 矩阵底沿与右侧歌词框底沿齐平 */
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded){
+    grid-template-rows:auto minmax(0, 1fr) !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) #pmLeftMetaBox#pmLeftMetaBox{
+    display:flex !important; flex-direction:column !important; align-items:stretch !important; justify-content:flex-start !important;
+    align-self:stretch !important; width:100% !important; height:auto !important; min-height:0 !important; max-height:none !important;
+    margin:0 !important; padding:0 !important; gap:6px !important; box-sizing:border-box !important; overflow:visible !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions{
+    margin-top:auto !important;
+  }
+
+  /* 10 个键的基础形态（覆盖旧 bmActions4x2Unified / bmBtn10Design 等所有历史规则） */
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button,
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > a{
+    display:inline-flex !important; align-items:center !important; justify-content:center !important;
+    align-self:stretch !important; justify-self:stretch !important;
+    width:100% !important; min-width:0 !important; max-width:100% !important;
+    height:auto !important; min-height:0 !important; max-height:none !important;
+    margin:0 !important; padding:0 4px !important;
+    border-radius:10px !important; border-width:1px !important; border-style:solid !important;
+    box-shadow:none !important; background-image:none !important;
+    position:static !important; transform:none !important; text-decoration:none !important; text-shadow:none !important;
+    gap:4px !important; font-size:11px !important; font-weight:600 !important; line-height:1 !important; letter-spacing:0 !important;
+    white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+    opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+    transition:filter .16s ease, border-color .16s ease, background .16s ease !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button:hover,
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > a:hover{
+    filter:brightness(1.2) saturate(1.08) !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > button > svg.ic,
+  html body #stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > a > svg.ic{
+    width:12px !important; height:12px !important; min-width:12px !important; flex:none !important;
+    display:block !important; opacity:1 !important; stroke-width:2 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > button > span,
+  html body #stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > a > span{
+    color:inherit !important; font-size:inherit !important; font-weight:inherit !important; line-height:1 !important;
+    overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important;
+    flex:0 1 auto !important; min-width:0 !important; opacity:1 !important;
+  }
+
+  /* 每个键的顺序 / 占格 / 语义配色（与 bmBtn10DesignJs 的 SPECS 一致，但不再依赖内联样式）
+     注意：每条都带双 id（#btnX#btnX）且重复声明 display/height，用来压过旧样式（40189 行 30px、40198 行隐藏 BigPlay/Accomp、
+     40252 行隐藏规则、bmActionsHeroGrid 的 32px 等） */
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnBigPlay#btnBigPlay{
+    display:inline-flex !important; order:0 !important; grid-column:span 2 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    font-size:13px !important; background:rgba(35,173,229,.28) !important; border-color:rgba(35,173,229,.72) !important; color:#f0fbff !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnBigPlay#btnBigPlay > svg.ic{ color:#5fd6ff !important; }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnBigPlay#btnBigPlay.on{
+    background:rgba(35,173,229,.4) !important; border-color:rgba(95,214,255,.9) !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnKtv#btnKtv{
+    display:inline-flex !important; order:1 !important; grid-column:span 2 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    font-size:13px !important; background:rgba(251,114,153,.28) !important; border-color:rgba(251,114,153,.72) !important; color:#fff0f5 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnKtv#btnKtv > svg.ic{ color:#ff86ad !important; }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnLyric#btnLyric{
+    display:inline-flex !important; order:2 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    background:rgba(96,165,250,.16) !important; border-color:rgba(96,165,250,.5) !important; color:#e8f2ff !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnLyric#btnLyric > svg.ic{ color:#7cc2ff !important; }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnLyric#btnLyric.pm-lyr-on,
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnLyric#btnLyric.on{
+    background:rgba(96,165,250,.24) !important; border-color:rgba(96,165,250,.68) !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnBigFxStage#btnBigFxStage{
+    display:inline-flex !important; order:3 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    background:rgba(167,139,250,.16) !important; border-color:rgba(167,139,250,.5) !important; color:#f0ebff !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnBigFxStage#btnBigFxStage > svg.ic{ color:#b79bff !important; }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnMv#btnMv{
+    display:inline-flex !important; order:4 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    background:rgba(129,140,248,.17) !important; border-color:rgba(129,140,248,.5) !important; color:#edf0ff !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnMv#btnMv > svg.ic{ color:#9aa4ff !important; }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnDlCenter#btnDlCenter{
+    display:inline-flex !important; order:5 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    background:rgba(52,211,153,.15) !important; border-color:rgba(52,211,153,.48) !important; color:#e6fff4 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnDlCenter#btnDlCenter > svg.ic{ color:#4ee2ab !important; }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnInst#btnInst{
+    display:inline-flex !important; order:6 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    background:rgba(45,212,191,.14) !important; border-color:rgba(45,212,191,.46) !important; color:#e5fffb !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnInst#btnInst > svg.ic{ color:#3fe0cc !important; }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnInst#btnInst.on{
+    background:rgba(45,212,191,.26) !important; border-color:rgba(63,224,204,.74) !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnAccomp#btnAccomp{
+    display:inline-flex !important; order:7 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    background:rgba(251,191,36,.14) !important; border-color:rgba(251,191,36,.45) !important; color:#fff9e6 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnAccomp#btnAccomp > svg.ic{ color:#fcd34d !important; }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnReshuffle#btnReshuffle{
+    display:inline-flex !important; order:8 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    background:rgba(251,146,60,.15) !important; border-color:rgba(251,146,60,.46) !important; color:#fff2e8 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnReshuffle#btnReshuffle > svg.ic{ color:#fda96b !important; }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > a#linkBili#linkBili{
+    display:inline-flex !important; order:9 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+    background:rgba(34,211,238,.14) !important; border-color:rgba(34,211,238,.45) !important; color:#e8fcff !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > a#linkBili#linkBili > svg.ic{ color:#5ce8f8 !important; }
+
+  /* ============ 2) 歌词折叠态：卡片高度由内容撑开，左列完整不被压扁裁切 ============
+     背景：折叠后 layoutMain 把卡片高度压到 356px（卡内仅 332px），左列需要 214(封面)+393(标题/三连/10键)≈645px，
+     卡片 overflow:hidden 直接裁掉第 2、3 行按键，并且 bm-tight-card 又把封面缩到 188、按钮压到 27px。
+     JS 给卡片加 .bm-w2-folded 并在折叠期间冻结 layoutMain 的卡片/队列高度写入，这里用 CSS 定义正确折叠布局。 */
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded:not(.pm-pure-mode){
+    /* 高度由 JS 按左列自然内容算准（≈645px）写入内联；行模板保持 auto + 1fr，右栏被约束在卡片内滚动 */
+    min-height:0 !important; max-height:none !important;
+    grid-template-columns:clamp(268px, 23vw, 308px) minmax(0, 1fr) !important;
+    grid-template-rows:auto minmax(0, 1fr) !important;
+    align-content:stretch !important; align-items:stretch !important;
+    overflow-x:clip !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded:not(.pm-pure-mode) #coverStage.cover-stage,
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded.bm-tight-card:not(.pm-pure-mode) #coverStage.cover-stage{
+    grid-column:1 !important; grid-row:1 !important;
+    width:min(100%, 214px) !important; max-width:214px !important; min-width:0 !important;
+    height:auto !important; aspect-ratio:1 / 1 !important;
+    justify-self:center !important; align-self:start !important;
+    margin:0 auto !important; transform:none !important; transition:none !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded:not(.pm-pure-mode) #pmLeftMetaBox#pmLeftMetaBox{
+    grid-column:1 !important; grid-row:2 !important;
+    display:flex !important; flex-direction:column !important; align-items:stretch !important; justify-content:flex-start !important;
+    align-self:stretch !important; height:auto !important; min-height:0 !important; max-height:none !important;
+    width:100% !important; max-width:100% !important; gap:6px !important; margin:0 !important; padding:0 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded #pmLeftMetaBox#pmLeftMetaBox #nowTitle{
+    text-align:left !important; width:100% !important; margin:0 !important;
+    font-size:17px !important; line-height:1.35 !important; -webkit-line-clamp:2 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions{
+    grid-template-rows:52px 42px 42px !important;
+    margin-top:8px !important; margin-bottom:0 !important;
+    max-height:none !important; opacity:1 !important; pointer-events:auto !important; overflow:visible !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded #biliOpsBar.bili-ops,
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded.bm-tight-card #biliOpsBar.bili-ops{
+    display:grid !important; grid-template-columns:repeat(4, minmax(0, 1fr)) !important; gap:5px !important;
+    width:100% !important; max-width:100% !important; height:auto !important; max-height:none !important; min-height:30px !important;
+    margin:2px 0 0 0 !important; padding:0 !important; overflow:hidden !important; opacity:1 !important; visibility:visible !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded #lyricBox.lyric-box.bm-qfill-on{
+    grid-column:2 !important; grid-row:1 / span 2 !important;
+    align-self:stretch !important; justify-self:stretch !important;
+    width:100% !important; height:100% !important; max-height:100% !important; min-height:0 !important;
+    display:flex !important; flex-direction:column !important; overflow:hidden !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card.bm-w2-folded #lyricBox.lyric-box.bm-qfill-on #bmCollapseFillPanel{
+    display:flex !important; flex:1 1 auto !important; min-height:0 !important; height:100% !important; overflow:hidden !important;
+  }
+
+  /* ============ 3) 点赞 / 投币 / 收藏 / 一键三连 ============ */
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar{
+    display:grid !important; grid-template-columns:repeat(4, minmax(0, 1fr)) !important; gap:5px !important;
+    width:100% !important; max-width:100% !important;
+    height:auto !important; min-height:30px !important; max-height:none !important;
+    margin:2px 0 0 0 !important; padding:0 !important;
+    overflow:hidden !important; opacity:1 !important; visibility:visible !important; align-items:stretch !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > .bo-btn{
+    display:inline-flex !important; flex-direction:row !important; align-items:center !important; justify-content:center !important;
+    gap:4px !important; width:100% !important; min-width:0 !important; max-width:100% !important;
+    height:30px !important; min-height:30px !important; max-height:30px !important;
+    padding:0 5px !important; margin:0 !important; border-radius:9px !important; box-sizing:border-box !important;
+    background:rgba(15, 22, 38, .62) !important; border:1px solid rgba(140, 168, 220, .2) !important; color:#e9f0ff !important;
+    font-size:11px !important; font-weight:600 !important; line-height:1 !important;
+    white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+    position:static !important; transform:none !important; box-shadow:none !important; opacity:1 !important;
+    transition:background .16s ease, border-color .16s ease !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > .bo-btn:hover{
+    background:rgba(30, 44, 72, .78) !important; border-color:rgba(140, 190, 255, .42) !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > .bo-btn .bo-ic{
+    width:13px !important; height:13px !important; min-width:13px !important; flex:none !important; margin:0 !important;
+    display:block !important; opacity:1 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > .bo-btn > span{
+    min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important;
+    font-variant-numeric:tabular-nums !important; font-size:11px !important; line-height:1 !important; color:inherit !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > #boLike.on-like{
+    background:rgba(35,173,229,.2) !important; border-color:rgba(35,173,229,.55) !important; color:#dff6ff !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > #boCoin.on-coin{
+    background:rgba(246,196,69,.18) !important; border-color:rgba(246,196,69,.55) !important; color:#ffeec2 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > #boFav.on-fav{
+    background:rgba(251,191,36,.16) !important; border-color:rgba(251,191,36,.5) !important; color:#ffe6a8 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > #boTriple.bo-triple-btn{
+    gap:3px !important; padding:0 3px !important;
+    background:linear-gradient(135deg, rgba(251,114,153,.28), rgba(155,108,255,.24)) !important;
+    border-color:rgba(251,114,153,.58) !important; color:#fff0f6 !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > #boTriple.bo-triple-btn > span{
+    font-size:10.5px !important;
+  }
+  html body #stage#stage#stage#stage .now-card.now-card #biliOpsBar#biliOpsBar > #boTriple.bo-triple-btn .bo-ic{ color:#ffd1e2 !important; }
+}
+
+/* ============ 2b) 折叠 / 收起类按钮统一成同一套玻璃胶囊（不再突兀） ============ */
+html body #btnLyricHide,
+html body #psqMinBtn, html body #psqCardBtn, html body #psqFullBtn{
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important;
+  height:28px !important; min-height:28px !important; max-height:28px !important;
+  padding:0 12px !important; border-radius:999px !important;
+  background:rgba(255,255,255,.055) !important; border:1px solid rgba(160,185,230,.24) !important;
+  color:#d7e4fb !important; font-size:11.5px !important; font-weight:600 !important; line-height:1 !important;
+  box-shadow:none !important; white-space:nowrap !important; text-shadow:none !important; opacity:1 !important;
+  transition:background .18s ease, border-color .18s ease, color .18s ease !important;
+}
+html body #btnLyricHide:hover,
+html body #psqMinBtn:hover, html body #psqCardBtn:hover, html body #psqFullBtn:hover{
+  background:rgba(91,209,255,.16) !important; border-color:rgba(91,209,255,.5) !important; color:#ffffff !important;
+}
+html body #btnLyricHide{ background:rgba(91,209,255,.1) !important; border-color:rgba(91,209,255,.34) !important; color:#dff3ff !important; }
+
+html body #bmCollapseFillPanel{
+  background:linear-gradient(180deg, rgba(18,26,44,.74), rgba(12,18,32,.64)) !important;
+  border:1px solid rgba(120,160,235,.16) !important; border-radius:16px !important;
+}
+html body #bmCollapseFillPanel .bcp-head{
+  padding:10px 14px !important; gap:8px !important;
+  background:rgba(255,255,255,.03) !important; border-bottom:1px solid rgba(255,255,255,.08) !important;
+}
+html body #bmCollapseFillPanel .bcp-title{ font-size:13px !important; font-weight:700 !important; color:#e8f2ff !important; }
+html body #bmCollapseFillPanel .bcp-btn,
+html body #bmCollapseFillPanel .lof-btn,
+html body #pmStableLyricContent .pm-lc-restore,
+html body .pm-fill-btn{
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  height:28px !important; padding:0 12px !important; border-radius:999px !important;
+  background:rgba(255,255,255,.06) !important; border:1px solid rgba(160,185,230,.24) !important;
+  color:#dbe7ff !important; font-size:11.5px !important; font-weight:600 !important; line-height:1 !important;
+  cursor:pointer !important; white-space:nowrap !important; box-shadow:none !important;
+  transition:background .18s ease, border-color .18s ease, color .18s ease !important;
+}
+html body #bmCollapseFillPanel .bcp-btn:hover,
+html body #bmCollapseFillPanel .lof-btn:hover,
+html body #pmStableLyricContent .pm-lc-restore:hover,
+html body .pm-fill-btn:hover{
+  background:rgba(91,209,255,.16) !important; border-color:rgba(91,209,255,.5) !important; color:#ffffff !important;
+}
+html body #bmCollapseFillPanel .bcp-btn.primary,
+html body #pmStableLyricContent .pm-lc-restore,
+html body .pm-fill-btn{
+  background:linear-gradient(135deg, rgba(91,209,255,.28), rgba(96,165,250,.2)) !important;
+  border-color:rgba(91,209,255,.55) !important; color:#eaf8ff !important;
+}
+html body #bmCollapseFillPanel .bcp-btn.primary:hover{
+  background:linear-gradient(135deg, rgba(91,209,255,.4), rgba(96,165,250,.3)) !important;
+}
+
+/* ============ 4) 歌单弹窗：单一实例 + 无宽度跳变 ============ */
+html body #plMgrPop{
+  transition:none !important;
+  right:auto !important;
+}
+html body .plm-pop:not(#plMgrPop){ display:none !important; }
+html body #bmUpnextFloat{ display:none !important; }

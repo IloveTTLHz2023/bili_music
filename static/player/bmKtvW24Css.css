@@ -1,0 +1,572 @@
+
+/* ===================== 1) 旧 K 歌壳退场（仅新 K 歌激活时隐藏；节点保留给原函数调用） ===================== */
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on > #mvBar,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on > .mv-progress,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #mvTools,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #mvToolsPill,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #btnKtvFloatClose,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #mvQPop,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #mvResize,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on .uk-rh,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCtrlBar,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ktvLayer,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Sheet,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14QualPanel,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #fxsDrawer,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #episodePop,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #fxsLyrTools,
+/* W60 底栏唯一化：KTV 场景（含全屏 KTV2 与 K 歌窗口同屏）只保留 #kv14Dock。
+   原写法是 #mvWin 后代选择器，hpSyncMount 把 #fxsDock 挂回 #fxStage 后即失效；
+   改用 body 级 :has() 判断，与 #fxsDock 的挂载位置无关，切歌/重建 DOM 后依然生效。 */
+html body.bm24-ktv-on:not(:has(#mvWin#mvWin#mvWin#mvWin.bm24-under-fs)) #fxsDock,
+html body:has(#mvWin#mvWin#mvWin#mvWin.bm24-on:not(.bm24-under-fs)) #fxsDock{
+  display: none !important;
+}
+html body.bm24-ktv-on #accompPop,
+html body.bm24-ktv-on #instMenu,
+html body.bm24-ktv-on #mixerPop{
+  display: none !important;
+}
+html body #bm16More-ktv,
+html body #bm16MoreBtn-ktv{ display: none !important; }
+
+/* ===================== 2) 单舞台外框：#mvWin 全舞台视区 + 复用 #mvBody 与 W16-P #kv14Dock ===================== */
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on.max{
+  position: fixed !important; left: 0 !important; top: 0 !important;
+  width: 100vw !important; height: 100vh !important; height: 100dvh !important;
+  max-width: none !important; max-height: none !important; min-width: 0 !important; min-height: 0 !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
+  transform: none !important; translate: none !important; scale: 1 !important;
+  display: flex !important; flex-direction: column !important;
+  z-index: 130 !important; background: #070b16 !important;
+  box-shadow: none !important; overflow: hidden !important;
+  transition: none !important; animation: none !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on.hidden{ display: none !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on.ktv-detached-hide{ display: none !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on.bm24-under-fs{ z-index: 60 !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on > #mvBody{
+  flex: 1 1 auto !important; order: 10 !important; width: 100% !important; height: auto !important;
+  min-height: 0 !important; max-height: none !important; position: relative !important; overflow: hidden !important;
+  background: radial-gradient(circle at 50% 24%, #1a2644 0%, #0c1324 52%, #060913 100%) !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on > #kv14Dock,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock{
+  flex: none !important; order: 50 !important; position: relative !important;
+  width: 100% !important; left: auto !important; right: auto !important; bottom: auto !important;
+  z-index: 44 !important; display: flex !important; flex-direction: column !important;
+  padding: 4px 18px 8px !important; margin: 0 !important;
+  background: linear-gradient(180deg, rgba(11,16,29,.94), rgba(7,10,19,.99)) !important;
+  border-top: 1px solid rgba(251,114,153,.22) !important; box-shadow: 0 -10px 28px rgba(0,0,0,.35) !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock.bm16-bar > #kv14Prog{ order: 0 !important; height: 20px !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock .kv14-row,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock.bm16-bar > .kv14-row{
+  order: 1 !important; min-height: 54px !important; height: 54px !important; width: 100% !important;
+  display: grid !important; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) !important; align-items: center !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock .kv14-left > *,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock .kv14-right > *{ display: none !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock #bm16MoreBtn-ktv{ display: none !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Play{ width: 56px !important; height: 56px !important; min-width: 56px !important; min-height: 56px !important; max-height: 56px !important; }
+
+/* 背景视频：复用 #mvVideo，按统一 stageBg（mv / mvblur / solid）呈现 */
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #mvBody > #mvVideo{
+  position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important;
+  max-width: none !important; max-height: none !important; object-fit: cover !important; margin: 0 !important;
+  transition: opacity .25s ease, filter .25s ease !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on[data-stagebg="mv"] #mvBody > #mvVideo{ display: block !important; opacity: .96 !important; filter: brightness(1) saturate(1.04) !important; transform: none !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on[data-stagebg="mvblur"] #mvBody > #mvVideo{ display: block !important; opacity: .85 !important; filter: blur(24px) brightness(.82) saturate(1.22) !important; transform: scale(1.12) !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on[data-stagebg="solid"] #mvBody > #mvVideo{ opacity: 0 !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #bmKtv24BgSlot{
+  position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important;
+  max-width: none !important; max-height: none !important; z-index: 3 !important; pointer-events: none !important;
+  display: block !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #mvBody > #bmGlVizCanvas{
+  position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important;
+  z-index: 3 !important; pointer-events: none !important; mix-blend-mode: screen !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #mvBody > #dmLayerMv{ z-index: 4 !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox{ z-index: 6 !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > #coverFx.cover-fx{
+  position: absolute !important; left: -35% !important; top: -35% !important; width: 170% !important; height: 170% !important;
+  pointer-events: none !important; z-index: 0 !important;
+}
+
+/* ===================== 3) 共享 K 歌组件（内嵌与独立窗完全相同的类名 / data 属性 / 布局） ===================== */
+.bm24-root{
+  /* W52：K 歌旧视觉 token（--bm24-accent #ff5c8e / --bm24-base / --bm24-sw / --bm24-sc / --bm24-font）已删除；
+     歌词行视觉统一用全屏同一组 --uni-* token（--uni-base / --uni-accent / --uni-sw / --uni-sc / --uni-next /
+     --uni-nsw / --uni-phon-color / --uni-tr-color），由 #bmLyricServiceCss 统一歌词皮肤消费。 */
+  --bm24-cov-bottom: 250px;
+  position: absolute; inset: 0; z-index: 20; pointer-events: none; overflow: hidden;
+  font-family: "Microsoft YaHei","PingFang SC",system-ui,sans-serif; color: #eef3ff; user-select: none;
+}
+.bm24-root *, .bm24-pop-dock *{ box-sizing: border-box; }
+.bm24-root button{ font-family: inherit; -webkit-tap-highlight-color: transparent; }
+.bm24-topbar{
+  position: absolute; left: 0; right: 0; top: 0; min-height: 52px; padding: 8px 14px 6px;
+  display: flex; align-items: center; gap: 12px; z-index: 30; pointer-events: auto;
+  background: linear-gradient(180deg, rgba(5,8,16,.68), rgba(5,8,16,0));
+}
+.bm24-iconbtn, .bm24-pill{
+  appearance: none; border: 1px solid rgba(255,255,255,.16); background: rgba(14,20,36,.56); color: #eef3ff;
+  border-radius: 999px; min-height: 34px; padding: 0 13px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .16s ease, border-color .16s ease;
+}
+.bm24-iconbtn:hover, .bm24-pill:hover{ background: rgba(251,114,153,.22); border-color: rgba(251,114,153,.52); }
+.bm24-pill.on{ background: rgba(251,114,153,.30); border-color: rgba(251,114,153,.68); color: #ffe3ec; }
+.bm24-track-meta{ flex: 1; min-width: 0; text-align: center; pointer-events: none; }
+.bm24-track-title{ font-size: 15px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 2px 10px rgba(0,0,0,.65); }
+.bm24-track-sub{ margin-top: 2px; font-size: 11px; color: rgba(218,229,250,.78); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm24-top-actions{ display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: nowrap; }
+.bm24-root[data-bm24-mode="embed"] [data-bm24-poponly]{ display: none !important; }
+.bm24-root[data-bm24-mode="pop"] [data-bm24-poponly-hide]{ display: none !important; }
+
+.bm24-scrim{
+  position: absolute; left: 0; right: 0; bottom: 0; height: 22%; z-index: 5; pointer-events: none;
+  background: linear-gradient(180deg, rgba(5,8,16,0), rgba(5,8,16,.32));
+}
+
+.bm24-bottom-stack{
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px; width: min(860px, calc(100% - 20px));
+  display: flex; flex-direction: column; gap: 8px; z-index: 26; pointer-events: auto;
+}
+.bm24-accomp-row{ display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.bm24-seg{
+  display: inline-flex; padding: 4px; gap: 4px; border-radius: 999px;
+  background: rgba(12,18,32,.78); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(12px);
+}
+.bm24-segbtn{
+  border: 0; background: transparent; color: #c6d2ea; height: 36px; padding: 0 20px; border-radius: 999px;
+  font-size: 13.5px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: background .16s ease, color .16s ease;
+}
+.bm24-segbtn:hover{ color: #fff; background: rgba(255,255,255,.08); }
+.bm24-segbtn.on{ background: linear-gradient(135deg, #fb7299, #e84f86); color: #fff; box-shadow: 0 4px 18px rgba(251,114,153,.38); }
+.bm24-segbtn.bm24-busy:not(.on){ border: 1px dashed rgba(251,114,153,.55); }
+.bm24-acc-status{ font-size: 11.5px; color: #b8c7e6; max-width: 330px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bm24-tempo-row{
+  display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto;
+  scrollbar-width: none; padding: 1px 4px;
+}
+.bm24-tempo-row::-webkit-scrollbar{ display: none; }
+.bm24-tp-lab{ font-size: 11.5px; color: #9fb0d0; margin-right: 2px; flex: none; }
+.bm24-mini-chip{
+  flex: none; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(13,19,34,.68); color: #dce6fa; font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.bm24-mini-chip.on{ background: rgba(94,242,255,.18); border-color: rgba(94,242,255,.55); color: #d9fbff; }
+
+.bm24-dock-nav{
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 4px 0 0;
+}
+.bm24-navbtn{
+  position: relative; height: 58px; border-radius: 18px; border: 1px solid rgba(255,255,255,.14);
+  background: linear-gradient(180deg, rgba(24,33,56,.88), rgba(13,19,34,.92)); color: #eef3ff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 12.5px; font-weight: 800; cursor: pointer; backdrop-filter: blur(12px);
+  transition: transform .14s ease, border-color .16s ease, background .16s ease;
+}
+.bm24-navbtn:hover{ border-color: rgba(251,114,153,.55); background: linear-gradient(180deg, rgba(52,34,62,.92), rgba(24,24,44,.94)); }
+.bm24-navbtn:active{ transform: scale(.97); }
+.bm24-navbtn.on{ border-color: rgba(251,114,153,.75); background: linear-gradient(180deg, rgba(251,114,153,.30), rgba(24,30,52,.94)); }
+.bm24-nav-ic{ font-size: 18px; line-height: 1.1; }
+.bm24-badge{
+  position: absolute; top: 6px; right: 12px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: rgba(251,114,153,.9); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* ===================== 4) 一层底部抽屉 bottom sheet（内含页签，绝不再弹二级窗） ===================== */
+.bm24-sheet-mask{ display: none; position: absolute; inset: 0; z-index: 48; background: rgba(3,5,12,.48); pointer-events: auto; }
+.bm24-root.bm24-sheet-open .bm24-sheet-mask{ display: block; }
+.bm24-sheet{
+  display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: 0;
+  width: min(920px, calc(100% - 12px)); height: min(66%, 470px); max-height: calc(100% - 58px); min-height: 220px;
+  z-index: 52; border-radius: 22px 22px 0 0; border: 1px solid rgba(251,114,153,.30); border-bottom: 0;
+  background: rgba(11,16,29,.975); box-shadow: 0 -18px 60px rgba(0,0,0,.62);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  flex-direction: column; overflow: hidden; pointer-events: auto;
+}
+.bm24-root.bm24-sheet-open .bm24-sheet{ display: flex; }
+.bm24-sheet-grab{ flex: none; width: 40px; height: 4px; border-radius: 99px; background: rgba(255,255,255,.22); margin: 7px auto 2px; }
+.bm24-sheet-head{
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 12px 9px; border-bottom: 1px solid rgba(255,255,255,.07);
+}
+.bm24-sheet-tabs{ display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.bm24-sheet-tabs::-webkit-scrollbar{ display: none; }
+.bm24-sheet-tabs button{
+  flex: none; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid transparent;
+  background: transparent; color: #aebbd6; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+.bm24-sheet-tabs button.on{ background: rgba(251,114,153,.24); border-color: rgba(251,114,153,.6); color: #ffe3ee; }
+.bm24-sheet-x{
+  flex: none; width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.05); color: #dbe5fa; font-size: 18px; cursor: pointer;
+}
+.bm24-sheet-body{ flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 18px; -webkit-overflow-scrolling: touch; }
+.bm24-pane{ display: none; }
+.bm24-pane.on{ display: block; }
+.bm24-sec{ margin: 0 0 12px; padding: 11px 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); }
+.bm24-sec:last-child{ margin-bottom: 0; }
+.bm24-sec-t{ display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 12.5px; font-weight: 800; color: #e9f1ff; }
+.bm24-sec-t span:last-child{ font-size: 11px; font-weight: 600; color: #9fb2d4; }
+.bm24-row{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; font-size: 12px; color: #c9d6f0; }
+.bm24-row label{ display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #d4def2; }
+.bm24-btn{
+  min-height: 30px; padding: 0 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.06); color: #e4ecff; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.bm24-btn:hover{ border-color: rgba(94,242,255,.45); background: rgba(94,242,255,.12); }
+.bm24-btn.on, .bm24-btn.pri{ background: rgba(251,114,153,.25); border-color: rgba(251,114,153,.62); color: #ffe4ee; }
+.bm24-sel{
+  max-width: 100%; min-height: 32px; padding: 4px 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,.16);
+  background: #131c31; color: #e9f1ff; font-size: 12px; font-weight: 600; outline: none;
+}
+.bm24-search-bar{ display: flex; align-items: center; gap: 7px; margin-bottom: 10px; flex-wrap: nowrap; }
+.bm24-search-bar input[type="search"]{
+  flex: 1; min-width: 80px; height: 36px; border-radius: 11px; border: 1px solid rgba(255,255,255,.16);
+  background: rgba(5,9,18,.8); color: #fff; padding: 0 12px; font-size: 13px; outline: none;
+}
+.bm24-search-bar input[type="search"]:focus{ border-color: rgba(251,114,153,.65); }
+.bm24-search-status{ font-size: 11.5px; color: #9fb4d8; margin: 4px 0 8px; }
+.bm24-list{ display: flex; flex-direction: column; gap: 6px; }
+.bm24-item{
+  display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 9px; border-radius: 12px;
+  background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); cursor: pointer;
+}
+.bm24-item:hover{ background: rgba(94,242,255,.08); border-color: rgba(94,242,255,.22); }
+.bm24-item.cur{ background: rgba(251,114,153,.13); border-color: rgba(251,114,153,.45); }
+.bm24-th{ width: 38px; height: 38px; border-radius: 9px; object-fit: cover; flex: none; background: #1b2642; }
+.bm24-th-ph{ display: inline-flex; align-items: center; justify-content: center; color: #8ea4d0; font-weight: 800; }
+.bm24-it-mid{ flex: 1; min-width: 0; }
+.bm24-it-t{ font-size: 12.5px; font-weight: 700; color: #f0f5ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm24-it-s{ margin-top: 2px; font-size: 11px; color: #96a8cb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm24-it-acts{ display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: nowrap; }
+.bm24-qbtn{
+  min-width: 28px; height: 28px; padding: 0 7px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.05); color: #dce7fc; font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.bm24-qbtn:hover{ background: rgba(251,114,153,.24); border-color: rgba(251,114,153,.5); }
+.bm24-qbtn.del:hover{ background: rgba(255,82,110,.32); }
+.bm24-grid4{ display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 7px; }
+.bm24-grid5{ display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 7px; }
+.bm24-eq-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px 14px; }
+.bm24-eq-item{ font-size: 11px; color: #b8c8e6; }
+.bm24-eq-item div{ display: flex; justify-content: space-between; margin-bottom: 2px; }
+.bm24-eq-item b{ color: #8fe9ff; font-weight: 700; }
+.bm24-eq-item input{ width: 100%; accent-color: #fb7299; }
+.bm24-rng-row{ display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 12px; color: #cbd8f2; }
+.bm24-rng-row > span:first-child{ flex: none; min-width: 66px; color: #a9bce0; }
+.bm24-rng-row input[type="range"]{ flex: 1; min-width: 80px; accent-color: #fb7299; }
+.bm24-rng-row b{ flex: none; min-width: 48px; text-align: right; color: #8fe9ff; font-variant-numeric: tabular-nums; }
+.bm24-tip{ font-size: 11px; color: #8ea2c8; line-height: 1.55; margin-top: 6px; }
+
+/* 封面 m-* 在独立窗的同款外观（主窗同时与 W18 规则一致） */
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-plain{ border-radius: 18px !important; background: #151d30 !important; overflow: hidden !important; animation: none !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-plain img.uk-img{ inset: 0 !important; width: 100% !important; height: 100% !important; border-radius: 18px !important; opacity: 1 !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-vinyl,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-cd{ border-radius: 50% !important; animation: bm24vinyl 16s linear infinite !important; animation-play-state: paused !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-vinyl.spinning,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-cd.spinning{ animation-play-state: running !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-cd{ animation-duration: 12s !important; }
+@keyframes bm24vinyl{ to{ transform: rotate(360deg); } }
+@keyframes bm24pulse{ 0%,100%{ transform: scale(.93); opacity: .65; } 50%{ transform: scale(1.06); opacity: 1; } }
+body.bm-mo-off #mvWin.bm24-on #ukCoverBox .uk-disc,
+body.bm-mo-off #mvWin.bm24-on #ukCoverBox .uk-disc::after{ animation: none !important; }
+
+/* ===================== 5) 独立窗文档骨架（无 audio / video / WebGL） ===================== */
+html body.bm24-pop-body{ margin: 0 !important; background: #060913 !important; overflow: hidden !important; }
+.bm24-pop-stage{ position: relative; width: 100vw; height: calc(100vh - 82px); height: calc(100dvh - 82px); overflow: hidden; background: radial-gradient(circle at 50% 24%, #1a2644, #0c1324 52%, #060913); }
+.bm24-pop-coverbg{ position: absolute; inset: -50px; background-size: cover; background-position: center; filter: blur(48px) brightness(.42) saturate(1.3); opacity: .85; pointer-events: none; z-index: 0; }
+.bm24-pop-vcv, .bm24-pop-bcv{ position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.bm24-pop-vcv{ z-index: 1; }
+.bm24-pop-stage[data-stagebg="mv"] .bm24-pop-vcv{ opacity: .96; filter: brightness(1) saturate(1.04); }
+.bm24-pop-stage[data-stagebg="mvblur"] .bm24-pop-vcv{ opacity: .85; filter: blur(24px) brightness(.82) saturate(1.22); transform: scale(1.12); }
+.bm24-pop-coverbg{ filter: blur(42px) brightness(.68) saturate(1.2); opacity: .6; }
+.bm24-pop-stage[data-stagebg="solid"] .bm24-pop-vcv{ opacity: 0; }
+.bm24-pop-bcv{ z-index: 3; mix-blend-mode: screen; }
+.bm24-pop-stage > .bm24-scrim{ z-index: 5; }
+.bm24-pop-stage > #ukCoverBox{ position: absolute !important; margin: 0 !important; z-index: 6 !important; pointer-events: auto; }
+.bm24-pop-stage > #ukCoverBox > #bm24PopRingCv{ position: absolute !important; left: -35% !important; top: -35% !important; width: 170% !important; height: 170% !important; pointer-events: none; z-index: 0; }
+.bm24-pop-stage > #ukCoverBox > .uk-disc.cover-wrap{ position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; cursor: pointer; z-index: 1; box-shadow: 0 12px 34px rgba(0,0,0,.55), 0 0 0 3px rgba(255,255,255,.09); }
+.bm24-pop-stage > #ukCoverBox .uk-disc img.uk-img{ position: absolute; object-fit: cover; background: #151d30; display: block; }
+.bm24-pop-stage > #ukCoverBox .m-vinyl{ background: radial-gradient(circle, #0f0f14 0 31%, #191920 32% 100%) !important; overflow: hidden; }
+.bm24-pop-stage > #ukCoverBox .m-vinyl img.uk-img{ left: 20% !important; top: 20% !important; width: 60% !important; height: 60% !important; border-radius: 50% !important; }
+.bm24-pop-stage > #ukCoverBox .m-cd{ background: conic-gradient(from 20deg,#7fd7ff,#c9a6ff,#ffb3d1,#ffe7a1,#8affd4,#7fd7ff) !important; overflow: hidden; }
+.bm24-pop-stage > #ukCoverBox .m-cd img.uk-img{ inset: 0 !important; width: 100% !important; height: 100% !important; border-radius: 50% !important; }
+.bm24-pop-stage > #ukCoverBox .m-cd::before{ content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(18,24,36,.36); z-index: 2; pointer-events: none; }
+.bm24-pop-stage > #ukCoverBox .m-pulse{ background: transparent !important; box-shadow: none !important; overflow: visible; animation: none !important; }
+.bm24-pop-stage > #ukCoverBox .m-pulse img.uk-img{ opacity: 0 !important; }
+.bm24-pop-stage > #ukCoverBox .m-pulse::after{ content: ""; position: absolute; inset: 3%; border-radius: 50%; border: 2px solid rgba(251,114,153,.62); box-shadow: 0 0 24px rgba(251,114,153,.5), inset 0 0 18px rgba(94,242,255,.3); animation: bm24pulse 2.4s ease-in-out infinite; }
+.bm24-pop-dock{
+  width: 100%; height: 82px; display: flex; flex-direction: column; padding: 4px 18px 8px;
+  background: linear-gradient(180deg, rgba(11,16,29,.96), rgba(7,10,19,.99)); border-top: 1px solid rgba(251,114,153,.22);
+  font-family: "Microsoft YaHei","PingFang SC",sans-serif; color: #eef3ff;
+}
+.bm24-pop-dock #kv14Prog{ display: flex; align-items: center; gap: 8px; height: 20px; }
+.bm24-pop-dock #kv14ProgBar{ flex: 1; height: 4px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; cursor: pointer; }
+.bm24-pop-dock #kv14ProgFill{ height: 100%; width: 0%; background: linear-gradient(90deg,#23ade5,#fb7299); border-radius: 99px; }
+.bm24-pop-dock .kv14-tm{ font-size: 10.5px; color: #a9b6d2; min-width: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+.bm24-pop-dock .kv14-row{ flex: 1; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; }
+.bm24-pop-dock .kv14-center{ display: flex; align-items: center; justify-content: center; gap: 18px; grid-column: 2; }
+.bm24-pop-dock .kv14-nav{ width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); color: #fff; font-size: 16px; cursor: pointer; }
+.bm24-pop-dock .kv14-play{ width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: linear-gradient(135deg,#ffd3e0,#fb7299 55%,#e04a7e); color: #1d0b13; font-size: 20px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 20px rgba(251,114,153,.5); }
+
+@media (max-width: 760px){
+  .bm24-topbar{ padding: 6px 8px; gap: 6px; min-height: 46px; flex-wrap: wrap; }
+  .bm24-track-meta{ order: 3; flex-basis: 100%; text-align: center; margin-top: -2px; }
+  .bm24-track-title{ font-size: 13px; }
+  .bm24-track-sub{ display: none; }
+  .bm24-iconbtn, .bm24-pill{ min-height: 30px; padding: 0 9px; font-size: 11.5px; }
+  .bm24-top-actions{ gap: 4px; }
+  .bm24-segbtn{ height: 32px; padding: 0 13px; font-size: 12px; }
+  .bm24-acc-status{ display: none; }
+  .bm24-dock-nav{ gap: 6px; }
+  .bm24-navbtn{ height: 54px; border-radius: 15px; font-size: 11.5px; }
+  .bm24-badge{ right: 6px; }
+  /* W52：旧 .bm24-lyrics-box{bottom}/.bm24-lyr-p2 规则已删（类名随旧 renderLyricView 删除，版式与显隐由 W44 接管） */
+  .bm24-sheet{ width: calc(100% - 6px); height: min(62%, 450px); border-radius: 18px; }
+  .bm24-sheet-tabs button{ padding: 0 10px; font-size: 11.5px; }
+  .bm24-search-bar{ flex-wrap: wrap; }
+}
+@media (max-height: 640px){
+  /* W52：旧 .bm24-lyr-p2/.bm24-lyr-m1 隐藏规则已删（类名随旧 renderLyricView 删除；侧行显隐由 W44 按 data-bm24-lyr 控制） */
+  .bm24-lyrics-box{ bottom: 184px; }
+  .bm24-navbtn{ height: 48px; }
+}
+
+/* ===================== 6) W26 K 歌增强：底栏收纳/自动隐藏、歌词版式/位置/特效、封面拖拽不闪、6点柄隐藏 ===================== */
+html body.bm24-ktv-on #bmW24LyrMove,
+html body.bm24-ktv-on #w22LyrHandles,
+html body.bm24-ktv-on #bmW9LyrGrip,
+html body.bm24-ktv-on #w22LyrResize,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #bmW24LyrMove,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on .c9-grip,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on .bm-w6-grip{
+  display: none !important; opacity: 0 !important; pointer-events: none !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #mvMsg:empty{ display: none !important; }
+
+/* 顶部居中：曲名真居中于视口，不随左右按钮数量偏移 */
+.bm24-topbar{ pointer-events: none; }
+.bm24-topbar > button, .bm24-top-actions{ pointer-events: auto; }
+.bm24-topbar > button:first-child{ margin-right: 0; }
+.bm24-topbar .bm24-track-meta{
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(36vw, 500px); flex: none; text-align: center;
+}
+.bm24-top-actions{ margin-left: auto; }
+@media (max-width: 900px){
+  .bm24-topbar .bm24-track-meta{ position: static; transform: none; width: auto; flex: 1; }
+}
+
+/* 底部收纳栏：放入 #kv14Dock（避开 W16-P .kv14-left/.kv14-center/.kv14-right 收纳），原 .kv14-row 隐藏 */
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock.bm16-bar{
+  position: absolute !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
+  width: 100% !important; max-width: none !important; margin: 0 !important;
+  padding: 3px 14px 7px !important; z-index: 44 !important;
+  display: flex !important; flex-direction: column !important; flex: none !important;
+  transform: translateY(calc(100% - 8px)) !important; opacity: .28 !important;
+  transition: transform .2s ease, opacity .2s ease !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on.bm24-bar-show #kv14Dock,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on.bm24-bar-pin #kv14Dock,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on.bm24-bar-hover #kv14Dock{
+  transform: translateY(0) !important; opacity: 1 !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock > .kv14-row,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock.bm16-bar > .kv14-row,
+html body .bm24-pop-dock .kv14-row{
+  display: none !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock > #kv14Prog,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #kv14Dock.bm16-bar > #kv14Prog{
+  display: flex !important; order: 0 !important; height: 18px !important; flex: none !important; width: 100% !important;
+}
+.bm24-dock-bar{
+  order: 2 !important; flex: none !important; width: 100% !important;
+  display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: center !important;
+  gap: 6px !important; padding: 3px 0 1px; overflow-x: auto; scrollbar-width: none; pointer-events: auto;
+}
+.bm24-dock-bar::-webkit-scrollbar{ display: none; }
+.bm24-dbtn{
+  appearance: none; flex: 0 0 auto; height: 32px; min-width: 34px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.15); background: rgba(24,33,56,.88); color: #e8f0ff;
+  font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  transition: background .15s ease, border-color .15s ease;
+}
+.bm24-dbtn:hover{ background: rgba(251,114,153,.24); border-color: rgba(251,114,153,.55); }
+.bm24-dbtn.on{ background: rgba(251,114,153,.30); border-color: rgba(251,114,153,.68); color: #ffe4ee; }
+.bm24-dbtn.bm24-dplay{ border-radius: 50%; width: 36px; min-width: 36px; padding: 0; font-size: 14px; }
+.bm24-dbtn.bm24-dplay.main{
+  width: 42px; min-width: 42px; height: 42px; font-size: 16px; color: #1d0b13;
+  background: linear-gradient(135deg, #ffd3e0, #fb7299 55%, #e04a7e); border-color: rgba(255,255,255,.72);
+  box-shadow: 0 4px 16px rgba(251,114,153,.42);
+}
+.bm24-mini-badge{
+  font-style: normal; font-size: 10px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px;
+  background: rgba(251,114,153,.9); color: #fff; display: inline-flex; align-items: center; justify-content: center;
+}
+html body:not(.bm24-ktv-on):not(.bm24-pop-body) #bmKtv24DockBar{ display: none !important; }
+.bm24-bar-hot{
+  position: absolute !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+  height: 30px !important; width: 100% !important; z-index: 43 !important; background: transparent !important; pointer-events: auto !important;
+}
+
+/* 抽屉避开底栏，底栏显示时可自由点击 */
+.bm24-sheet{
+  bottom: 76px !important; height: min(62%, 470px) !important; max-height: calc(100% - 136px) !important;
+  border-radius: 20px !important; border-bottom: 1px solid rgba(251,114,153,.30) !important; z-index: 52 !important;
+}
+.bm24-sheet-mask{ background: rgba(3,5,12,.32) !important; }
+.bm24-root{ z-index: 45 !important; }
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on > #kv14Dock{ z-index: 56 !important; }
+.bm24-root .bm24-sheet{ z-index: 55 !important; }
+.bm24-root .bm24-sheet-mask{ z-index: 50 !important; }
+
+/* 封面自由拖拽 + 开关不闪：display 恒 block，opacity 只在子层 .uk-disc / #coverFx / #bm24PopRingCv 过渡（绕开 W14K 内联 transition:none） */
+html body #mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox{
+  display: block !important; opacity: 1 !important; visibility: visible !important;
+  pointer-events: auto !important; cursor: grab !important; z-index: 8 !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap,
+html body #mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > #coverFx.cover-fx,
+html body #mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > #bm24PopRingCv{
+  pointer-events: auto !important;
+  opacity: 1 !important; visibility: visible !important;
+  transition: opacity .24s ease, visibility .24s ease !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on.bm24-cov-off #ukCoverBox{
+  pointer-events: none !important; cursor: default !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on.bm24-cov-off #ukCoverBox > .uk-disc.cover-wrap,
+html body #mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on.bm24-cov-off #ukCoverBox > #coverFx.cover-fx,
+html body #mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on.bm24-cov-off #ukCoverBox > #bm24PopRingCv{
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+}
+html body #mvWin.bm24-on.bm24-cov-dragging #ukCoverBox{ cursor: grabbing !important; }
+html body #mvWin.bm24-on.bm24-cov-dragging #bm16UkCoverWrap,
+html body #mvWin.bm24-on.bm24-cov-dragging #ukCoverBox{
+  transition: none !important; animation: none !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on.bm24-cov-dragging #bm16UkCoverWrap.bm16-uk-cover-wrap{
+  transform: none !important; translate: none !important; scale: 1 !important; opacity: 1 !important;
+}
+html body #mvWin.bm24-on #ukCoverBox > .uk-disc{ touch-action: none !important; user-select: none !important; }
+html body #mvWin.bm24-on #ukCoverBox > .bm24-cov-rs{
+  position: absolute; right: -8px; bottom: -8px; width: 22px; height: 22px; border-radius: 50%;
+  background: linear-gradient(135deg, #fb7299, #5ef2ff); border: 2px solid #0b1020;
+  box-shadow: 0 2px 12px rgba(0,0,0,.6); z-index: 25; cursor: nwse-resize;
+  opacity: 0; pointer-events: none; transition: opacity .16s ease;
+}
+html body #mvWin.bm24-on:not(.bm24-cov-off) #ukCoverBox:hover > .bm24-cov-rs,
+html body #mvWin.bm24-on #ukCoverBox > .bm24-cov-rs:hover,
+html body #mvWin.bm24-on.bm24-cov-dragging #ukCoverBox > .bm24-cov-rs{
+  opacity: 1 !important; pointer-events: auto !important;
+}
+
+/* 歌词版式：默认上下滚动 / 左右错开（flex 流式错行不重叠） / 占满画面 */
+/* W52：W24 旧「左右错开 / 占满画面」flex 版式与 bm24fx-* 旧切句动画已删除
+   （版式由 W44 重写层接管，扫色/切换特效由 #bmLyricServiceCss 统一皮肤与 W44 data-w44-kl-* 统一驱动，不再两套规则打架）。 */
+
+/* 独立窗舞台撑满视口（底栏 absolute 覆盖，不挤占舞台高度） */
+.bm24-pop-stage{ height: 100vh !important; height: 100dvh !important; width: 100% !important; flex: 1 1 auto !important; }
+.bm24-pop-dock #kv14Prog{ flex: none !important; }
+.bm24-plat-lb{ padding: 3px 8px; border-radius: 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); cursor: pointer; }
+.bm24-acc-item-btns{ display: flex; flex-direction: column; gap: 4px; }
+.bm24-acc-item-btns .bm24-qbtn{ height: 26px; min-width: 64px; font-size: 11px; }
+.bm24-lsrc-dot{ width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+@media (max-width: 760px){
+  .bm24-dock-bar{ justify-content: flex-start !important; gap: 5px !important; }
+  .bm24-dbtn{ height: 30px; padding: 0 8px; font-size: 11px; }
+  .bm24-sheet{ bottom: 72px !important; height: min(64%, 450px) !important; }
+}
+/* ===== W44 KTV-COVER-PERF：大屏 K 歌封面/唱片/节拍特效渲染性能补丁（纯 CSS 合成层/静态阴影/去掉不可合成过渡；不改 DOM/行为） =====
+   放在 #bmKtvW24Css 末尾：主窗与独立窗（buildPopShellHtml 复制 cssTxt）都会带上。 */
+/* 1) 黑胶/CD 旋转层：单独提升合成层 + 关闭背面渲染；34~44px 大模糊外投影移到不旋转的静态伪元素层，
+      旋转层只做 GPU transform（阴影方向也固定，不随唱片自转）。仅作用于 K 歌大屏(#mvWin.bm24-on)与独立窗(.bm24-pop-stage)。 */
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-vinyl,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-cd,
+html body.bm24-pop-body .bm24-pop-stage > #ukCoverBox > .uk-disc.cover-wrap.m-vinyl,
+html body.bm24-pop-body .bm24-pop-stage > #ukCoverBox > .uk-disc.cover-wrap.m-cd{
+  will-change: transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+/* 主窗嵌入大屏：外投影 34~44px 大模糊阴影从旋转层拆到不旋转的 #ukCoverBox::before（独立窗不加，避免改变独立窗既有外观） */
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-vinyl,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-cd{
+  box-shadow: none !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-cd{
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16) !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox[data-uk-style="vinyl"]::before,
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox[data-uk-style="cd"]::before{
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  pointer-events: none; z-index: 0;
+  box-shadow: 0 14px 36px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08);
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox[data-uk-style="cd"]::before{
+  box-shadow: 0 16px 44px rgba(0,0,0,.48), 0 0 0 1px rgba(255,255,255,.14);
+}
+/* 律动光环：仅给缩放/透明度动画的伪元素提升合成层 */
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-pulse::after,
+html body.bm24-pop-body .bm24-pop-stage > #ukCoverBox .m-pulse::after{
+  will-change: transform, opacity;
+}
+/* 2) 形态切换（plain/vinyl/cd/pulse）：W18 给 #ukCoverImg 的 width/height/border-radius/box-shadow 360ms 过渡
+      不可合成，会逐帧触发布局+重绘唱片/封面图（disc 本体已被 W24 限定为 opacity/visibility，这里补掉 img）。
+      只保留 opacity 淡入淡出，其余即时切换。 */
+html body #mvWin#mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap img#ukCoverImg.uk-img{
+  transition: opacity var(--bm-dur-base, 240ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)) !important;
+}
+html body.bm-mo-off #mvWin#mvWin#mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap img#ukCoverImg.uk-img{
+  transition: none !important;
+}
+/* 3) 封面盒几何：#ukCoverBox 基础样式对 left/top/width/height 有 .26s 布局过渡（不可合成，会逐帧触发整舞台布局
+      + #coverFx 画布按 clientWidth 重分配缓冲）。K 歌大屏改由 W16 FLIP 的 transform 动画负责平滑，几何即时落位。 */
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox,
+html body.bm24-pop-body .bm24-pop-stage > #ukCoverBox{
+  transition: none !important;
+}
+/* ===== W45 draft_ui_fix（追加在 K 歌大窗样式块末尾：主窗与独立窗 buildPopShellHtml 复制 cssTxt 时都会带上） ===== */
+/* [3] K 歌歌词框上下边缘渐隐（W60：12%/88% 百分比改为随字号自适应的像素渐变；
+       主窗与独立窗 buildPopShellHtml 复制同一份 cssTxt，规则天然一致） */
+/* [4] K 歌方形（纯封面 .m-plain）封面可见性：
+   (a) 独立窗此前 .m-plain 缺少 img 尺寸/圆角约束（仅 vinyl/cd/pulse 有），补成铺满圆角方形；
+   (b) 主窗给封面图明确层级/不透明度/圆角，确保盖在 #coverFx 环绕画布（z-index:0）之上。 */
+html body.bm24-pop-body .bm24-pop-stage > #ukCoverBox > .uk-disc.cover-wrap.m-plain{
+  border-radius: 18px !important;
+  overflow: hidden !important;
+  background: #151d30 !important;
+  z-index: 1 !important;
+}
+html body.bm24-pop-body .bm24-pop-stage > #ukCoverBox > .uk-disc.cover-wrap.m-plain img.uk-img{
+  position: absolute !important;
+  inset: 0 !important; left: 0 !important; top: 0 !important;
+  width: 100% !important; height: 100% !important;
+  max-width: none !important; max-height: none !important;
+  border-radius: 18px !important;
+  object-fit: cover !important; object-position: center center !important;
+  display: block !important; visibility: visible !important; opacity: 1 !important;
+  z-index: 2 !important;
+}
+html body #mvWin#mvWin#mvWin#mvWin.bm24-on #ukCoverBox > .uk-disc.cover-wrap.m-plain img#ukCoverImg.uk-img{
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  inset: 0 !important; left: 0 !important; top: 0 !important;
+  width: 100% !important; height: 100% !important;
+  border-radius: 18px !important;
+  z-index: 2 !important;
+}

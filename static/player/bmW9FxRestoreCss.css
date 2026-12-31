@@ -1,0 +1,53 @@
+
+/* ================= 0) 全屏舞台层叠：特效画布(背景层) < 封面 < 歌词 =================
+   原实现问题：
+     - bmGlViz 激活时把 #bmGlVizCanvas appendChild 到 #fxStage 末尾，z-index:2 与 .fxs-cover(z2) 同级且 DOM 在后
+       → WebGL 星云直接盖在封面上（半透明叠色/看不清封面）；
+     - 反色模式 (data-font-ink="cursor") 把 #fxStageText 置为 z-index:auto，歌词会被 GL/背景画布盖住。
+   处理：
+     - GL 画布与背景特效画布都降到背景层 z-index:0（配合脚本把 GL 画布移到 .fxs-cover 之前），永远在封面/歌词之下；
+     - 2D 外圈/新特效画布保持 z-index:2，封面 z-index:3 盖在它们之上；
+     - 歌词：普通模式 z-index:4；cursor/invert 反色模式保持 z-index:auto（不形成隔离层，difference 仍与舞台背景混合，
+       且因为 GL 画布已前移到它前面，歌词依然画在 GL 之上）。 */
+html body #fxStage.on .fxs-cover{ z-index:3 !important; }
+html body #fxStage #fxBgArtCanvas,
+html body #fxStage #bmGlVizCanvas{ z-index:0 !important; }
+html body #fxStage #fxCanvas,
+html body #fxStage #w2FxCanvas{ z-index:2 !important; }
+html body #fxStage.on #fxStageText.fxs-text,
+html body #fxStage #fxStageText.fxs-text{ z-index:4 !important; }
+html body[data-font-ink="cursor"] #fxStage.on #fxStageText.fxs-text,
+html body[data-font-ink="cursor"] #fxStage #fxStageText.fxs-text,
+html body[data-lyr-fill="invert"] #fxStage.on #fxStageText.fxs-text,
+html body[data-lyr-fill="invert"] #fxStage #fxStageText.fxs-text{ z-index:auto !important; }
+
+/* ================= 1) 首页歌词：填色层与底字字距/字距零点完全一致 =================
+   W5 的 “html body:not([data-lyr-fill="invert"]):not([data-lyr-sweep="0"]) ... .ll-f.fxs-univ-f”
+   把 fill 的 letter-spacing 设为 inherit（实际为 normal），而底字 .ll-b.fxs-univ-b 固定 .01em，
+   导致填充层整体变窄并居中偏移（实测长句 dx=+2.53px、dw=-5.06px）。这里用不低于它的特异性强制一致。 */
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni.bm-ml-row.cur .ll-f.fxs-univ-f,
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni.bm-ml-row.sung .ll-f.fxs-univ-f,
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni.cur .ll-f.fxs-univ-f,
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni.sung .ll-f.fxs-univ-f,
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni.bm-ml-row.cur .ll-b.fxs-univ-b,
+html body:not([data-lyr-fill="invert"]):not([data-lyr-sweep="0"]) #lyricList .lyric-line.bm-uni.bm-ml-row.cur .ll-f.fxs-univ-f,
+html body:not([data-lyr-fill="invert"]):not([data-lyr-sweep="0"]) #lyricList .lyric-line.bm-uni.bm-ml-row.sung .ll-f.fxs-univ-f,
+html body #lyricList .lyric-line.bm-uni .ll-f.fxs-univ-f,
+html body #lyricList .lyric-line.bm-uni .ll-b.fxs-univ-b{
+  letter-spacing:.01em !important;
+  word-spacing:normal !important;
+  text-indent:0 !important;
+}
+
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #fxStage #fxStageCur .fxs-univ-f,
+html body #fxStage #fxStageCur #fxStageBase,
+html body #fxStage #fxStageCur #fxStageFill{
+  letter-spacing:.02em !important;
+  word-spacing:normal !important;
+  text-indent:0 !important;
+}
+/* 注：字距只做“保持一致”，不改字号/行高/描边；微调后底字与填色层逐字重合 */
+
+/* ================= 3) 填色层：进度由脚本逐行 polygon 裁切 =================
+   脚本会以 inline !important 写入 clip-path / background-image；
+   这里只加一条低优先级兜底：当脚本尚未写入 polygon 时保持原有 CSS 行为，不改变任何既有填色模式配色。 */

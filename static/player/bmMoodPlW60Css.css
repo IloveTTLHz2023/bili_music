@@ -1,0 +1,36 @@
+
+/* W60：情绪歌单不再是独立弹面 —— 停用 W54 的左下浮标与卡片面板，入口/操作全部搬到左侧「推荐」栏的一行 */
+/* W61：补足 .show/.on 权重（与 W54 同权重且更靠后），彻底压掉 W54 左下浮标胶囊与旧歌单卡片 */
+html body #bmMoodPlEntry, html body #bmMoodPlEntry.show, html body #bmMoodPlEntry.on, html body #bmMoodPlEntry.show.on, html body #bmMoodPlPanel, html body #bmMoodPlPanel.on{ display:none !important; visibility:hidden !important; pointer-events:none !important; }
+html body #bmMoodPlRail{ display:flex; flex-direction:column; gap:4px; margin:6px 0 2px; }
+html body #bmMoodPlRail .w60-add{ display:flex; align-items:center; gap:6px; width:100%; height:30px; padding:0 9px; border-radius:9px; border:1px dashed rgba(var(--w,255,255,255),.26); background:rgba(var(--w,255,255,255),.05); color:var(--text,#eef1ff); font-size:12px; font-weight:600; cursor:pointer; text-align:left; }
+html body #bmMoodPlRail .w60-add:hover{ border-color:rgba(var(--pk,122,162,255),.72); background:rgba(var(--pk,122,162,255),.16); }
+html body #bmMoodPlRail .w60-add.busy{ opacity:.62; cursor:default; }
+html body #bmMoodPlRail .w60-row{ border:1px solid rgba(var(--w,255,255,255),.12); background:rgba(var(--w,255,255,255),.045); border-radius:10px; padding:5px 6px; }
+html body #bmMoodPlRail .w60-row.on{ border-color:rgba(var(--pk,122,162,255),.62); background:rgba(var(--pk,122,162,255),.13); }
+html body #bmMoodPlRail .w60-main{ display:flex; align-items:center; gap:5px; width:100%; background:none; border:0; color:var(--text,#eef1ff); font-size:12px; font-weight:600; cursor:pointer; padding:1px 0; text-align:left; overflow:hidden; }
+html body #bmMoodPlRail .w60-nm{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body #bmMoodPlRail .w60-ic{ flex:none; font-size:12px; }
+html body #bmMoodPlRail .w60-cnt{ flex:none; min-width:16px; height:16px; padding:0 5px; border-radius:999px; background:rgba(var(--pk,122,162,255),.34); font-size:10.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+html body #bmMoodPlRail .w60-tag{ flex:none; font-size:10px; height:16px; padding:0 5px; border-radius:6px; border:1px solid rgba(var(--w,255,255,255),.18); color:var(--sub,#b9c2da); display:inline-flex; align-items:center; }
+html body #bmMoodPlRail .w60-tag.ok{ border-color:rgba(98,217,184,.6); color:#8ff0d6; }
+html body #bmMoodPlRail .w60-tag.cur{ border-color:rgba(98,217,184,.72); background:rgba(98,217,184,.18); color:#9ff5dd; }
+html body #bmMoodPlRail .w60-acts{ display:flex; align-items:center; gap:4px; margin-top:4px; }
+html body #bmMoodPlRail .w60-b{ height:22px; min-width:24px; padding:0 6px; border-radius:7px; border:1px solid rgba(var(--w,255,255,255),.16); background:rgba(var(--w,255,255,255),.06); color:var(--text,#eef1ff); font-size:11.5px; line-height:1; cursor:pointer; }
+html body #bmMoodPlRail .w60-b:hover{ border-color:rgba(var(--pk,122,162,255),.66); background:rgba(var(--pk,122,162,255),.18); }
+html body #bmMoodPlRail .w60-b:disabled{ opacity:.42; cursor:default; }
+html body #bmMoodPlRail .w60-b.del{ margin-left:auto; }
+html body #bmMoodPlRail .w60-b.del:hover{ border-color:rgba(244,63,94,.6); background:rgba(244,63,94,.2); color:#ff9db1; }
+html body #bmMoodPlRail .w60-songs{ list-style:none; margin:5px 0 0; padding:0; display:flex; flex-direction:column; gap:2px; max-height:190px; overflow-y:auto; scrollbar-width:thin; }
+html body #bmMoodPlRail .w60-songs li button{ display:flex; align-items:center; gap:5px; width:100%; background:none; border:0; color:var(--text,#eef1ff); font-size:11.5px; text-align:left; cursor:pointer; padding:2px 1px; border-radius:6px; }
+html body #bmMoodPlRail .w60-songs li button:hover{ background:rgba(var(--pk,122,162,255),.16); }
+html body #bmMoodPlRail .w60-i{ flex:none; width:17px; height:17px; border-radius:999px; background:rgba(var(--w,255,255,255),.12); font-size:10px; display:inline-flex; align-items:center; justify-content:center; }
+html body #bmMoodPlRail .w60-t{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body #bmMoodPlRail .w60-empty, html body #bmMoodPlRail .w60-tip{ font-size:11px; color:var(--sub,#9aa4bf); padding:3px 2px; line-height:1.5; }
+html body #recList .mode-btn.w60-stale{ opacity:.86; }
+html body #recList .mode-btn.w60-stale b{ color:#ffd982; }
+body[data-lum="light"] #bmMoodPlRail .w60-add{ border-color:rgba(20,30,60,.24); background:rgba(20,30,60,.04); color:#141a2c; }
+body[data-lum="light"] #bmMoodPlRail .w60-row{ border-color:rgba(20,30,60,.12); background:rgba(20,30,60,.035); }
+body[data-lum="light"] #bmMoodPlRail .w60-main, body[data-lum="light"] #bmMoodPlRail .w60-b, body[data-lum="light"] #bmMoodPlRail .w60-songs li button{ color:#141a2c; }
+body[data-lum="light"] #bmMoodPlRail .w60-tag{ color:#4a5570; }
+body[data-lum="light"] #bmMoodPlRail .w60-empty, body[data-lum="light"] #bmMoodPlRail .w60-tip{ color:#4a5570; }

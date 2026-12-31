@@ -1,0 +1,215 @@
+
+/* ===== W54 控制台首页：性能监控条 + AI 任务进度条 + 终端 PS> 输入行 + ⚙ 菜单外观区（全部走 --mc-* 主题/情绪色；不改窗口骨架） ===== */
+
+/* ---------- 1) 首页第一排：左筛选条 + 右性能监控条（智能换行：宽度不够时整条换到下一行右侧） ---------- */
+html body #bmMonConsoleModal .bm-home-top{
+  display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:0 8px !important;
+  flex:none !important; min-width:0 !important; padding:3px 8px !important;
+  background:var(--mc-panel, #0e131b) !important; border-bottom:1px solid rgba(var(--mc-pk, 122,162,255), .18) !important;
+}
+html body #bmMonConsoleModal .bm-home-top .bm-term-bar{
+  flex:1 1 360px !important; min-width:0 !important; padding:1px 0 !important; margin:0 !important;
+  background:transparent !important; border-bottom:0 !important;
+}
+html body #bmMonConsoleModal .bm-perf-strip{
+  display:flex !important; align-items:center !important; gap:2px 9px !important; flex-wrap:nowrap !important;
+  flex:0 1 auto !important; min-width:0 !important; max-width:100% !important; margin-left:auto !important;
+  font-family:var(--mc-font) !important; font-size:11px !important; line-height:1.55 !important;
+  color:var(--mc-dim, #8493ad) !important; white-space:nowrap !important; overflow:hidden !important;
+  user-select:none !important; -webkit-user-select:none !important;
+}
+html body #bmMonConsoleModal .bm-perf-strip[hidden]{ display:none !important; }
+html body #bmMonConsoleModal .bm-pf-item{ display:inline-flex !important; align-items:baseline !important; gap:4px !important; flex:none !important; min-width:0 !important; }
+html body #bmMonConsoleModal .bm-pf-item[hidden]{ display:none !important; }
+html body #bmMonConsoleModal .bm-pf-item i{ font-style:normal !important; font-size:10px !important; font-weight:700 !important; letter-spacing:.3px !important; color:var(--mc-dim) !important; opacity:.9 !important; }
+html body #bmMonConsoleModal .bm-pf-item b{ font-weight:700 !important; font-size:11px !important; color:var(--mc-ink-2, #c9d6ea) !important; font-variant-numeric:tabular-nums !important; }
+html body #bmMonConsoleModal .bm-pf-item.lv2 b{ color:var(--mc-accent2-t, #e07bb5) !important; }
+html body #bmMonConsoleModal .bm-pf-item.lv3 b{ color:var(--mc-err, #ff8fa3) !important; }
+/* 智能精简：w1 仅 CPU/GPU；w2 加 显存/内存；w3 全显（+模型耗时/后台任务数）；由 JS 按窗口宽度打档 */
+html body #bmMonConsoleModal .bm-perf-strip .bm-pf-mid,
+html body #bmMonConsoleModal .bm-perf-strip .bm-pf-lo{ display:none !important; }
+html body #bmMonConsoleModal .bm-perf-strip.bm-pf-w2 .bm-pf-mid{ display:inline-flex !important; }
+html body #bmMonConsoleModal .bm-perf-strip.bm-pf-w3 .bm-pf-lo{ display:inline-flex !important; }
+html body #bmMonConsoleModal .bm-perf-strip.bm-pf-w2 .bm-pf-item[hidden],
+html body #bmMonConsoleModal .bm-perf-strip.bm-pf-w3 .bm-pf-item[hidden]{ display:none !important; }
+
+/* ---------- 2) AI 任务进度条（终端状态条：阶段流水线 + 步骤/百分比 + 历史回看；空闲收起为简洁摘要） ---------- */
+html body #bmMonConsoleModal .bm-ai-taskbar{
+  flex:none !important; display:flex !important; flex-direction:column !important; gap:0 !important; min-width:0 !important;
+  padding:3px 8px 4px !important; background:var(--mc-panel, #0e131b) !important;
+  border-bottom:1px solid rgba(var(--mc-pk), .18) !important;
+  font-family:var(--mc-font) !important; font-size:11.5px !important; line-height:1.55 !important;
+  color:var(--mc-ink-2, #c9d6ea) !important;
+}
+html body #bmMonConsoleModal .bm-ai-taskbar[hidden]{ display:none !important; }
+html body #bmMonConsoleModal .bm-tb-head{ display:flex !important; align-items:center !important; gap:6px !important; min-width:0 !important; flex-wrap:nowrap !important; }
+html body #bmMonConsoleModal .bm-tb-tag{ flex:none !important; font-weight:800 !important; font-size:11px !important; color:var(--mc-dim) !important; letter-spacing:.2px !important; }
+html body #bmMonConsoleModal .bm-ai-taskbar[data-state="running"] .bm-tb-tag{ color:var(--mc-accent-t, #7aa2ff) !important; }
+html body #bmMonConsoleModal .bm-ai-taskbar[data-state="review"] .bm-tb-tag{ color:var(--mc-accent2-t, #e07bb5) !important; }
+html body #bmMonConsoleModal .bm-tb-title{ flex:0 1 auto !important; min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; color:var(--mc-ink) !important; font-weight:700 !important; cursor:default !important; }
+html body #bmMonConsoleModal .bm-ai-taskbar[data-state="review"] .bm-tb-title{ cursor:pointer !important; text-decoration:underline dotted !important; text-decoration-color:rgba(var(--mc-pk), .5) !important; }
+html body #bmMonConsoleModal .bm-tb-step{ flex:none !important; color:var(--mc-dim) !important; font-size:10.5px !important; font-variant-numeric:tabular-nums !important; white-space:nowrap !important; }
+html body #bmMonConsoleModal .bm-tb-bar{ flex:none !important; font-family:var(--mc-font) !important; font-size:11px !important; letter-spacing:-.5px !important; color:var(--mc-accent-t) !important; white-space:nowrap !important; }
+html body #bmMonConsoleModal .bm-tb-bar .e{ color:var(--mc-dim) !important; opacity:.5 !important; }
+html body #bmMonConsoleModal .bm-tb-bar:empty, html body #bmMonConsoleModal .bm-tb-pct:empty, html body #bmMonConsoleModal .bm-tb-step:empty{ display:none !important; }
+html body #bmMonConsoleModal .bm-tb-pct{ flex:none !important; color:var(--mc-accent-t) !important; font-weight:700 !important; font-size:10.5px !important; font-variant-numeric:tabular-nums !important; white-space:nowrap !important; }
+html body #bmMonConsoleModal .bm-tb-extra{ flex:0 1 auto !important; min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; color:var(--mc-accent2-t, #e07bb5) !important; font-size:10.5px !important; }
+html body #bmMonConsoleModal .bm-tb-btn{
+  flex:none !important; margin-left:auto !important; height:20px !important; padding:0 6px !important; border-radius:4px !important;
+  cursor:pointer !important; font-family:var(--mc-font) !important; font-size:10.5px !important; font-weight:700 !important; line-height:1 !important;
+  color:var(--mc-dim) !important; background:transparent !important; border:1px solid rgba(var(--mc-pk), .26) !important;
+  white-space:nowrap !important; box-shadow:none !important; text-shadow:none !important;
+}
+html body #bmMonConsoleModal .bm-tb-btn:hover, html body #bmMonConsoleModal .bm-tb-btn.on{ color:var(--mc-accent-t) !important; border-color:rgba(var(--mc-pk), .6) !important; background:rgba(var(--mc-pk), .12) !important; }
+html body #bmMonConsoleModal .bm-tb-btn i{ font-style:normal !important; opacity:.75 !important; font-variant-numeric:tabular-nums !important; }
+html body #bmMonConsoleModal .bm-tb-pipe{ display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:2px 0 !important; min-width:0 !important; padding-top:1px !important; font-size:11px !important; line-height:1.65 !important; }
+html body #bmMonConsoleModal .bm-tb-pipe[hidden]{ display:none !important; }
+html body #bmMonConsoleModal .bm-tb-chip{ display:inline-flex !important; align-items:baseline !important; gap:3px !important; min-width:0 !important; max-width:100% !important; padding:0 1px !important; white-space:nowrap !important; }
+html body #bmMonConsoleModal .bm-tb-chip + .bm-tb-chip::before{
+  content:'→' !important; display:inline-block !important; margin:0 4px !important; color:var(--mc-dim) !important; opacity:.55 !important; font-weight:400 !important;
+}
+html body #bmMonConsoleModal .bm-tb-chip i{ font-style:normal !important; font-weight:800 !important; font-size:11px !important; color:var(--mc-dim) !important; }
+html body #bmMonConsoleModal .bm-tb-chip b{ font-weight:500 !important; font-size:11px !important; color:var(--mc-ink-2) !important; max-width:24em !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+html body #bmMonConsoleModal .bm-tb-chip.is-done i{ color:var(--mc-accent3-t, #62d9b8) !important; }
+html body #bmMonConsoleModal .bm-tb-chip.is-done b{ color:var(--mc-ink-2) !important; }
+html body #bmMonConsoleModal .bm-tb-chip.is-active i{ color:var(--mc-accent-t) !important; }
+html body #bmMonConsoleModal .bm-tb-chip.is-active b{ color:var(--mc-ink) !important; font-weight:700 !important; }
+html body #bmMonConsoleModal .bm-tb-chip.is-pending i, html body #bmMonConsoleModal .bm-tb-chip.is-pending b{ color:var(--mc-dim) !important; opacity:.62 !important; }
+html body #bmMonConsoleModal .bm-tb-chip.is-skip i, html body #bmMonConsoleModal .bm-tb-chip.is-skip b{ color:var(--mc-dim) !important; opacity:.45 !important; }
+html body #bmMonConsoleModal .bm-tb-chip.is-fail i, html body #bmMonConsoleModal .bm-tb-chip.is-fail b{ color:var(--mc-err, #ff8fa3) !important; }
+@keyframes bmTbPulse{ 0%, 100%{ opacity:1; } 50%{ opacity:.35; } }
+html body #bmMonConsoleModal .bm-tb-chip.is-active i::after{
+  content:'' !important; display:inline-block !important; width:5px !important; height:5px !important; margin-left:3px !important;
+  border-radius:50% !important; background:currentColor !important; vertical-align:middle !important; animation:bmTbPulse 1.1s ease-in-out infinite !important;
+}
+html body #bmMonConsoleModal .bm-tb-hist{
+  display:flex !important; flex-direction:column !important; gap:1px !important; max-height:92px !important; overflow-y:auto !important;
+  margin-top:2px !important; border-top:1px dashed rgba(var(--mc-pk), .2) !important; padding-top:2px !important; scrollbar-width:thin !important;
+}
+html body #bmMonConsoleModal .bm-tb-hist[hidden]{ display:none !important; }
+html body #bmMonConsoleModal .bm-tb-hrow{
+  display:flex !important; align-items:baseline !important; gap:6px !important; min-width:0 !important; width:100% !important;
+  padding:0 4px !important; border-radius:3px !important; cursor:pointer !important; background:transparent !important; border:0 !important; text-align:left !important;
+  font-family:var(--mc-font) !important; font-size:10.5px !important; line-height:1.65 !important; color:var(--mc-ink-2) !important;
+  box-shadow:none !important; text-shadow:none !important;
+}
+html body #bmMonConsoleModal .bm-tb-hrow:hover{ background:rgba(var(--mc-pk), .10) !important; color:var(--mc-ink) !important; }
+html body #bmMonConsoleModal .bm-tb-hrow.on{ background:rgba(var(--mc-pk), .16) !important; color:var(--mc-ink) !important; }
+html body #bmMonConsoleModal .bm-tb-hrow .t{ flex:none !important; color:var(--mc-dim) !important; font-variant-numeric:tabular-nums !important; }
+html body #bmMonConsoleModal .bm-tb-hrow .k{ flex:none !important; font-weight:800 !important; color:var(--mc-accent2-t) !important; }
+html body #bmMonConsoleModal .bm-tb-hrow .x{ flex:1 1 auto !important; min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+html body #bmMonConsoleModal .bm-tb-hrow .s{ flex:none !important; color:var(--mc-dim) !important; }
+html body #bmMonConsoleModal .bm-tb-hrow .s.ok{ color:var(--mc-accent3-t) !important; }
+html body #bmMonConsoleModal .bm-tb-hrow .s.bad{ color:var(--mc-err) !important; }
+html body #bmMonConsoleModal .bm-tb-empty{ font-size:10.5px !important; color:var(--mc-dim) !important; padding:0 4px !important; }
+
+/* ---------- 3) 终端 PS> 输入行：日志流最底部一条提示行（去掉边框/独立底色/按钮列；同日志字体配色；光标呼吸） ---------- */
+html body #bmMonConsoleModal .bm-asst-inputrow{
+  display:flex !important; align-items:flex-start !important; gap:6px !important; flex:none !important; flex-wrap:nowrap !important;
+  padding:1px 10px 7px !important; margin:0 !important;
+  background:var(--mc-bg, #0a0d13) !important; border:0 !important; border-top:0 !important;
+  font-family:var(--mc-font) !important;
+}
+html body #bmMonConsoleModal .bm-asst-composer{
+  flex:1 1 auto !important; min-width:0 !important; display:flex !important; align-items:flex-start !important; gap:6px !important;
+  padding:0 !important; margin:0 !important; background:transparent !important; border:0 !important; border-radius:0 !important; cursor:text !important;
+}
+html body #bmMonConsoleModal .bm-asst-ps{
+  flex:none !important; align-self:flex-start !important; padding:0 !important; margin:0 !important;
+  font-family:var(--mc-font) !important; font-size:12px !important; font-weight:800 !important; letter-spacing:.2px !important;
+  color:var(--mc-accent-t) !important; user-select:none !important; -webkit-user-select:none !important; white-space:nowrap !important;
+  line-height:1.62 !important;
+}
+html body #bmMonConsoleModal .bm-asst-field{ position:relative !important; flex:1 1 auto !important; min-width:0 !important; display:block !important; }
+html body #bmMonConsoleModal .bm-asst-composer .bm-asst-input,
+html body #bmMonConsoleModal #bmAsstInput.bm-asst-input{
+  display:block !important; width:100% !important; min-width:0 !important; min-height:22px !important; height:22px !important; max-height:96px !important;
+  padding:0 !important; margin:0 !important; border:0 !important; border-radius:0 !important; background:transparent !important;
+  color:var(--mc-ink) !important; caret-color:var(--mc-accent-t) !important;
+  font:12.5px/1.62 var(--mc-font) !important; letter-spacing:0 !important;
+  resize:none !important; outline:none !important; box-shadow:none !important; text-shadow:none !important;
+  user-select:text !important; -webkit-user-select:text !important; pointer-events:auto !important; touch-action:manipulation !important;
+  opacity:1 !important; visibility:visible !important; text-align:left !important;
+  white-space:pre-wrap !important; overflow-y:auto !important; scrollbar-width:thin !important;
+}
+html body #bmMonConsoleModal #bmAsstInput.bm-asst-input::placeholder{ color:transparent !important; }
+html body #bmMonConsoleModal #bmAsstInput.bm-asst-input:focus{ animation:bmCaretBreath 1.7s ease-in-out infinite !important; box-shadow:none !important; outline:none !important; }
+@keyframes bmCaretBreath{ 0%, 100%{ caret-color:var(--mc-accent-t); } 50%{ caret-color:rgba(var(--mc-pk, 122,162,255), .26); } }
+html body #bmMonConsoleModal .bm-asst-ghost{
+  position:absolute !important; left:0 !important; top:0 !important; right:0 !important; pointer-events:none !important;
+  font:12.5px/1.62 var(--mc-font) !important; color:var(--mc-dim) !important; opacity:.72 !important;
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+  transition:opacity .35s ease !important; user-select:none !important; -webkit-user-select:none !important;
+}
+@keyframes bmGhostIn{ from{ opacity:0; transform:translateY(2px); } to{ opacity:.72; transform:none; } }
+html body #bmMonConsoleModal .bm-asst-ghost.in{ animation:bmGhostIn .45s ease both !important; }
+html body #bmMonConsoleModal .bm-asst-composer.has-val .bm-asst-ghost{ opacity:0 !important; animation:none !important; }
+html body #bmMonConsoleModal .bm-asst-composer.is-busy .bm-asst-ghost{ opacity:0 !important; animation:none !important; }
+/* 行右端低调按钮：无边框/无底色，hover 或聚焦时提亮 */
+html body #bmMonConsoleModal .bm-asst-btns{
+  display:flex !important; flex-direction:row !important; align-items:center !important; gap:0 !important; flex:none !important;
+  padding-top:1px !important; opacity:.55 !important; transition:opacity .18s ease !important;
+}
+html body #bmMonConsoleModal .bm-asst-inputrow:hover .bm-asst-btns,
+html body #bmMonConsoleModal .bm-asst-inputrow:focus-within .bm-asst-btns{ opacity:1 !important; }
+html body #bmMonConsoleModal .bm-asst-btns .bm-asst-btn{
+  flex:0 0 auto !important; height:22px !important; min-height:22px !important; padding:0 5px !important; margin:0 !important;
+  background:transparent !important; border:0 !important; border-radius:4px !important; box-shadow:none !important; filter:none !important;
+  color:var(--mc-dim) !important; font-family:var(--mc-font) !important; font-size:11px !important; font-weight:600 !important; line-height:22px !important;
+  cursor:pointer !important; text-shadow:none !important;
+}
+html body #bmMonConsoleModal .bm-asst-btns .bm-asst-btn:hover{ color:var(--mc-accent-t) !important; background:rgba(var(--mc-pk), .12) !important; }
+html body #bmMonConsoleModal .bm-asst-btns .bm-asst-btn.pri{ color:var(--mc-accent-t) !important; background:transparent !important; }
+html body #bmMonConsoleModal .bm-asst-btns .bm-asst-btn:disabled{ opacity:.38 !important; }
+html body #bmMonConsoleModal #bmAsstVoice{ min-width:0 !important; width:auto !important; padding:0 5px !important; }
+html body #bmMonConsoleModal #bmAsstVoice.listening{ color:var(--mc-bl, #e07bb5) !important; background:rgba(var(--mc-bl, 224,123,181), .16) !important; }
+html body #bmMonConsoleModal #bmAsstVoice.off{ opacity:.45 !important; }
+html body #bmMonConsoleModal #bmAsstStop:disabled{ display:none !important; }
+
+/* ---------- 4) ⚙ 菜单「外观」区（情绪色映射 + 强度滑条 + 文字反色风格） ---------- */
+html body #bmMonConsoleModal #bmMcMenu .bm-mm-look{ display:flex !important; flex-direction:column !important; gap:5px !important; min-width:0 !important; }
+html body #bmMonConsoleModal #bmMcMenu .bm-mm-look-row{ display:flex !important; align-items:center !important; gap:6px !important; min-width:0 !important; }
+html body #bmMonConsoleModal #bmMcMenu .bm-mm-look-k{ flex:0 0 auto !important; min-width:52px !important; font-size:11px !important; font-weight:700 !important; color:var(--mc-ink-2) !important; white-space:nowrap !important; font-variant-numeric:tabular-nums !important; }
+html body #bmMonConsoleModal #bmMcMenu .bm-mm-seg{ flex:1 1 auto !important; display:flex !important; gap:4px !important; min-width:0 !important; }
+html body #bmMonConsoleModal #bmMcMenu button.bm-mm-segb{
+  flex:1 1 0 !important; min-width:0 !important; width:auto !important; height:26px !important; padding:0 4px !important; border-radius:5px !important;
+  font-family:var(--mc-font) !important; font-size:11px !important; font-weight:700 !important; line-height:1 !important; cursor:pointer !important;
+  white-space:nowrap !important; background:transparent !important; border:1px solid rgba(var(--mc-pk), .26) !important; color:var(--mc-dim) !important;
+  box-shadow:none !important; text-shadow:none !important; filter:none !important;
+}
+html body #bmMonConsoleModal #bmMcMenu button.bm-mm-segb:hover{ color:var(--mc-ink) !important; border-color:rgba(var(--mc-pk), .55) !important; }
+html body #bmMonConsoleModal #bmMcMenu button.bm-mm-segb.on{ background:rgba(var(--mc-pk), .22) !important; border-color:rgba(var(--mc-pk), .72) !important; color:var(--mc-ink) !important; }
+html body #bmMonConsoleModal #bmMcMenu input#bmMcLookStrength.bm-mm-rng{
+  flex:1 1 auto !important; min-width:0 !important; width:auto !important; height:18px !important; margin:0 !important; padding:0 !important;
+  accent-color:rgb(var(--mc-pk)) !important; background:transparent !important; cursor:pointer !important;
+}
+html body #bmMonConsoleModal #bmMcMenu input#bmMcLookStrength.bm-mm-rng:disabled{ opacity:.4 !important; cursor:default !important; }
+
+/* ---------- 5) 迷你悬浮档：性能条只留 CPU/GPU；任务条只留一行摘要（回看时展开流水线）；输入行更紧凑 ---------- */
+html body #bmMonConsoleModal.bm-mc-mini .bm-home-top{ padding:2px 6px !important; gap:0 !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-home-top .bm-term-bar{ display:none !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-perf-strip{ flex:1 1 100% !important; margin-left:0 !important; font-size:10.5px !important; justify-content:flex-start !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-perf-strip .bm-pf-mid,
+html body #bmMonConsoleModal.bm-mc-mini .bm-perf-strip .bm-pf-lo{ display:none !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-ai-taskbar{ padding:2px 6px 3px !important; font-size:10.5px !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-tb-pipe{ display:none !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-tb-bar{ display:none !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-ai-taskbar.is-hist .bm-tb-pipe{ display:flex !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-asst-inputrow{ padding:1px 7px 5px !important; gap:4px !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-asst-ps{ font-size:12px !important; padding-top:0 !important; }
+html body #bmMonConsoleModal.bm-mc-mini #bmAsstInput.bm-asst-input{ font-size:12px !important; height:20px !important; min-height:20px !important; padding:0 !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-asst-ghost{ font-size:12px !important; }
+html body #bmMonConsoleModal.bm-mc-mini .bm-asst-btns .bm-asst-btn{ height:20px !important; min-height:20px !important; padding:0 4px !important; font-size:10.5px !important; line-height:20px !important; }
+
+/* ---------- 6) 窄屏与减少动效 ---------- */
+@media (max-width: 720px){
+  html body #bmMonConsoleModal .bm-home-top{ padding:3px 6px !important; }
+  html body #bmMonConsoleModal .bm-ai-taskbar{ padding:3px 6px 4px !important; }
+  html body #bmMonConsoleModal .bm-asst-inputrow{ padding:1px 7px 6px !important; }
+  html body #bmMonConsoleModal .bm-tb-extra{ display:none !important; }
+}
+@media (prefers-reduced-motion: reduce){
+  html body #bmMonConsoleModal #bmAsstInput.bm-asst-input:focus{ animation:none !important; }
+  html body #bmMonConsoleModal .bm-tb-chip.is-active i::after{ animation:none !important; }
+  html body #bmMonConsoleModal .bm-asst-ghost{ transition:none !important; animation:none !important; }
+}

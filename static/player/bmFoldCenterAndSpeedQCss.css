@@ -1,0 +1,91 @@
+
+/* 1) 卡片左列按钮：去掉与底部大红播放键重复的「播放/暂停」，8 个功能按钮标准 4×2 等宽对称网格 */
+html body #stage#stage#stage .now-card .now-actions #btnBigPlay#btnBigPlay,
+html body #stage#stage#stage .now-card .now-actions #btnAccomp#btnAccomp{ display:none !important; }
+html body #stage#stage#stage .now-card .now-actions.now-actions.now-actions{
+  display:grid !important; grid-template-columns:repeat(4, minmax(0, 1fr)) !important;
+  gap:7px !important; width:100% !important; margin-top:8px !important;
+}
+html body #stage#stage#stage .now-card .now-actions > button,
+html body #stage#stage#stage .now-card .now-actions > a,
+html body #stage#stage#stage .now-card .now-actions #btnKtv#btnKtv{
+  grid-column:span 1 !important; width:100% !important; height:32px !important; min-height:32px !important; max-height:32px !important;
+  border-radius:9px !important; font-size:11.5px !important; font-weight:600 !important;
+  background:rgba(28,36,58,.94) !important; background-image:none !important; color:#eef4ff !important;
+  border:1px solid rgba(140,175,235,.28) !important; box-shadow:none !important; margin:0 !important;
+}
+html body #stage#stage#stage .now-card .now-actions #btnKtv#btnKtv{
+  order:1 !important; background:linear-gradient(135deg, rgba(251,114,153,.32), rgba(155,108,255,.26)) !important;
+  border-color:rgba(251,114,153,.62) !important; color:#ffeaf2 !important;
+}
+html body #stage#stage#stage .now-card .now-actions #btnDlCenter#btnDlCenter{ order:2 !important; }
+html body #stage#stage#stage .now-card .now-actions #btnMv#btnMv{ order:3 !important; }
+html body #stage#stage#stage .now-card .now-actions #btnBigFxStage#btnBigFxStage{ order:4 !important; }
+html body #stage#stage#stage .now-card .now-actions #btnInst#btnInst{ order:5 !important; }
+html body #stage#stage#stage .now-card .now-actions #btnLyric#btnLyric{ order:6 !important; }
+html body #stage#stage#stage .now-card .now-actions #btnReshuffle#btnReshuffle{ order:7 !important; }
+html body #stage#stage#stage .now-card .now-actions #linkBili#linkBili{ order:8 !important; }
+#btnKtv svg.ic{ color:#ff9ec4 !important; }
+#btnMv svg.ic{ color:#b79aff !important; }
+
+/* 2) 歌词单独折叠而卡片展开时：唱片+环绕特效放大居中到画面中心（平滑过渡动画，可开关） */
+@keyframes pmFoldCenterIn{
+  from{ transform:translateX(-36px) scale(.88); opacity:.72; }
+  to{ transform:translateX(0) scale(1); opacity:1; }
+}
+@media (min-width:821px){
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode){
+    display:flex !important; flex-direction:column !important; align-items:center !important; justify-content:center !important;
+    padding:20px 28px 20px !important; gap:12px !important; height:auto !important; min-height:380px !important;
+  }
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) #coverStage.cover-stage{
+    order:1 !important; width:min(330px, 40vh) !important; max-width:330px !important; height:auto !important; aspect-ratio:1/1 !important;
+    margin:0 auto !important; align-self:center !important; justify-self:center !important;
+    transition:width .26s var(--pm-ui-ease), height .26s var(--pm-ui-ease), transform .26s var(--pm-ui-ease) !important;
+    animation:pmFoldCenterIn .26s var(--pm-ui-ease) !important;
+  }
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) #lyricBox.lyric-box{ display:none !important; }
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) > .now-info,
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) .now-info.now-info{ display:contents !important; }
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) #pmLeftMetaBox{
+    order:2 !important; display:flex !important; flex-direction:column !important; align-items:center !important;
+    width:100% !important; max-width:640px !important; gap:7px !important; margin:0 !important; padding:0 !important;
+  }
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) #nowTitle{ text-align:center !important; max-width:620px !important; }
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) #nsLine,
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) #biliOpsBar{ justify-content:center !important; margin-left:auto !important; margin-right:auto !important; }
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) .now-actions.now-actions{ max-width:560px !important; }
+  html body #stage > .now-card.pm-fold-stage:not(.pm-pure-mode) #pmSmartLyricFill{ display:none !important; }
+}
+html body #stage#stage#stage #pmStageQueue{ display:none !important; }
+
+/* 3) 底部播放控制栏：边距统一对称、隐藏重复列表按钮、正放/倍速胶囊按钮悬停展开详细面板 */
+html body .playerbar .pb-controls{ display:flex !important; align-items:center !important; justify-content:center !important; gap:10px !important; }
+html body .playerbar .pb-controls #btnPlMgrM{ display:none !important; }
+html body .playerbar .pb-controls .pb-q-btn{
+  height:32px !important; min-width:50px !important; padding:0 10px !important; border-radius:999px !important;
+  background:rgba(255,255,255,.065) !important; color:#e6f0ff !important; border:1px solid rgba(255,255,255,.14) !important;
+  font-size:11.5px !important; font-weight:700 !important; cursor:pointer !important; white-space:nowrap !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  transition:background .2s ease, border-color .2s ease, color .2s ease !important;
+}
+html body .playerbar .pb-controls .pb-q-btn:hover,
+html body .playerbar .pb-controls .pb-q-btn.pm-q-active{
+  background:rgba(91,209,255,.2) !important; border-color:rgba(91,209,255,.55) !important; color:#fff !important;
+}
+html body .playerbar .pb-right{
+  display:flex !important; align-items:center !important; justify-content:flex-end !important; gap:8px !important;
+}
+html body .playerbar .pb-right #btnPlMgr,
+html body .playerbar .pb-right #btnDlPb,
+html body .playerbar .pb-right #btnComments{
+  height:32px !important; min-height:32px !important; max-height:32px !important; border-radius:999px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important;
+  margin:0 !important; padding:0 11px !important;
+}
+html body .playerbar .pb-right #btnMute{ margin:0 !important; flex:none !important; }
+html body .playerbar .pb-right #vol{ width:72px !important; margin:0 2px !important; flex:none !important; }
+html body #bmTempoBar.pm-hover-mode{
+  z-index:135000 !important; background:rgba(18,25,43,.98) !important; border:1px solid rgba(91,209,255,.4) !important;
+  border-radius:14px !important; box-shadow:0 16px 44px rgba(0,0,0,.55) !important;
+}

@@ -1,0 +1,38 @@
+
+/* W60：原规则无条件 #fxStageText{mask:none}，导致全屏舞台歌词上下没有任何渐变过渡，
+   滚出/被裁切的句子是硬切；W52 起 25265 行已按 difference 叠色模式做了作用域化处理，
+   这里改成同样的作用域判定，常规模式恢复上下渐隐。 */
+/* difference 叠色模式（反色 cursor / 反色填色 invert）仍必须禁用 mask，
+   否则 #fxStageText 形成混合隔离组，内部 difference 只跟透明黑混算→永远纯白 */
+body[data-font-ink="cursor"] #fxStageText,
+body[data-lyr-fill="invert"] #fxStageText{
+  -webkit-mask-image:none !important;
+  mask-image:none !important;
+}
+/* W60：全屏舞台歌词上下过渡遮罩（随字号自适应，不再整块硬切）。
+   上沿渐变只落在行首留白/拼音上缘，下沿渐变让下一句淡出而不是被裁断。 */
+#fxStageText{
+  --bm-lyr-fade-t:calc(10px * var(--lyr-scale,1) + 2px);
+  --bm-lyr-fade-b:calc(22px * var(--lyr-scale,1) + 4px);
+  -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-fade-t,12px), #000 calc(100% - var(--bm-lyr-fade-b,26px)), transparent 100%) !important;
+  mask-image:linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-fade-t,12px), #000 calc(100% - var(--bm-lyr-fade-b,26px)), transparent 100%) !important;
+  -webkit-mask-repeat:no-repeat !important; mask-repeat:no-repeat !important;
+  -webkit-mask-size:100% 100% !important; mask-size:100% 100% !important;
+}
+/* 稳态白字黑描边：下一句/标题降低亮度拉开层级，不跟当前句一样刺眼 */
+body[data-font-ink="stable-stroke"] #fxStage #fxStageNext{
+  color:rgba(255,255,255,.62) !important; -webkit-text-fill-color:rgba(255,255,255,.62) !important;
+  -webkit-text-stroke:0px transparent !important; text-shadow:0 2px 8px rgba(0,0,0,.85) !important;
+}
+#fxStage .fxs-title{
+  -webkit-text-stroke:0px transparent !important; paint-order:normal !important;
+  text-shadow:0 1px 6px rgba(0,0,0,.8) !important; font-weight:500 !important;
+}
+body[data-font-ink="stable-stroke"] #fxStage .fxs-title{
+  color:rgba(255,255,255,.52) !important; -webkit-text-fill-color:rgba(255,255,255,.52) !important;
+}
+html body[data-font-ink="stable-stroke"] #fxStage #fxStageBase{
+  -webkit-text-stroke:2.2px rgba(0,0,0,.86) !important; paint-order:stroke fill !important;
+  text-shadow:0 3px 12px rgba(0,0,0,.78) !important;
+}
+html body[data-font-ink="stable-stroke"] #fxStage #fxStageCur{ will-change:auto; }

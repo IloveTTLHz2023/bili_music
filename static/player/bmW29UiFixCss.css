@@ -1,0 +1,311 @@
+
+/* ================= W29-FE-FIX 1) 背景可见度：全大面积底色统一吃 --bm-w29-panel-k（面板遮挡系数 = cardBg/100） =================
+   心智方向：背景可见度 100% -> panel-k=0 -> 所有大面积面板背景 alpha=0（背景画面最清楚，文字/按钮不透明度恒 1）；
+   背景可见度 0% -> panel-k=1 -> 面板底色最实、背景基本被遮住。绝不用元素级 opacity 淡化文字/按钮，只调 rgba 背景 alpha 与 blur。 */
+html:root, html body{
+  --pm-card-alpha: var(--bm-w29-panel-k, .78) !important;
+  --pm-lyr-bg-alpha: var(--bm-w29-panel-k, .78) !important;
+  --bm-ui-card-alpha: var(--bm-w29-panel-k, .78) !important;
+  --bm-ui-chrome-alpha: var(--bm-w29-panel-k, .78) !important;
+  --bm-ui-alpha-k: var(--bm-w29-panel-k, .78) !important;
+  --bm-ui-lyr-alpha-k: var(--bm-w29-panel-k, .78) !important;
+}
+/* 关键隐藏大底板：bmStageQueueSplitCss 的 .layout 写死 rgba(11,14,23,.86) !important（在 #bgVideo 之上、卡片与歌单栏之下），
+   以及 #pmStageQueue 的 .96 硬底色、侧栏 --side-grad 与 PerfGuard 0.90/.95 硬底，全部改由 panel-k 线性缩放并清掉 gradient image */
+html body .layout.layout.layout.layout.layout.layout.layout{
+  background: rgba(11, 14, 23, calc(.86 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body .sidebar.sidebar.sidebar.sidebar.sidebar.sidebar.sidebar.sidebar{
+  background: rgba(17, 22, 36, calc(.90 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body[data-lum="light"] .sidebar.sidebar.sidebar.sidebar.sidebar.sidebar.sidebar.sidebar{
+  background: rgba(250, 251, 255, calc(.92 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body .sidebar .side-body, html body .sidebar .side-sec, html body .sidebar .mode-list, html body .sidebar .folder-list{
+  background: transparent !important; background-image: none !important;
+}
+html body .topbar.topbar.topbar.topbar.topbar.topbar.topbar.topbar{
+  background: rgba(14, 18, 30, calc(.92 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body .playerbar.playerbar.playerbar.playerbar.playerbar.playerbar.playerbar.playerbar{
+  background: rgba(14, 18, 30, calc(.94 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body[data-lum="light"] .topbar.topbar.topbar.topbar.topbar.topbar.topbar.topbar,
+html body[data-lum="light"] .playerbar.playerbar.playerbar.playerbar.playerbar.playerbar.playerbar.playerbar{
+  background: rgba(250, 251, 255, calc(.93 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body .upnext.bm-up-wrap.bm-up-wrap.bm-up-wrap,
+html body .bm-up-bar.bm-up-bar.bm-up-bar.bm-up-bar,
+html body .upnext.upnext.upnext.upnext:not(.bm-up-wrap){
+  background: rgba(16, 21, 36, calc(.88 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body[data-lum="light"] .upnext.bm-up-wrap.bm-up-wrap.bm-up-wrap,
+html body[data-lum="light"] .bm-up-bar.bm-up-bar.bm-up-bar.bm-up-bar{
+  background: rgba(250, 251, 255, calc(.90 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body #bmUpnextFloat#bmUpnextFloat#bmUpnextFloat#bmUpnextFloat{
+  background: rgba(16, 20, 33, calc(.88 * var(--bm-w29-panel-k, .78))) !important;
+}
+/* 卡片内背景变量一并锁到 panel-k（压过 applyPerCardLocal 写给 #lyricBox 的内联非 !important 变量） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card:not(.bm-w6-ws).now-card,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #lyricBox#lyricBox.lyric-box,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW6Ctl#bmW6Ctl,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW6Que#bmW6Que,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW22CmWrap#bmW22CmWrap,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW15Card#bmW15Card,
+html body #bmW15Card#bmW15Card#bmW15Card{
+  --bm-ui-card-alpha: var(--bm-w29-panel-k, .78) !important;
+  background: rgba(17, 22, 36, calc(.88 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card:not(.bm-w6-ws).now-card,
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #lyricBox#lyricBox.lyric-box,
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW6Ctl#bmW6Ctl,
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW6Que#bmW6Que,
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW22CmWrap#bmW22CmWrap,
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW15Card#bmW15Card,
+html body[data-lum="light"] #bmW15Card#bmW15Card#bmW15Card#bmW15Card{
+  background: rgba(250, 251, 255, calc(.90 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue,
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #lyricBox#lyricBox #lyricFoot.lyric-foot{
+  background: rgba(250, 251, 255, calc(.90 * var(--bm-w29-panel-k, .78))) !important;
+}
+/* ws 工作区外层 .now-card 只是网格壳：清掉它的情绪渐变 image，底色由三张实际子卡各自承载，避免内外两层叠色 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.bm-w6-ws.bm-w6-ws{
+  background: transparent !important; box-shadow: none !important;
+}
+/* 队列/歌词/评论的内层底色板与队列框 #pmStageQueue：去双层底板；#pmStageQueue 可独立挂在 #stage 下，给它自己的主控 alpha */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #lyricBox#lyricBox #lyricList#lyricList,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW6Que#bmW6Que .bm-w6-body,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW6Que#bmW6Que #bmW6CmHost,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #bmW22CmWrap#bmW22CmWrap #bmW6CmHost,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStableLyricContent#pmStableLyricContent,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStableLyricContent#pmStableLyricContent .pm-lc-stage,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStableLyricContent#pmStableLyricContent .pm-lc-pane{
+  background: transparent !important; background-image: none !important; box-shadow: none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #lyricBox#lyricBox #lyricFoot.lyric-foot{
+  background: rgba(17, 22, 36, calc(.88 * var(--bm-w29-panel-k, .78))) !important;
+}
+html body #pmBar.pm-bar.pm-bar.pm-bar.pm-bar{
+  background: rgba(16, 22, 38, calc(.80 * var(--bm-w29-panel-k, .78))) !important;
+}
+/* 设置/画板外壳同步（保留内部控件小按钮自身底色，避免「一半 UI 消失」） */
+html body #bmW10SetPanel#bmW10SetPanel#bmW10SetPanel,
+html body #bmW22BoardPop#bmW22BoardPop#bmW22BoardPop{
+  background-color: rgba(13, 19, 34, calc(.96 * var(--bm-w29-panel-k, .78))) !important;
+  background-image: none !important;
+}
+/* 情绪光晕伪元素（纯背景伪元素，非文字容器）随 panel-k 衰减并停掉无限呼吸动画；k=0 时 0 光晕残留 */
+html.bm-cg-card-on body .now-card.now-card::before,
+html.bm-cg-card-on body .now-card.now-card::after,
+html.bm-cg-card-on body #bmW6Ctl#bmW6Ctl::before,
+html.bm-cg-card-on body #bmW6Ctl#bmW6Ctl::after{
+  opacity: var(--bm-w29-panel-k, 1) !important;
+  animation: none !important;
+}
+/* 背景可见度 >=96% 进入清透态：关闭大面积磨砂与阴影，文字与按钮本身完全不透明 */
+body.bm-w29-vis-clear .layout,
+body.bm-w29-vis-clear .sidebar,
+body.bm-w29-vis-clear .topbar,
+body.bm-w29-vis-clear .playerbar,
+body.bm-w29-vis-clear .now-card,
+body.bm-w29-vis-clear #bmW6Ctl,
+body.bm-w29-vis-clear #lyricBox,
+body.bm-w29-vis-clear #bmW6Que,
+body.bm-w29-vis-clear #bmW22CmWrap,
+body.bm-w29-vis-clear #bmW15Card,
+body.bm-w29-vis-clear #bmW10SetPanel,
+body.bm-w29-vis-clear #bmW22BoardPop{
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+/* ================= W29-FE-FIX 2) 播放状态徽标：从 #pmLeftMetaBox 流式行移出，悬浮到封面左下角内缘（不占行） ================= */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card #nowBadge#nowBadge#nowBadge#nowBadge#nowBadge{
+  display: inline-flex !important;
+  position: absolute !important;
+  left: 10px !important;
+  bottom: 10px !important;
+  top: auto !important;
+  right: auto !important;
+  width: auto !important;
+  max-width: calc(100% - 16px) !important;
+  min-width: 0 !important;
+  height: 21px !important;
+  min-height: 0 !important;
+  max-height: 21px !important;
+  margin: 0 !important;
+  padding: 2px 8px !important;
+  gap: 5px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: auto !important;
+  justify-self: auto !important;
+  flex: none !important;
+  order: 0 !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  transform: none !important;
+  translate: none !important;
+  scale: none !important;
+  border-radius: 999px !important;
+  z-index: 6 !important;
+  pointer-events: none !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  background: rgba(10, 14, 24, .76) !important;
+  background-image: none !important;
+  color: #e2ecf8 !important;
+  border: 1px solid rgba(160, 195, 235, .28) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .28) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  opacity: 1 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card:not(.pm-pure-mode):not(.bm-clean-on) #nowBadge.live#nowBadge{
+  background: rgba(10, 34, 27, .78) !important;
+  color: #baf7d6 !important;
+  border-color: rgba(52, 211, 153, .42) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card #nowBadge.bm29-cv-tiny,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.bm-w6-ws #bmW6Ctl:not(.c9-reveal) #pmLeftMetaBox > #nowBadge{
+  display: none !important;
+}
+html body #stage#stage#stage#stage #nowBadge .dot{
+  width: 6px !important; height: 6px !important; flex: none !important; animation: none !important; box-shadow: none !important;
+}
+html body #stage#stage#stage#stage #nowBadge.paused .dot{ background: #f472b6 !important; }
+html body #stage#stage#stage#stage #nowBadge.live .dot{ background: #34d399 !important; }
+
+/* ================= W29-FE-FIX 3) 全屏封面右下角角柄缩放样式（pointer-events 只落在 24px 角柄上） ================= */
+html body #fxStage#fxStage#fxStage#fxStage .fxs-cover > .bm29-fs-cv-rs{
+  position: absolute !important;
+  right: 6px !important;
+  bottom: 6px !important;
+  left: auto !important;
+  top: auto !important;
+  width: 24px !important;
+  height: 24px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 7px !important;
+  z-index: 60 !important;
+  cursor: nwse-resize !important;
+  touch-action: none !important;
+  pointer-events: auto !important;
+  opacity: .52 !important;
+  background: rgba(10, 16, 28, .66) linear-gradient(135deg, transparent 46%, rgba(170, 225, 255, .92) 47%, rgba(170, 225, 255, .92) 53%, transparent 54%, transparent 64%, rgba(170, 225, 255, .92) 65%, rgba(170, 225, 255, .92) 71%, transparent 72%) !important;
+  border: 1px solid rgba(150, 210, 255, .36) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3) !important;
+  transition: opacity .15s ease !important;
+}
+html body #fxStage .fxs-cover:hover > .bm29-fs-cv-rs,
+html body #fxStage .bm29-fs-cv-rs:hover,
+html body #fxStage.bm-w24-cv-dragging .bm29-fs-cv-rs{
+  opacity: 1 !important;
+}
+@media (hover: none){
+  html body #fxStage .fxs-cover > .bm29-fs-cv-rs{ opacity: .9 !important; }
+}
+html body.bm-w22-dragging #fxStage #bm16FsCoverWrap,
+html body.bm-w29-cv-live #fxStage #bm16FsCoverWrap{
+  transition: none !important;
+}
+
+/* ===================== [W41-FX-COVER-DRAG-CSS V41.1] 全屏封面：移植 KTV 封面（W24-KTV #ukCoverBox）的抓取手感 =====================
+   对照 KTV（player.html:114642-114680）：
+     · 封面本体 cursor:grab，拖动中 grabbing
+     · 右下角 22px 圆形渐变柄（粉 #fb7299 → 青 #5ef2ff，2px 深色描边），外探 -7px
+     · 圆柄默认 opacity:0 + pointer-events:none；仅「悬停封面 / 悬停圆柄自身 / 拖动中」才显现并可抓
+   本段只改「看得见、抓得到」的视觉与光标；拖动 / 缩放 / 落盘仍走 W29 单通道（bmW24StageAutoJs 内 #w29 IIFE）。 */
+/* 1) 封面本体抓手光标（idle 时仍由 #fxStage.fxs-idle *{cursor:none} 接管；拖动中 grabbing） */
+html body #fxStage#fxStage:not(.fxs-idle) .fxs-cover,
+html body #fxStage#fxStage:not(.fxs-idle) .fxs-cover #fxCoverWrap.cover-wrap{
+  cursor: grab !important;
+}
+html body #fxStage#fxStage.bm-w24-cv-dragging .fxs-cover,
+html body #fxStage#fxStage.bm-w24-cv-dragging .fxs-cover #fxCoverWrap.cover-wrap,
+html body #fxStage#fxStage.bm-w24-cv-dragging .fxs-cover #fxCoverWrap.cover-wrap *{
+  cursor: grabbing !important;
+}
+html body #fxStage#fxStage .fxs-cover,
+html body #fxStage#fxStage .fxs-cover *{
+  -webkit-user-select: none !important; user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+html body #fxStage#fxStage .fxs-cover{ touch-action: none !important; }
+
+/* 2) 缩放圆柄：KTV 同款 22px 粉→青渐变圆，右下角外探 7px；默认隐形且不挡点击 */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage .fxs-cover > .bm29-fs-cv-rs{
+  position: absolute !important;
+  right: -7px !important;
+  bottom: -7px !important;
+  left: auto !important;
+  top: auto !important;
+  width: 22px !important;
+  height: 22px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  z-index: 61 !important;
+  cursor: nwse-resize !important;
+  touch-action: none !important;
+  /* W42-A2 修复（W41 引入的回归）：pointer-events:none 的元素自身永远不可能 :hover，
+     导致下方 121301-121307 的「悬停封面 / 悬停圆柄即显形并可抓」成了死规则，圆柄永远抓不到。
+     改回 auto 并保留 opacity:0 —— 平时隐形不挡视线，鼠标移上封面或圆柄立刻显形可抓。 */
+  pointer-events: auto !important;
+  opacity: 0 !important;
+  background: linear-gradient(135deg, #fb7299, #5ef2ff) !important;
+  border: 2px solid #0b1020 !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .6), 0 0 0 3px rgba(255, 255, 255, .10) !important;
+  transition: opacity .16s ease, transform .16s ease !important;
+  transform: scale(.86) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage .fxs-cover:hover > .bm29-fs-cv-rs,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage .fxs-cover > .bm29-fs-cv-rs:hover,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-cv-dragging .fxs-cover > .bm29-fs-cv-rs{
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  transform: scale(1) !important;
+}
+/* 触摸 / 无 hover 设备：圆柄常显可抓，保证「摸得到」 */
+@media (hover: none){
+  html body #fxStage#fxStage#fxStage#fxStage#fxStage .fxs-cover > .bm29-fs-cv-rs{
+    opacity: .95 !important;
+    pointer-events: auto !important;
+    transform: scale(1) !important;
+  }
+}
+/* W42-A2：几何热区显形（封面被歌词层盖住时 :hover 不触发，由 JS 挂 bm-w29-cv-hot 兜底；6×ID 压过上面的 5×ID） */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w29-cv-hot .fxs-cover > .bm29-fs-cv-rs{
+  opacity: 1 !important;
+  transform: scale(1) !important;
+}
+
+/* ================= W29-FE-FIX 4) 性能：视频实时模糊滤镜与列表级 will-change 合成层滥用清理 ================= */
+/* #fxBgVideo（全屏 MV 模糊背景）原本每帧跑 blur(18~28px) 视频模糊；改为廉价逐像素亮度/饱和度压暗（#bgVideo 由 blurFilterStr 同步去 blur） */
+html body #fxStage#fxStage#fxStage.fxb-mvblur .fxs-bg,
+html body #fxStage#fxStage#fxStage #fxBgVideo.fxs-bg{
+  filter: brightness(.58) saturate(1.15) !important;
+  -webkit-filter: brightness(.58) saturate(1.15) !important;
+}
+html body #bmW27BgUnderlay#bmW27BgUnderlay > img{
+  filter: blur(12px) brightness(.55) saturate(1.12) !important;
+}
+/* 列表级常驻 will-change 清理：队列行、队列行内文本轨、歌单弹窗所有标题行、固定不移动弹幕，不再每行预占合成层 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .psq-row.psq-row,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .psq-row.psq-row .bm10-mq-track{
+  will-change: auto !important;
+}
+html body #plMgrPop#plMgrPop#plMgrPop .plm-t{
+  will-change: auto !important;
+}
+html body .dm-item.dm-item.fixed{
+  will-change: auto !important;
+}

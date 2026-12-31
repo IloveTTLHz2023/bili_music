@@ -1,0 +1,23 @@
+
+html body #stage#stage > .now-card #biliOpsBar#biliOpsBar{
+  display:grid !important; grid-template-columns:repeat(4, minmax(0, 1fr)) !important;
+  gap:5px !important; width:100% !important; max-width:100% !important; overflow:hidden !important;
+}
+html body #stage#stage > .now-card #biliOpsBar#biliOpsBar > .bo-btn#boTriple,
+html body #stage#stage > .now-card #biliOpsBar#biliOpsBar > .bo-btn.bo-triple-btn{
+  width:100% !important; min-width:0 !important; max-width:100% !important; height:30px !important; max-height:30px !important;
+  background:rgba(255,255,255,.07) !important; background-image:none !important; color:#e8eefc !important;
+  box-shadow:none !important; border:1px solid rgba(255,255,255,.13) !important; font-size:10.5px !important;
+}
+html body #stage#stage > .now-card #biliOpsBar#biliOpsBar > .bo-btn.bo-triple-btn:hover{
+  background:rgba(255,255,255,.14) !important; color:#fff !important; filter:none !important;
+}
+html body #stage#stage > .now-card #pmLeftMetaBox .now-actions.now-actions{ margin-top:8px !important; margin-bottom:0 !important; align-self:stretch !important; }
+html body #bmPerfCard#bmPerfCard{ left:auto !important; right:16px !important; bottom:108px !important; top:auto !important; }
+html body #bmPerfMini#bmPerfMini{ left:auto !important; right:16px !important; bottom:108px !important; top:auto !important; }
+#bmHtmlVerToast{
+  position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:200000;
+  padding:9px 18px; border-radius:999px; background:rgba(20,30,50,.95); color:#d8f5ff;
+  border:1px solid rgba(94,209,255,.55); box-shadow:0 8px 28px rgba(0,0,0,.45); font-size:13px; font-weight:600;
+  pointer-events:none;
+}

@@ -1,0 +1,183 @@
+
+/* ===== W52 控制台终端页（替换 W51 bmAssistantCss；颜色全部接到 --mc-* 主题/情绪色变量）
+   - 仅作用于 #bmMonConsoleModal 内终端面板 #bmAsstPane（唯一面板，无页签）与工具栏入口 #bmAsstToolBtn；
+   - 颜色：背景 --mc-bg / 面板 --mc-panel / 正文 --mc-ink（情绪色反色）/ 前缀 --mc-accent-t(--mc-pk) 等，主题或随歌情绪变化时实时跟随；
+   - 终端结构不变：筛选条 .bm-term-bar + 单一逐行输出流 #bmAsstLog.bm-term-out + PS> 输入行 + 极简状态脚注；
+   - 复用原 id（#bmAsstInput/#bmAsstSend/#bmAsstStop/#bmAsstVoice/#bmAsstLog/#bmAsstProv/#bmAsstAllow/#bmAsstRefreshProv/#bmAsstClear）保证既有钩子不破。 */
+html body #bmMonConsoleModal #bmAsstPane{
+  flex-direction:column !important; gap:0 !important; min-width:0 !important;
+  flex:1 1 auto !important; min-height:0 !important;
+  overflow:hidden !important; overflow:clip !important;
+  background:var(--mc-bg, #0a0d13) !important; border:1px solid rgba(var(--mc-pk, 122,162,255), .26) !important; border-radius:8px !important;
+  font-family:var(--mc-font) !important;
+  color:var(--mc-ink, #eef4ff) !important;
+}
+html body #bmMonConsoleModal #bmAsstPane ::selection{ background:rgba(var(--mc-pk, 122,162,255), .38) !important; color:var(--mc-ink, #eef4ff) !important; }
+html body #bmMonConsoleModal #bmAsstPane > *{ min-width:0 !important; }
+/* 顶部 4 个控件（模型/允许接管/刷新模型/清空）隐藏，由标题栏「⚙ 菜单」承载（DOM 仍在，事件委托不变） */
+html body #bmMonConsoleModal .bm-asst-bar{ display:none !important; }
+html body #bmMonConsoleModal .bm-asst-lb{ font-size:12px; font-weight:700; color:var(--mc-accent-t) !important; white-space:nowrap; }
+html body #bmMonConsoleModal .bm-asst-sel{
+  flex:1 1 210px; min-width:0; height:30px; padding:0 8px; border-radius:8px;
+  background:var(--mc-panel2, #131a24) !important; color:var(--mc-ink, #eef4ff) !important;
+  border:1px solid rgba(var(--mc-pk, 122,162,255), .32) !important;
+  font-family:var(--mc-font) !important; font-size:12px; outline:none;
+}
+html body #bmMonConsoleModal .bm-asst-sel option{ background:var(--mc-panel2, #131a24) !important; color:var(--mc-ink, #eef4ff) !important; }
+html body #bmMonConsoleModal button.bm-asst-tg{
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 12px;
+  border-radius:999px; border:1px solid rgba(var(--mc-pk, 122,162,255), .34); background:var(--mc-panel2, #131a24);
+  color:var(--mc-ink-2, #c9d6ea); font-family:var(--mc-font) !important; font-size:12px; font-weight:700; line-height:1; white-space:nowrap;
+  cursor:pointer; transition:background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+html body #bmMonConsoleModal button.bm-asst-tg:hover{ border-color:rgba(var(--mc-bl, 224,123,181), .85); color:var(--mc-ink, #eef4ff); }
+html body #bmMonConsoleModal button.bm-asst-tg.on{
+  background:rgba(var(--mc-bl, 224,123,181), .32); border-color:rgba(var(--mc-bl, 224,123,181), .9); color:var(--mc-ink, #eef4ff);
+  box-shadow:0 0 0 1px rgba(var(--mc-bl, 224,123,181), .22) inset;
+}
+html body #bmMonConsoleModal button.bm-asst-tg .dot{ flex:none; width:8px; height:8px; border-radius:50%; background:var(--mc-dim, #8493ad); }
+html body #bmMonConsoleModal button.bm-asst-tg.on .dot{ background:var(--mc-accent3-t); box-shadow:0 0 7px var(--mc-accent3-t); }
+html body #bmMonConsoleModal button.bm-asst-btn{
+  height:30px; padding:0 11px; border-radius:6px; font-family:var(--mc-font) !important; font-size:12px; font-weight:700;
+  background:var(--mc-panel2, #131a24); border:1px solid rgba(var(--mc-pk, 122,162,255), .30); color:var(--mc-ink-2, #c9d6ea);
+  cursor:pointer; white-space:nowrap; line-height:1; letter-spacing:0;
+  text-shadow:none; box-shadow:none; filter:none;
+}
+html body #bmMonConsoleModal button.bm-asst-btn:hover{ background:rgba(var(--mc-pk, 122,162,255), .20); border-color:rgba(var(--mc-pk, 122,162,255), .60); color:var(--mc-ink, #eef4ff); }
+html body #bmMonConsoleModal button.bm-asst-btn.pri{ background:rgba(var(--mc-pk, 122,162,255), .28); border-color:rgba(var(--mc-pk, 122,162,255), .60); color:var(--mc-ink, #eef4ff); }
+html body #bmMonConsoleModal button.bm-asst-btn.pri:hover{ filter:brightness(1.12); }
+html body #bmMonConsoleModal button.bm-asst-btn.sm{ height:28px; padding:0 9px; font-size:11.5px; border-radius:6px; }
+html body #bmMonConsoleModal button.bm-asst-btn:disabled{ opacity:.42 !important; cursor:default; }
+
+/* ---- 终端筛选条（全部 / 大模型对话 / 用户行为 / 系统行为 / 工具调用 / 特效设置 + 关键词 + 刷新） ---- */
+html body #bmMonConsoleModal .bm-term-bar{
+  display:flex !important; align-items:center !important; gap:4px !important; flex:none !important;
+  flex-wrap:nowrap !important; overflow-x:auto !important; overflow-y:hidden !important;
+  padding:5px 8px !important; background:var(--mc-panel, #0e131b) !important; border-bottom:1px solid rgba(var(--mc-pk, 122,162,255), .18) !important;
+  scrollbar-width:thin !important; white-space:nowrap !important;
+}
+html body #bmMonConsoleModal button.bm-term-fbtn{
+  flex:none !important; height:24px !important; padding:0 8px !important; margin:0 !important; border-radius:5px !important;
+  cursor:pointer !important; white-space:nowrap !important; display:inline-flex !important; align-items:center !important; gap:4px !important;
+  font-family:var(--mc-font) !important; font-size:11px !important; font-weight:700 !important; line-height:1 !important;
+  letter-spacing:0 !important; background:transparent !important; border:1px solid rgba(var(--mc-pk, 122,162,255), .22) !important;
+  color:var(--mc-dim, #8493ad) !important; text-shadow:none !important; box-shadow:none !important; filter:none !important; width:auto !important;
+}
+html body #bmMonConsoleModal button.bm-term-fbtn:hover{ color:var(--mc-ink, #eef4ff) !important; border-color:rgba(var(--mc-pk, 122,162,255), .48) !important; }
+html body #bmMonConsoleModal button.bm-term-fbtn.on{ background:rgba(var(--mc-pk, 122,162,255), .18) !important; border-color:rgba(var(--mc-pk, 122,162,255), .60) !important; color:var(--mc-accent-t) !important; }
+html body #bmMonConsoleModal button.bm-term-fbtn i{ font-style:normal !important; font-size:10px !important; opacity:.72 !important; font-variant-numeric:tabular-nums !important; }
+html body #bmMonConsoleModal .bm-term-search{
+  flex:1 1 90px !important; min-width:70px !important; height:24px !important; padding:0 7px !important; margin:0 !important;
+  border-radius:5px !important; background:var(--mc-bg, #0a0d13) !important; border:1px solid rgba(var(--mc-pk, 122,162,255), .26) !important;
+  color:var(--mc-ink, #eef4ff) !important; font-family:var(--mc-font) !important; font-size:11px !important;
+  outline:none !important; box-shadow:none !important; text-shadow:none !important;
+}
+html body #bmMonConsoleModal .bm-term-search::placeholder{ color:var(--mc-dim, #8493ad) !important; }
+html body #bmMonConsoleModal .bm-term-cnt{ flex:none !important; font-size:10.5px !important; color:var(--mc-dim, #8493ad) !important; white-space:nowrap !important; padding-left:2px !important; }
+
+/* ---- 终端输出流：主题深/浅底等宽，逐行打印（不滚动整窗，只滚它自己） ---- */
+html body #bmMonConsoleModal .bm-asst-log.bm-term-out{
+  flex:1 1 0 !important; min-height:60px !important; overflow-y:auto !important; overflow-x:hidden !important;
+  margin:0 !important; padding:8px 10px !important; display:block !important;
+  background:var(--mc-bg, #0a0d13) !important; border:0 !important; border-radius:0 !important;
+  color:var(--mc-ink, #eef4ff) !important; font-family:var(--mc-font) !important;
+  font-size:12.5px !important; line-height:1.62 !important; white-space:normal !important;
+  user-select:text !important; -webkit-user-select:text !important; scrollbar-width:thin !important;
+}
+html body #bmMonConsoleModal .bm-tl{
+  display:flex !important; align-items:baseline !important; gap:6px !important; padding:0 2px !important; border-radius:2px !important;
+  min-width:0 !important; white-space:pre-wrap !important; word-break:break-word !important; overflow-wrap:anywhere !important;
+}
+html body #bmMonConsoleModal .bm-tl:hover{ background:rgba(var(--mc-pk, 122,162,255), .06) !important; }
+html body #bmMonConsoleModal .bm-tl-t{ flex:none !important; color:var(--mc-dim, #8493ad) !important; font-size:11px !important; font-variant-numeric:tabular-nums !important; user-select:none !important; }
+html body #bmMonConsoleModal .bm-tl-p{ flex:none !important; font-weight:800 !important; font-size:12px !important; letter-spacing:.2px !important; user-select:none !important; }
+html body #bmMonConsoleModal .bm-tl-x{ flex:1 1 auto !important; min-width:0 !important; white-space:pre-wrap !important; word-break:break-word !important; overflow-wrap:anywhere !important; }
+html body #bmMonConsoleModal .bm-tl-m{ flex:none !important; color:var(--mc-dim, #8493ad) !important; font-size:10.5px !important; }
+html body #bmMonConsoleModal .bm-tl.k-user .bm-tl-p{ color:var(--mc-accent-t) !important; }
+html body #bmMonConsoleModal .bm-tl.k-user .bm-tl-x{ color:var(--mc-ink) !important; }
+html body #bmMonConsoleModal .bm-tl.k-llm .bm-tl-p{ color:var(--mc-accent2-t) !important; }
+html body #bmMonConsoleModal .bm-tl.k-llm .bm-tl-x{ color:var(--mc-ink-2) !important; }
+html body #bmMonConsoleModal .bm-tl.k-tool .bm-tl-p{ color:var(--mc-accent3-t) !important; }
+html body #bmMonConsoleModal .bm-tl.k-tool .bm-tl-x{ color:var(--mc-ink) !important; }
+html body #bmMonConsoleModal .bm-tl.k-sys .bm-tl-p{ color:var(--mc-dim) !important; }
+html body #bmMonConsoleModal .bm-tl.k-sys .bm-tl-x{ color:var(--mc-ink-2) !important; }
+html body #bmMonConsoleModal .bm-tl.k-fx .bm-tl-p{ color:var(--mc-accent-t) !important; }
+html body #bmMonConsoleModal .bm-tl.k-fx .bm-tl-x{ color:var(--mc-ink-2) !important; }
+html body #bmMonConsoleModal .bm-tl.k-err .bm-tl-x{ color:var(--mc-err) !important; }
+html body #bmMonConsoleModal .bm-tl.bm-tl-hint{ display:block !important; color:var(--mc-dim) !important; font-size:11.5px !important; padding:1px 2px !important; }
+html body #bmMonConsoleModal .bm-tl.bm-tl-more{ display:block !important; color:var(--mc-dim) !important; font-size:11px !important; padding:2px !important; }
+html body #bmMonConsoleModal .bm-tl-f{ color:var(--mc-accent2-t) !important; cursor:pointer !important; text-decoration:underline dotted !important; }
+
+/* ---- 模型状态行（终端内的一行状态提示，不占版面） ---- */
+html body #bmMonConsoleModal .bm-asst-modelnote{
+  display:none !important; flex:none !important; padding:2px 10px !important;
+  font-family:var(--mc-font) !important; font-size:11px !important; line-height:1.5 !important;
+  color:var(--mc-dim) !important; background:var(--mc-panel) !important; border-top:1px solid rgba(var(--mc-pk, 122,162,255), .16) !important;
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+}
+html body #bmMonConsoleModal .bm-asst-modelnote.show{ display:block !important; }
+html body #bmMonConsoleModal .bm-asst-modelnote.ok{ color:var(--mc-accent3-t) !important; }
+html body #bmMonConsoleModal .bm-asst-modelnote.wait{ color:var(--mc-accent2-t) !important; }
+html body #bmMonConsoleModal .bm-asst-modelnote.bad{ color:var(--mc-err) !important; }
+
+/* ---- 命令行输入行：PS> + 单行自适应 textarea + [🎤][发送][停止]（造型像 shell，不是网页聊天框） ---- */
+html body #bmMonConsoleModal .bm-asst-inputrow{
+  display:flex !important; align-items:flex-end !important; gap:6px !important; flex:none !important; flex-wrap:nowrap !important;
+  padding:6px 8px 6px 9px !important; background:var(--mc-panel) !important; border-top:1px solid rgba(var(--mc-pk, 122,162,255), .24) !important;
+}
+html body #bmMonConsoleModal .bm-asst-composer{
+  flex:1 1 auto !important; min-width:0 !important; display:flex !important; align-items:flex-start !important; gap:6px !important;
+  padding:3px 4px 3px 4px !important; border-radius:4px !important; cursor:text !important;
+  background:transparent !important; border:0 !important;
+}
+html body #bmMonConsoleModal .bm-asst-ps{
+  flex:none !important; align-self:flex-start !important; padding-top:4px !important;
+  font-family:var(--mc-font) !important; font-size:13px !important; font-weight:800 !important;
+  color:var(--mc-accent-t) !important; user-select:none !important; -webkit-user-select:none !important; white-space:nowrap !important; line-height:1.5 !important;
+}
+html body #bmMonConsoleModal .bm-asst-composer .bm-asst-input,
+html body #bmMonConsoleModal #bmAsstInput.bm-asst-input{
+  flex:1 1 auto !important; width:auto !important; min-width:100px !important; min-height:30px !important; height:30px !important; max-height:96px !important;
+  padding:4px 2px !important; margin:0 !important; border:0 !important; border-radius:0 !important; background:transparent !important;
+  color:var(--mc-ink) !important; caret-color:var(--mc-accent-t) !important; font:13px/1.5 var(--mc-font) !important;
+  resize:none !important; outline:none !important; box-shadow:none !important;
+  user-select:text !important; -webkit-user-select:text !important; pointer-events:auto !important; touch-action:manipulation !important;
+  opacity:1 !important; visibility:visible !important; display:block !important; text-align:left !important;
+  white-space:pre-wrap !important; overflow-y:auto !important; scrollbar-width:thin !important;
+}
+html body #bmMonConsoleModal .bm-asst-composer .bm-asst-input::placeholder,
+html body #bmMonConsoleModal #bmAsstInput.bm-asst-input::placeholder{ color:var(--mc-dim) !important; }
+html body #bmMonConsoleModal .bm-asst-composer .bm-asst-input:focus,
+html body #bmMonConsoleModal #bmAsstInput.bm-asst-input:focus{ box-shadow:none !important; border-color:transparent !important; outline:none !important; }
+html body #bmMonConsoleModal .bm-asst-btns{
+  display:flex !important; flex-direction:row !important; align-items:center !important; gap:5px !important; flex:none !important;
+}
+html body #bmMonConsoleModal .bm-asst-btns .bm-asst-btn{
+  flex:0 0 auto !important; height:30px !important; min-height:30px !important; padding:0 10px !important; font-size:12px !important; border-radius:6px !important;
+}
+html body #bmMonConsoleModal #bmAsstVoice{ min-width:30px !important; width:30px !important; padding:0 !important; }
+html body #bmMonConsoleModal #bmAsstVoice.listening{ background:rgba(var(--mc-bl, 224,123,181), .30) !important; border-color:rgba(var(--mc-bl, 224,123,181), .66) !important; color:#fff !important; }
+html body #bmMonConsoleModal #bmAsstVoice.off{ opacity:.45 !important; }
+html body #bmMonConsoleModal .bm-asst-foot{
+  display:flex !important; align-items:center !important; justify-content:space-between !important; gap:8px !important;
+  flex:none !important; padding:3px 10px 4px !important; background:var(--mc-panel) !important;
+  font-family:var(--mc-font) !important; font-size:10.5px !important; color:var(--mc-dim) !important;
+  flex-wrap:nowrap !important; overflow:hidden !important;
+}
+html body #bmMonConsoleModal #bmAsstStatus{ flex:none !important; }
+html body #bmMonConsoleModal #bmAsstCtx{ min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+
+/* ---- 工具栏入口按钮 #bmAsstToolBtn：改为「>_ 控制台」（打开同一个 #bmMonConsoleModal，配色跟主题） ---- */
+html body #bmW18Tool .bm-asst-entry{
+  border-color:rgba(var(--pk, 122,162,255), .55) !important; color:var(--text-strong, #d9fff0) !important;
+  background:linear-gradient(135deg, rgba(var(--pk, 122,162,255), .30), rgba(var(--bl, 224,123,181), .24)) !important;
+  font-family:Consolas, 'Microsoft YaHei', monospace !important;
+}
+html body #bmW18Tool .bm-asst-entry:hover{ border-color:rgba(var(--pk, 122,162,255), .9) !important; color:#fff !important; }
+
+@media (max-width:720px){
+  html body #bmMonConsoleModal .bm-term-bar{ padding:4px 6px !important; }
+  html body #bmMonConsoleModal .bm-asst-log.bm-term-out{ padding:6px 7px !important; font-size:12px !important; }
+  html body #bmMonConsoleModal .bm-asst-inputrow{ padding:5px 6px !important; }
+  html body #bmMonConsoleModal .bm-tl-m{ display:none !important; }
+}

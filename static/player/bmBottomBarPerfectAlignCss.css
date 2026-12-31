@@ -1,0 +1,62 @@
+
+/* 底栏全局对齐：左/中/右三列垂直中心一致，进度条收到底边通长细条不挤高按钮排；所有按钮零外边距、间距统一 */
+@media (min-width:821px){
+  html body .playerbar.playerbar{
+    display:grid !important; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;
+    align-items:center !important; position:fixed !important; left:0 !important; right:0 !important; bottom:0 !important; top:auto !important; width:100% !important; column-gap:12px !important;
+  }
+  html body .playerbar .pb-left{ grid-column:1 !important; justify-self:start !important; align-self:center !important; margin:0 !important; }
+  html body .playerbar .pb-center{
+    grid-column:2 !important; display:flex !important; align-items:center !important; justify-content:center !important;
+    align-self:center !important; margin:0 !important; padding:0 !important; position:static !important; height:auto !important;
+  }
+  html body .playerbar .pb-center .pb-controls.pb-controls{
+    display:flex !important; align-items:center !important; justify-content:center !important; flex-wrap:nowrap !important;
+    gap:10px !important; margin:0 !important; padding:0 !important; height:auto !important; transform:none !important; position:static !important;
+  }
+  html body .playerbar .pb-center .pb-controls > *{
+    margin:0 !important; position:static !important; align-self:center !important; flex:none !important; transform:none !important;
+  }
+  html body .playerbar .pb-center .pb-controls #btnShuffle,
+  html body .playerbar .pb-center .pb-controls #btnPrev,
+  html body .playerbar .pb-center .pb-controls #btnNext,
+  html body .playerbar .pb-center .pb-controls #btnRepeat{
+    width:34px !important; height:34px !important; min-height:34px !important; max-height:34px !important;
+  }
+  html body .playerbar .pb-center .pb-controls #btnPlay{
+    width:44px !important; height:44px !important; min-height:44px !important; max-height:44px !important; margin:0 !important;
+  }
+  html body .playerbar .pb-center .pb-controls #btnQRev,
+  html body .playerbar .pb-center .pb-controls #btnQRate{
+    height:32px !important; min-height:32px !important; max-height:32px !important; display:inline-flex !important;
+    align-items:center !important; justify-content:center !important; margin:0 !important; padding:0 10px !important;
+  }
+  /* 进度条放底栏底边通长细条，不挤占控制按钮垂直位置 */
+  html body .playerbar .pb-progress.pb-progress{
+    position:absolute !important; left:24px !important; right:24px !important; bottom:3px !important;
+    width:auto !important; height:16px !important; margin:0 !important; padding:0 !important;
+    display:flex !important; align-items:center !important; gap:10px !important; transform:none !important; z-index:4 !important;
+  }
+  html body .playerbar .pb-progress #seek{ flex:1 1 auto !important; min-width:60px !important; margin:0 !important; height:4px !important; }
+  html body .playerbar .pb-progress #tCur, html body .playerbar .pb-progress #tDur{
+    font-size:10.5px !important; line-height:1 !important; min-width:30px !important; text-align:center !important;
+  }
+  html body .playerbar .pb-right.pb-right{
+    grid-column:3 !important; justify-self:end !important; align-self:center !important;
+    display:flex !important; align-items:center !important; justify-content:flex-end !important; flex-wrap:nowrap !important;
+    gap:10px !important; margin:0 !important; padding:0 !important; transform:none !important; position:static !important;
+  }
+  html body .playerbar .pb-right > *{
+    margin:0 !important; position:static !important; align-self:center !important; flex:none !important; transform:none !important;
+  }
+  html body .playerbar .pb-right #btnPlMgr,
+  html body .playerbar .pb-right #btnDlPb,
+  html body .playerbar .pb-right #btnComments{
+    height:32px !important; min-height:32px !important; max-height:32px !important; display:inline-flex !important;
+    align-items:center !important; justify-content:center !important; margin:0 !important;
+  }
+  html body .playerbar .pb-right #btnMute{
+    width:34px !important; height:34px !important; min-height:34px !important; max-height:34px !important; margin:0 !important;
+  }
+  html body .playerbar .pb-right #vol{ margin:0 !important; height:4px !important; }
+}

@@ -1,0 +1,13 @@
+
+/* W46 fix：新设置壳 #bmW10SetPanel.bmS2-on 面板高度被 W18 旧规则(0,3,2) height:auto!important 压塌(2px) → 提升特异性覆盖；窄屏沿用 S2 既有 inset 布局 */
+html body #bmW10SetPanel.w18-set.bmS2-on#bmW10SetPanel{
+  height:min(820px, calc(100vh - 86px)) !important;
+  max-height:calc(100vh - 86px) !important;
+  min-height:0 !important;
+}
+@media (max-width:720px){
+  html body #bmW10SetPanel.w18-set.bmS2-on#bmW10SetPanel{
+    top:6px !important; right:6px !important; left:6px !important; bottom:6px !important;
+    width:auto !important; height:auto !important; max-height:none !important;
+  }
+}

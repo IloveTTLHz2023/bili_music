@@ -1,0 +1,29 @@
+
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxS */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.fxs-lyrics-off #fxStageText.fxs-text{
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+}
+
+/* 2) 6 点歌词位置手柄：默认隐藏（保留 pointer-events 供悬停唤起），hover 歌词卡或手柄自身时显示 */
+html body #bmW24LyrMove#bmW24LyrMove#bmW24LyrMove#bmW24LyrMove{ opacity: 0 !important; }
+html body #lyricBox:hover ~ #bmW24LyrMove#bmW24LyrMove#bmW24LyrMove#bmW24LyrMove{ opacity: .82 !important; }
+html body #bmW24LyrMove#bmW24LyrMove#bmW24LyrMove#bmW24LyrMove:hover,
+html body #bmW24LyrMove#bmW24LyrMove#bmW24LyrMove#bmW24LyrMove:focus-visible,
+html body #bmW24LyrMove#bmW24LyrMove#bmW24LyrMove#bmW24LyrMove.w24-dragging{
+  opacity: 1 !important; background: rgba(32, 84, 138, .94) !important; border-color: #7ce2ff !important;
+}
+html body.bm24-ktv-on #bmW24LyrMove#bmW24LyrMove,
+html body #mvWin#mvWin#mvWin.bm24-on #bmW24LyrMove#bmW24LyrMove{
+  display: none !important; opacity: 0 !important; pointer-events: none !important;
+}
+
+/* 3) 首页律动浮层几何：撤掉 mod_fxfix 的 1:1 方形裁切与固定 z-index，尺寸由 JS 按 #coverFx 同基准写 important */
+html body #bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay{
+  aspect-ratio: auto !important;
+}
+html body #bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay{
+  z-index: 1 !important;
+}
+html body.bm-w18-z-over #bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay{
+  z-index: 4 !important;
+}

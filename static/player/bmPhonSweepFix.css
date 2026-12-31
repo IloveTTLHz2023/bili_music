@@ -1,0 +1,39 @@
+
+/* ===== 拼音纯 span 双行列：颜色/描边/阴影全部继承汉字，无 ruby 灰底、无 rt 异色 ===== */
+.ph-col{display:inline-flex;flex-direction:column;align-items:center;justify-content:flex-start;vertical-align:top;margin:0 .015em;line-height:1.05}
+.ph-col.ph-sp{min-width:.24em;margin:0 .05em}
+.ph-t{display:block;font-size:calc(.44em * var(--phon-scale,1));font-weight:inherit;line-height:1.2;min-height:1.2em;letter-spacing:.2px;color:inherit;-webkit-text-fill-color:inherit;-webkit-text-stroke:calc(var(--lyr-sw,0px) * .45) var(--lyr-sc,#000);paint-order:stroke fill;text-shadow:inherit;white-space:nowrap;margin-bottom:.08em}
+.ph-b{display:block;line-height:1.2;white-space:nowrap;color:inherit;-webkit-text-fill-color:inherit}
+#fxStageNext .ph-t{font-size:calc(.44em * var(--phon-scale,1))}
+/* 扫色覆盖层改用 clip-path 横向裁切：汉字与拼音一起被水平点亮，彻底绕开 inline-flex 子元素不吃 background-clip:text 的问题 */
+#lyricList .ll-f{background:none!important;background-image:none!important;background-color:transparent!important}
+body[data-lyr-sweep="1"] #lyricList .lyric-line.cur .ll-f,
+body[data-font-ink] #lyricList .lyric-line.cur .ll-f{
+  display:block!important;visibility:visible!important;
+  background:none!important;background-image:none!important;background-color:transparent!important;
+  -webkit-background-clip:initial!important;background-clip:initial!important;
+  mix-blend-mode:normal!important;filter:none!important;isolation:auto!important;
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0)!important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0)!important;
+}
+body[data-lyr-sweep="1"] #lyricList .lyric-line.cur .ll-f,
+body[data-lyr-sweep="1"] #lyricList .lyric-line.cur .ll-f *,
+body[data-font-ink] #lyricList .lyric-line.cur .ll-f,
+body[data-font-ink] #lyricList .lyric-line.cur .ll-f *{
+  color:#ff4f8b!important;-webkit-text-fill-color:#ff4f8b!important;
+  -webkit-text-stroke:0!important;text-shadow:none!important;
+  background:none!important;background-image:none!important;background-color:transparent!important;
+}
+body[data-lyr-sweep="0"] #lyricList .lyric-line .ll-f{display:none!important}
+/* 全屏当前句扫色同样改用 clip-path，保证 ruby 替换为 span 列后全屏也正常扫色 */
+#fxStageCur #fxStageFill{background:none!important;background-image:none!important;background-color:transparent!important;-webkit-background-clip:initial!important;background-clip:initial!important}
+body:not([data-lyr-sweep="0"]) #fxStageCur #fxStageFill{
+  clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0)!important;
+  -webkit-clip-path:inset(-45% calc(100% - var(--p,0%)) -30% 0)!important;
+}
+body:not([data-lyr-sweep="0"]) #fxStageCur #fxStageFill,
+body:not([data-lyr-sweep="0"]) #fxStageCur #fxStageFill *{
+  color:#ff4f8b!important;-webkit-text-fill-color:#ff4f8b!important;
+  -webkit-text-stroke:0!important;text-shadow:none!important;
+  background:none!important;background-image:none!important;background-color:transparent!important;
+}

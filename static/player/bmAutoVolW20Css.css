@@ -1,0 +1,58 @@
+
+/* ===== Wave20 自动音量（响度平衡）===== */
+html body .av-toggle{
+  position:relative !important; flex:none !important; margin:0 !important; cursor:pointer !important;
+  width:34px !important; height:34px !important; min-width:34px !important; min-height:34px !important; padding:0 !important;
+  border-radius:50% !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  background:rgba(255,255,255,.05) !important; border:1px solid rgba(140,175,235,.24) !important; color:#c7d3ea !important;
+  box-shadow:none !important; filter:none !important; transform:none !important; text-shadow:none !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body .av-toggle:hover{ background:rgba(94,242,255,.16) !important; border-color:rgba(94,242,255,.5) !important; color:#fff !important; }
+html body .av-toggle.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.46), rgba(98,102,241,.36)) !important;
+  border-color:rgba(126,215,255,.78) !important; color:#fff !important;
+  box-shadow:0 0 10px rgba(94,242,255,.32) !important;
+}
+html body .av-toggle .ic{ width:18px !important; height:18px !important; display:block !important; flex:none !important; }
+html body .av-toggle .av-lbl{ display:none !important; }
+
+/* 首页底栏：与 #btnMute / .icon-btn 一致的无底圆形按钮 */
+html body .playerbar .pb-right .av-toggle{
+  width:34px !important; height:34px !important; min-width:34px !important;
+  background:transparent !important; border-color:transparent !important; color:var(--text-3, #b6c1d8) !important;
+}
+html body .playerbar .pb-right .av-toggle:hover{ background:rgba(255,255,255,.10) !important; color:var(--text-strong, #fff) !important; border-color:transparent !important; }
+html body .playerbar .pb-right .av-toggle.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.40), rgba(98,102,241,.32)) !important;
+  border-color:rgba(126,215,255,.70) !important; color:#fff !important;
+}
+
+/* 全屏底栏：与 .fxs-ib 同尺寸圆形按钮 */
+html body #fxsDock .fxs-tools .av-toggle .ic{ width:17px !important; height:17px !important; }
+
+/* K歌底栏：胶囊按钮（与 .kv14-b 观感一致） */
+html body #mvWin #kv14Dock .av-toggle.av-pill{
+  width:auto !important; height:29px !important; min-width:0 !important; min-height:29px !important; padding:0 10px !important; border-radius:9px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important;
+  background:rgba(255,255,255,.06) !important; border:1px solid rgba(255,255,255,.13) !important; color:#dbe6fb !important;
+  font-family:inherit !important; font-size:11.5px !important; font-weight:700 !important; line-height:1 !important; white-space:nowrap !important;
+  box-shadow:none !important;
+}
+html body #mvWin #kv14Dock .av-toggle.av-pill:hover{ background:rgba(94,242,255,.16) !important; border-color:rgba(94,242,255,.42) !important; color:#fff !important; }
+html body #mvWin #kv14Dock .av-toggle.av-pill.on{
+  background:linear-gradient(135deg, rgba(251,114,153,.34), rgba(94,242,255,.20)) !important;
+  border-color:rgba(251,114,153,.62) !important; color:#ffe3ee !important; box-shadow:none !important;
+}
+html body #mvWin #kv14Dock .av-toggle.av-pill .ic{ width:13px !important; height:13px !important; }
+html body #mvWin #kv14Dock .av-toggle.av-pill .av-lbl{ display:inline !important; }
+
+/* 被 W16-P「更多」收纳时：按菜单行显示「自动音量」文字 */
+html#bm16root body#bm16body .bm16-more-panel .av-toggle .av-lbl{ display:inline !important; font-size:12.5px !important; font-weight:600 !important; }
+html#bm16root body#bm16body .bm16-more-panel .av-toggle .ic{ width:16px !important; height:16px !important; }
+
+/* 设置中心注入行（W18 极简设置：播放与歌词 / 顶栏常用外露条） */
+html body #avQuickGrp .w18-qbtn{ min-width:30px !important; justify-content:center !important; }
+html body #avSetRow > span{ color:#9fb0cc !important; }
+html body #avSetRow #avSetBtn{ flex:0 1 auto !important; }
+html body #bmW10SetPanel .w18-ui #avSetRow .w18-val{ min-width:46px !important; text-align:right !important; }

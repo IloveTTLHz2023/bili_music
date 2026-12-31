@@ -1,0 +1,14 @@
+
+html body #stage#stage > .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl #coverStage.cover-stage{
+  --bm60-dur: 250ms;
+  --bm60-ease: cubic-bezier(.22,.61,.36,1);
+}
+/* 兜底：JS 未接管（脚本被禁用/异常）时，宽度变化仍按同一时长/曲线过渡。
+   特异性取 20 个 #stage，压过 player.html:117695（18 个）、83503（16 个）、72879（9 个）、63938（8 个）
+   之间那串互相盖写的 transition 声明；属性集合与 117702 完全一致（只有 width + opacity），
+   因此不引入新的可过渡属性，也不与节拍/圆盘自转（都写在 transform / 独立 scale 上）冲突。 */
+@media (hover: hover) and (pointer: fine){
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl #coverStage.cover-stage{
+    transition: width var(--bm60-dur) var(--bm60-ease), opacity var(--bm60-dur) var(--bm60-ease) !important;
+  }
+}

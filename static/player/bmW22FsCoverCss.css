@@ -1,0 +1,148 @@
+
+/* ============ 1) 全屏舞台：一套绝对几何（压过 W15-E / W18 的 wrap translate/scale 与 margin） ============ */
+html body #fxStage#fxStage#fxStage#fxStage .fxs-cover.bm-fxs-placed{
+  margin-left: var(--w22-sx, 0px) !important;
+  margin-top: var(--w22-sy, 0px) !important;
+  /* 位置/尺寸走 CSS 过渡（W22 会取消 W16-P 的旧 WAAPI FLIP 以免叠算错位，不能因此变成瞬移） */
+  transition: margin-left var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              margin-top var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage .fxs-cover #fxCoverWrap.cover-wrap,
+html body #fxStage#fxStage#fxStage#fxStage .fxs-cover .cover-wrap{
+  position: absolute !important;
+  inset: 0 !important;
+  margin: auto !important;
+  width: calc(100% * var(--w22-ss, 1) / var(--bm-fx-k, 1)) !important;
+  height: calc(100% * var(--w22-ss, 1) / var(--bm-fx-k, 1)) !important;
+  max-width: none !important; max-height: none !important;
+  min-width: 0 !important; min-height: 0 !important;
+  translate: none !important;
+  scale: var(--bm-fx-k, 1) !important;
+  transform-origin: 50% 50% !important;
+  transition: width var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              height var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              opacity var(--bm-dur-base, 240ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)) !important;
+}
+html body.bm-w22-dragging #fxStage .fxs-cover.bm-fxs-placed,
+html body.bm-w22-dragging #fxStage .fxs-cover #fxCoverWrap.cover-wrap{ transition: none !important; }
+html body.bm-mo-off #fxStage .fxs-cover.bm-fxs-placed,
+html body.bm-mo-off #fxStage .fxs-cover #fxCoverWrap.cover-wrap{ transition: none !important; }
+html body.bm-mo-reduced #fxStage .fxs-cover.bm-fxs-placed,
+html body.bm-mo-reduced #fxStage .fxs-cover #fxCoverWrap.cover-wrap{
+  transition-duration: var(--bm-dur-fast, 140ms) !important;
+}
+html body #fxStage .fxs-cover .cover-wrap img,
+html body #fxStage .fxs-cover .cover-wrap .cover-fallback{ -webkit-user-drag: none; user-drag: none; }
+html body.bm-w22-dragging #fxStage .fxs-cover{ cursor: grabbing !important; }
+
+/* ============ 2) 封面隐藏时，环绕画布同步隐藏（不再画空框） ============ */
+html body.bm-w15e-cover-hide #fxStage#fxStage#fxStage#fxStage #fxCanvas,
+html body.bm-w18-cv-hide #fxStage#fxStage#fxStage#fxStage #fxCanvas,
+html body #fxStage#fxStage#fxStage#fxStage.fxs-cover-off #fxCanvas,
+html body #fxStage#fxStage#fxStage#fxStage.fxs-no-cover #fxCanvas,
+html body.bm-w15e-cover-hide #fxStage#fxStage#fxStage#fxStage #w2FxCanvas,
+html body.bm-w18-cv-hide #fxStage#fxStage#fxStage#fxStage #w2FxCanvas,
+html body #fxStage#fxStage#fxStage#fxStage.fxs-cover-off #w2FxCanvas,
+html body #fxStage#fxStage#fxStage#fxStage.fxs-no-cover #w2FxCanvas{
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+  transition: opacity 180ms ease, visibility 0s linear 180ms !important;
+}
+/* 首页：封面隐藏时，外延浮层 / 主画布同步隐藏 */
+html body.bm-w18-cv-hide #bmW18FxOverlay#bmW18FxOverlay{ display: none !important; }
+html body.bm-w18-cv-hide #coverStage.cover-stage #coverFx.cover-fx{
+  opacity: 0 !important; visibility: hidden !important;
+}
+/* 首页封面手动放大：解除 W9 的 max-width/max-height 钳制（否则 --c9-cover 被卡片列宽截断，手动“放大”无效） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage{
+  max-width: none !important; max-height: none !important;
+}
+
+/* ============ 3) 全屏常驻入口 + 紧凑手动面板（#fxStage 内，不随 idle 隐藏） ============ */
+html body #fxStage > #bmW22FsBtn.bm-w22-fsbtn{
+  position: absolute !important; top: max(54px, calc(env(safe-area-inset-top, 0px) + 46px)); right: 18px;
+  z-index: 2147480150 !important; display: inline-flex !important; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px; border-radius: 999px; box-sizing: border-box;
+  cursor: pointer !important; pointer-events: auto !important; white-space: nowrap;
+  border: 1px solid rgba(126,215,255,.44);
+  background: linear-gradient(135deg, rgba(94,242,255,.20), rgba(185,139,255,.22));
+  color: #eaf6ff !important; font: 600 12px/1 'Segoe UI','Microsoft YaHei',sans-serif;
+  box-shadow: 0 6px 22px rgba(0,0,0,.38);
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+html body #fxStage > #bmW22FsBtn.bm-w22-fsbtn:hover,
+html body #fxStage > #bmW22FsBtn.bm-w22-fsbtn.on{
+  border-color: rgba(126,215,255,.86); background: linear-gradient(135deg, rgba(94,242,255,.34), rgba(185,139,255,.36)); color: #fff !important;
+}
+html body #fxStage > #bmW22Quick.bm-w22-quick{
+  position: absolute !important; top: max(92px, calc(env(safe-area-inset-top, 0px) + 84px)); right: 18px;
+  z-index: 2147480155 !important; width: 292px; max-width: calc(100vw - 24px); max-height: calc(100vh - 150px); overflow: auto;
+  box-sizing: border-box; padding: 11px 12px 12px; border-radius: 15px; cursor: default !important;
+  border: 1px solid rgba(126,215,255,.34);
+  background: linear-gradient(135deg, rgba(13,19,36,.975), rgba(24,17,38,.975));
+  box-shadow: 0 20px 54px rgba(0,0,0,.58), 0 0 26px rgba(94,242,255,.08);
+  color: #eaf3ff; font: 12px/1.45 'Segoe UI','Microsoft YaHei',sans-serif; text-align: left;
+  pointer-events: none !important; opacity: 0; visibility: hidden; translate: 0 -6px;
+  transition: opacity .2s ease, translate .2s ease, visibility 0s linear .2s;
+}
+html body #fxStage > #bmW22Quick.bm-w22-quick.open{
+  pointer-events: auto !important; opacity: 1; visibility: visible; translate: 0 0;
+  transition: opacity .2s ease, translate .2s ease, visibility 0s linear 0s;
+}
+html body #bmW22Quick.bm-w22-quick .w22q-head{ display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
+html body #bmW22Quick.bm-w22-quick .w22q-head strong{ font-size: 13.5px; font-weight: 700; color: #f4f9ff; flex: none; }
+html body #bmW22Quick.bm-w22-quick .w22q-tag{
+  flex: 1 1 auto; min-width: 0; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
+  background: rgba(94,242,255,.14); color: #8fe9ff; border: 1px solid rgba(94,242,255,.3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html body #bmW22Quick.bm-w22-quick .w22q-tag.man{ background: rgba(255,196,84,.14); color: #ffd58a; border-color: rgba(255,196,84,.36); }
+html body #bmW22Quick.bm-w22-quick .w22q-x{
+  appearance: none; border: none; background: rgba(255,255,255,.08); color: #dce5ff; width: 24px; height: 24px;
+  border-radius: 8px; cursor: pointer; font-size: 15px; line-height: 22px; padding: 0; flex: none;
+}
+html body #bmW22Quick.bm-w22-quick .w22q-x:hover{ background: rgba(255,255,255,.18); color: #fff; }
+html body #bmW22Quick.bm-w22-quick .w22q-row{ display: flex; align-items: center; gap: 7px; padding: 4px 0; }
+html body #bmW22Quick.bm-w22-quick .w22q-row > span{ flex: 0 0 40px; font-size: 11.5px; font-weight: 600; color: #cfe0f5; }
+html body #bmW22Quick.bm-w22-quick .w22q-row > b{ flex: 0 0 40px; text-align: right; font-size: 11px; font-weight: 600; color: #9fe0ff; }
+html body #bmW22Quick.bm-w22-quick .w22q-row input[type="range"]{
+  flex: 1 1 auto; min-width: 0; height: 4px; accent-color: #5ef2ff; cursor: pointer;
+}
+html body #bmW22Quick.bm-w22-quick .w22q-seg{
+  display: inline-flex; flex: 1 1 auto; min-width: 0; border-radius: 8px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04);
+}
+html body #bmW22Quick.bm-w22-quick .w22q-seg button{
+  appearance: none; border: none; background: transparent; color: #b9c9e0;
+  font: 600 10.5px/1 'Segoe UI','Microsoft YaHei',sans-serif; height: 24px; padding: 0 0; flex: 1 1 0; min-width: 0;
+  cursor: pointer; white-space: nowrap; transition: background .18s ease, color .18s ease;
+}
+html body #bmW22Quick.bm-w22-quick .w22q-seg button + button{ border-left: 1px solid rgba(255,255,255,.09); }
+html body #bmW22Quick.bm-w22-quick .w22q-seg button:hover{ background: rgba(255,255,255,.09); color: #fff; }
+html body #bmW22Quick.bm-w22-quick .w22q-seg button.on{ background: linear-gradient(135deg, rgba(94,242,255,.26), rgba(185,139,255,.28)); color: #fff; }
+html body #bmW22Quick.bm-w22-quick .w22q-chips{ display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 5px 0 2px; }
+html body #bmW22Quick.bm-w22-quick .w22q-chips > span{ flex: 0 0 40px; font-size: 11.5px; font-weight: 600; color: #cfe0f5; }
+html body #bmW22Quick.bm-w22-quick .w22q-chips button{
+  appearance: none; height: 24px; padding: 0 8px; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(126,215,255,.30); background: rgba(94,242,255,.10); color: #d7f5ff;
+  font: 600 10.5px/1 'Segoe UI','Microsoft YaHei',sans-serif; white-space: nowrap;
+}
+html body #bmW22Quick.bm-w22-quick .w22q-chips button:hover{ background: rgba(94,242,255,.2); border-color: rgba(126,215,255,.6); color: #fff; }
+html body #bmW22Quick.bm-w22-quick .w22q-acts{ display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+html body #bmW22Quick.bm-w22-quick .w22q-acts button{
+  appearance: none; height: 28px; padding: 0 10px; border-radius: 9px; cursor: pointer; flex: 1 1 auto;
+  border: 1px solid rgba(126,215,255,.32); background: rgba(94,242,255,.10); color: #d7f5ff;
+  font: 600 11.5px/1 'Segoe UI','Microsoft YaHei',sans-serif; white-space: nowrap;
+}
+html body #bmW22Quick.bm-w22-quick .w22q-acts button:hover{ background: rgba(94,242,255,.2); border-color: rgba(126,215,255,.6); color: #fff; }
+html body #bmW22Quick.bm-w22-quick .w22q-acts button.w22q-auto{ border-color: rgba(251,114,153,.36); background: rgba(251,114,153,.12); color: #ffd7e4; }
+html body #bmW22Quick.bm-w22-quick .w22q-tip{ font-size: 10.5px; color: #93a6c8; line-height: 1.55; margin-top: 7px; }
+html body.bm-mo-off #bmW22Quick.bm-w22-quick,
+html body[data-bm-motion="off"] #bmW22Quick.bm-w22-quick{ transition: none !important; translate: 0 0; }
+/* 壁纸/桌面被动模式（pointer-events:none 且拦截事件）：隐藏入口 */
+html body.bm-wp-mode #bmW22FsBtn, html body.bm-wp-mode #bmW22Quick{ display: none !important; }
+/* 屏保模式（screensaver-mode 把 #fxStage 抬到 z-index 99999）：body 下的 W18 统一面板同步抬到舞台之上，保证屏保下可点可用 */
+html body.screensaver-mode #bmW18FxPanel#bmW18FxPanel{ z-index: 2147480100 !important; }
+@media (max-width: 760px){
+  html body #fxStage > #bmW22FsBtn.bm-w22-fsbtn{ top: max(50px, calc(env(safe-area-inset-top, 0px) + 42px)); right: 10px; height: 28px; padding: 0 10px; font-size: 11px; }
+  html body #fxStage > #bmW22Quick.bm-w22-quick{ top: max(84px, calc(env(safe-area-inset-top, 0px) + 76px)); right: 10px; width: 264px; }
+}

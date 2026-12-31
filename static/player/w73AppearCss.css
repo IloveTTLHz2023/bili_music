@@ -1,0 +1,534 @@
+
+/* =====================================================================
+   W73 · Appear 外观模块（合并顶栏入口 + 一级菜单 + 卡片操作键矩阵）
+   片段名：w73AppearCss （EOF 追加，排在 w72Fix3 之后；不改任何生产节点）
+   依赖：无（仅用 CSS 变量兜底 --w73-* 与生产 --bm-* / --ui-* 令牌）
+   结构：
+     1) 顶栏合并按钮 #w73AppearBtn，隐藏旧 #bmW18FxTopBtn / #bmW22BoardBtn（只藏不删）
+     2) 一级面板 #w73AppearPop（固定右上、两 Tab、内部滚动、W19 过渡令牌）
+     3) 变暗遮罩 #w73HomeDim（首页）/ #w73FxDim（K歌·全屏舞台）
+     4) 卡片显隐（JS 内联 !important 为主，此处为 #cmDrawer 兜底）
+     5) 封面卡操作键 4×2 矩阵（保留 8 键，#btnAccomp / #btnBigFxStage 隐藏）
+   ===================================================================== */
+
+/* ---------------------------------------------------------------
+   1) 顶栏：合并入口按钮 + 隐藏两个旧入口
+   --------------------------------------------------------------- */
+html body .top-actions #w73AppearBtn.btn-ghost{
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:6px !important;
+  flex:none !important;
+  height:34px !important;
+  min-height:34px !important;
+  padding:0 12px !important;
+  border-radius:10px !important;
+  border:1px solid rgba(251,114,153,.52) !important;
+  background:linear-gradient(135deg, rgba(251,114,153,.24), rgba(185,139,255,.20)) !important;
+  color:#ffe6ee !important;
+  font-size:12.5px !important;
+  font-weight:700 !important;
+  line-height:1 !important;
+  letter-spacing:0 !important;
+  white-space:nowrap !important;
+  box-shadow:none !important;
+  text-shadow:none !important;
+  cursor:pointer !important;
+  transition:background .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease !important;
+}
+html body .top-actions #w73AppearBtn.btn-ghost:hover,
+html body .top-actions #w73AppearBtn.btn-ghost.on,
+html body .top-actions #w73AppearBtn.btn-ghost[aria-expanded="true"]{
+  border-color:rgba(255,150,185,.86) !important;
+  background:linear-gradient(135deg, rgba(251,114,153,.40), rgba(185,139,255,.34)) !important;
+  color:#ffffff !important;
+  box-shadow:0 0 0 1px rgba(255,150,185,.18) inset, 0 4px 16px rgba(251,114,153,.22) !important;
+}
+html body .top-actions #w73AppearBtn .w73-tb-ic{
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  font-size:14px !important; line-height:1 !important; flex:none !important;
+}
+html body .top-actions #w73AppearBtn .w73-tb-lb{
+  display:inline-block !important; line-height:1 !important; color:inherit !important;
+}
+/* 旧入口只隐藏不删除（节点与事件保留，便于回退/对照） —— 双 ID 压过 W18/W22 的 display:inline-flex!important */
+html body .top-actions.top-actions #bmW18FxTopBtn#bmW18FxTopBtn,
+html body .top-actions.top-actions #bmW22BoardBtn#bmW22BoardBtn{
+  display:none !important;
+}
+@media (max-width:1180px){
+  html body .top-actions #w73AppearBtn.btn-ghost{ padding:0 10px !important; }
+  html body .top-actions #w73AppearBtn .w73-tb-lb{ display:none !important; }
+}
+
+/* ---------------------------------------------------------------
+   2) 一级面板 #w73AppearPop
+   --------------------------------------------------------------- */
+#w73AppearPop{
+  --w73-acc:#fb7299;
+  --w73-acc2:#b98bff;
+  --w73-line:rgba(148,170,214,.20);
+  --w73-line2:rgba(148,170,214,.12);
+  --w73-txt:#e8eefc;
+  --w73-sub:#9fb0d0;
+  --w73-chip:rgba(120,150,220,.14);
+  position:fixed !important;
+  right:14px !important;
+  top:58px !important;
+  left:auto !important;
+  bottom:auto !important;
+  width:460px !important;
+  min-width:0 !important;
+  max-width:calc(100vw - 24px) !important;
+  max-height:calc(100vh - 176px) !important;
+  height:auto !important;
+  margin:0 !important;
+  padding:0 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  z-index:1290 !important;
+  box-sizing:border-box !important;
+  color:var(--w73-txt) !important;
+  font:12.5px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif !important;
+  text-align:left !important;
+  border-radius:16px !important;
+  border:1px solid rgba(160,186,236,.26) !important;
+  background:linear-gradient(180deg, rgba(20,26,44,.955), rgba(13,17,31,.955)) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.2) !important;
+  backdrop-filter:blur(18px) saturate(1.2) !important;
+  box-shadow:0 18px 54px rgba(0,0,0,.52), 0 0 0 1px rgba(255,255,255,.04) inset !important;
+  overflow:hidden !important;
+  opacity:0 !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+  transform:translateY(-6px) scale(.985) !important;
+  transform-origin:top right !important;
+  transition:opacity var(--bm-dur-base, var(--ui-dur, 240ms)) var(--bm-ease, var(--ui-ease, cubic-bezier(.22,.72,.24,1))),
+             transform var(--bm-dur-base, var(--ui-dur, 240ms)) var(--bm-ease, var(--ui-ease, cubic-bezier(.22,.72,.24,1))),
+             visibility 0s linear var(--bm-dur-base, var(--ui-dur, 240ms)) !important;
+}
+#w73AppearPop.open{
+  opacity:1 !important;
+  visibility:visible !important;
+  pointer-events:auto !important;
+  transform:none !important;
+  transition:opacity var(--bm-dur-base, var(--ui-dur, 240ms)) var(--bm-ease, var(--ui-ease, cubic-bezier(.22,.72,.24,1))),
+             transform var(--bm-dur-base, var(--ui-dur, 240ms)) var(--bm-ease, var(--ui-ease, cubic-bezier(.22,.72,.24,1))),
+             visibility 0s linear 0s !important;
+}
+body.bm-ph-anim-off #w73AppearPop,
+body.bm-mo-off #w73AppearPop,
+html[data-bm-motion="off"] #w73AppearPop{
+  transition:none !important;
+}
+
+#w73AppearPop *{ box-sizing:border-box; }
+#w73AppearPop button{ font-family:inherit; }
+
+#w73AppearPop .w73-head{
+  flex:0 0 auto;
+  display:flex; align-items:center; gap:8px;
+  padding:11px 12px 9px 14px;
+  border-bottom:1px solid var(--w73-line2);
+}
+#w73AppearPop .w73-title{
+  display:flex; align-items:center; gap:7px; min-width:0; flex:1 1 auto;
+  font-size:13.5px; font-weight:800; color:#f4f7ff; letter-spacing:.2px; white-space:nowrap;
+}
+#w73AppearPop .w73-title-ic{ font-size:15px; line-height:1; }
+#w73AppearPop .w73-title-sub{
+  font-size:11px; font-weight:600; color:var(--w73-sub); letter-spacing:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+}
+#w73AppearPop .w73-x{
+  flex:none; width:28px; height:28px; border-radius:9px;
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--w73-line); background:rgba(255,255,255,.04);
+  color:#cfe0fb; font-size:16px; line-height:1; cursor:pointer; padding:0;
+  transition:background .16s ease, color .16s ease, border-color .16s ease;
+}
+#w73AppearPop .w73-x:hover{ background:rgba(251,114,153,.20); border-color:rgba(251,114,153,.55); color:#fff; }
+
+#w73AppearPop .w73-tabs{
+  flex:0 0 auto;
+  display:grid; grid-template-columns:1fr 1.25fr; gap:4px;
+  padding:7px 10px;
+  background:rgba(255,255,255,.025);
+  border-bottom:1px solid var(--w73-line2);
+}
+#w73AppearPop .w73-tab{
+  position:relative; height:32px; border-radius:10px; border:1px solid transparent;
+  background:transparent; color:#a9b8d6; font-size:12.5px; font-weight:700; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap;
+  transition:background .18s ease, color .18s ease, border-color .18s ease;
+}
+#w73AppearPop .w73-tab:hover{ color:#e6eeff; background:rgba(255,255,255,.05); }
+#w73AppearPop .w73-tab.on{
+  color:#fff;
+  border-color:rgba(251,114,153,.55);
+  background:linear-gradient(135deg, rgba(251,114,153,.26), rgba(185,139,255,.22));
+  box-shadow:0 2px 10px rgba(251,114,153,.14);
+}
+#w73AppearPop .w73-tab .w73-tab-ic{ font-size:13px; line-height:1; }
+
+#w73AppearPop .w73-body{
+  flex:1 1 auto; min-height:0;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  overscroll-behavior:contain;
+  padding:10px 12px 14px;
+  scrollbar-width:thin; scrollbar-color:rgba(150,175,225,.42) transparent;
+}
+#w73AppearPop .w73-body::-webkit-scrollbar{ width:8px; }
+#w73AppearPop .w73-body::-webkit-scrollbar-thumb{ background:rgba(150,175,225,.36); border-radius:8px; border:2px solid transparent; background-clip:padding-box; }
+#w73AppearPop .w73-body::-webkit-scrollbar-thumb:hover{ background:rgba(190,205,240,.55); background-clip:padding-box; }
+
+#w73AppearPop .w73-pane{ display:none; }
+#w73AppearPop .w73-pane.on{ display:block; }
+
+#w73AppearPop .w73-foot{
+  flex:0 0 auto;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:8px 14px;
+  border-top:1px solid var(--w73-line2);
+  background:rgba(0,0,0,.16);
+  font-size:11px; color:var(--w73-sub);
+}
+#w73AppearPop .w73-foot-hint{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#w73AppearPop .w73-foot-ver{ flex:none; opacity:.75; font-variant-numeric:tabular-nums; }
+
+/* 作用域切换（首页 / K歌） */
+#w73AppearPop .w73-scopebar{
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+  padding:7px 8px; margin-bottom:8px;
+  border:1px solid var(--w73-line); border-radius:12px;
+  background:rgba(255,255,255,.03);
+}
+#w73AppearPop .w73-scope-lb{ font-size:11px; font-weight:700; color:var(--w73-sub); margin-right:2px; flex:none; }
+#w73AppearPop .w73-scope-btn{
+  flex:1 1 0; min-width:96px; height:30px; border-radius:9px;
+  border:1px solid var(--w73-line); background:rgba(255,255,255,.035);
+  color:#c6d3ee; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  transition:background .16s ease, border-color .16s ease, color .16s ease;
+}
+#w73AppearPop .w73-scope-btn:hover{ background:rgba(255,255,255,.07); color:#fff; }
+#w73AppearPop .w73-scope-btn.on{
+  color:#fff; border-color:rgba(185,139,255,.72);
+  background:linear-gradient(135deg, rgba(185,139,255,.30), rgba(91,209,255,.20));
+}
+#w73AppearPop .w73-scope-hint{
+  font-size:11px; color:var(--w73-sub); line-height:1.5;
+  padding:0 4px 8px; margin-bottom:2px;
+}
+#w73AppearPop .w73-scope-hint b{ color:#ffd1e2; font-weight:700; }
+
+/* 分组区块 */
+#w73AppearPop .w73-sec{
+  margin:0 0 9px;
+  border:1px solid var(--w73-line);
+  border-radius:12px;
+  background:rgba(255,255,255,.028);
+  overflow:hidden;
+}
+#w73AppearPop .w73-sec:last-child{ margin-bottom:0; }
+#w73AppearPop .w73-sec-h{
+  display:flex; align-items:center; gap:7px;
+  padding:8px 10px 7px;
+  border-bottom:1px solid var(--w73-line2);
+  background:rgba(255,255,255,.022);
+}
+#w73AppearPop .w73-layer{
+  flex:none; display:inline-flex; align-items:center; justify-content:center;
+  height:18px; padding:0 6px; border-radius:6px;
+  font-size:10px; font-weight:800; letter-spacing:.3px;
+  color:#0e1424; background:linear-gradient(135deg,#ffc2d6,#c9b3ff);
+  font-variant-numeric:tabular-nums;
+}
+#w73AppearPop .w73-sec-t{ font-size:12.5px; font-weight:800; color:#f1f5ff; white-space:nowrap; }
+#w73AppearPop .w73-sec-d{ font-size:10.5px; color:var(--w73-sub); margin-left:auto; text-align:right; line-height:1.35; min-width:0; }
+#w73AppearPop .w73-sec-b{ padding:4px 10px 8px; }
+#w73AppearPop .w73-sec-b > .w73-note:first-child{ margin-top:6px; }
+
+#w73AppearPop .w73-row{
+  display:flex; align-items:center; gap:8px;
+  min-height:32px; padding:5px 0;
+  border-bottom:1px dashed rgba(148,170,214,.10);
+}
+#w73AppearPop .w73-sec-b > .w73-row:last-child{ border-bottom:0; }
+#w73AppearPop .w73-row-l{
+  flex:0 0 92px; width:92px; min-width:0;
+  font-size:12px; font-weight:600; color:#d7e1f6;
+  display:flex; align-items:center; gap:5px; flex-wrap:wrap; line-height:1.3;
+}
+#w73AppearPop .w73-row-l code, #w73AppearPop .w73-note code{
+  font:600 10px/1.2 ui-monospace, Consolas, monospace; color:#a9c4ff;
+  background:rgba(110,140,220,.16); padding:1px 4px; border-radius:4px;
+}
+#w73AppearPop .w73-tag{
+  font-style:normal; font-size:9.5px; font-weight:700; line-height:1;
+  padding:2px 4px; border-radius:4px;
+  color:#c9b3ff; background:rgba(185,139,255,.16); border:1px solid rgba(185,139,255,.28);
+  white-space:nowrap;
+}
+#w73AppearPop .w73-tag.g{ color:#9fe0ff; background:rgba(91,209,255,.13); border-color:rgba(91,209,255,.26); }
+#w73AppearPop .w73-rng{
+  flex:1 1 auto; min-width:0; width:auto; height:18px; margin:0;
+  accent-color:#fb7299; cursor:pointer;
+  color-scheme:dark;
+}
+#w73AppearPop .w73-val{
+  flex:0 0 46px; width:46px; text-align:right;
+  font:700 11.5px/1 ui-monospace, Consolas, monospace;
+  color:#ffd1e2; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+#w73AppearPop .w73-sel{
+  flex:1 1 auto; min-width:0; width:auto; height:28px;
+  padding:0 24px 0 8px; border-radius:8px;
+  border:1px solid var(--w73-line);
+  background-color:rgba(10,15,28,.72); color:#e8eefc;
+  font-size:11.5px; font-weight:600; cursor:pointer;
+  color-scheme:dark;
+  text-overflow:ellipsis;
+}
+#w73AppearPop .w73-sel:focus{ outline:none; border-color:rgba(251,114,153,.6); }
+
+/* 开关 */
+#w73AppearPop .w73-sw{
+  flex:none; width:38px; height:22px; border-radius:999px; position:relative; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; margin-left:auto;
+}
+#w73AppearPop .w73-sw input{ position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer; z-index:1; }
+#w73AppearPop .w73-sw i{
+  position:absolute; inset:0; border-radius:999px;
+  background:rgba(120,140,180,.26); border:1px solid rgba(150,170,210,.28);
+  transition:background .18s ease, border-color .18s ease;
+}
+#w73AppearPop .w73-sw i::after{
+  content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+  background:#c9d4ea; box-shadow:0 1px 3px rgba(0,0,0,.35);
+  transition:transform .18s cubic-bezier(.22,.72,.24,1), background .18s ease;
+}
+#w73AppearPop .w73-sw input:checked + i{
+  background:linear-gradient(135deg, rgba(251,114,153,.78), rgba(185,139,255,.72));
+  border-color:rgba(255,160,190,.72);
+}
+#w73AppearPop .w73-sw input:checked + i::after{ transform:translateX(16px); background:#fff; }
+#w73AppearPop .w73-sw input:focus-visible + i{ box-shadow:0 0 0 2px rgba(251,114,153,.45); }
+#w73AppearPop .w73-sw input:disabled + i{ opacity:.45; cursor:not-allowed; }
+#w73AppearPop [data-w73-disabled="1"]{ opacity:.45; pointer-events:none; }
+
+/* 下拉 + 分段 + 按钮 */
+#w73AppearPop .w73-seg{
+  display:inline-flex; gap:3px; padding:2px; border-radius:9px;
+  background:rgba(255,255,255,.045); border:1px solid var(--w73-line); margin-left:auto; flex:none;
+}
+#w73AppearPop .w73-seg button{
+  height:24px; padding:0 9px; border-radius:7px; border:1px solid transparent;
+  background:transparent; color:#b9c7e4; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;
+}
+#w73AppearPop .w73-seg button:hover{ color:#fff; background:rgba(255,255,255,.06); }
+#w73AppearPop .w73-seg button.on{
+  color:#fff; border-color:rgba(251,114,153,.55);
+  background:linear-gradient(135deg, rgba(251,114,153,.32), rgba(185,139,255,.26));
+}
+#w73AppearPop .w73-chips{ display:flex; flex-wrap:wrap; gap:5px; margin-left:auto; justify-content:flex-end; }
+#w73AppearPop .w73-chip{
+  height:26px; padding:0 9px; border-radius:8px;
+  border:1px solid var(--w73-line); background:var(--w73-chip);
+  color:#c9d5ef; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;
+  display:inline-flex; align-items:center; gap:4px;
+  transition:background .15s ease, border-color .15s ease, color .15s ease;
+}
+#w73AppearPop .w73-chip:hover{ color:#fff; border-color:rgba(150,185,255,.55); background:rgba(130,160,235,.22); }
+#w73AppearPop .w73-chip.on{
+  color:#fff; border-color:rgba(251,114,153,.66);
+  background:linear-gradient(135deg, rgba(251,114,153,.30), rgba(185,139,255,.24));
+}
+#w73AppearPop .w73-chip .w73-dot{ width:6px; height:6px; border-radius:50%; background:#5a6785; flex:none; }
+#w73AppearPop .w73-chip.on .w73-dot{ background:#7df0b6; box-shadow:0 0 6px rgba(125,240,182,.7); }
+#w73AppearPop .w73-chip[data-w73-off="1"] .w73-dot{ background:#ff8fb0; box-shadow:0 0 6px rgba(255,143,176,.6); }
+
+#w73AppearPop .w73-btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  height:28px; padding:0 11px; border-radius:9px;
+  border:1px solid rgba(150,175,230,.30); background:rgba(120,150,220,.14);
+  color:#e2eaff; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;
+  transition:background .16s ease, border-color .16s ease, color .16s ease;
+}
+#w73AppearPop .w73-btn:hover{ background:rgba(140,170,240,.24); border-color:rgba(170,195,245,.55); color:#fff; }
+#w73AppearPop .w73-btn.acc{
+  border-color:rgba(251,114,153,.55);
+  background:linear-gradient(135deg, rgba(251,114,153,.24), rgba(185,139,255,.20));
+  color:#fff0f6;
+}
+#w73AppearPop .w73-btn.acc:hover{ background:linear-gradient(135deg, rgba(251,114,153,.38), rgba(185,139,255,.32)); color:#fff; }
+#w73AppearPop .w73-btn.wide{ flex:1 1 auto; min-width:0; }
+#w73AppearPop .w73-btnrow{ display:flex; gap:6px; flex-wrap:wrap; padding:6px 0 2px; }
+#w73AppearPop .w73-btnrow .w73-btn{ flex:1 1 120px; min-width:0; }
+
+#w73AppearPop .w73-note{
+  font-size:10.5px; line-height:1.55; color:#8fa1c4;
+  padding:5px 0 1px;
+}
+#w73AppearPop .w73-note b{ color:#c9d6f2; font-weight:700; }
+#w73AppearPop .w73-note.warn{ color:#ffbfd0; }
+#w73AppearPop .w73-stat{
+  margin:4px 0 2px; padding:7px 9px; border-radius:9px;
+  border:1px solid var(--w73-line2); background:rgba(0,0,0,.20);
+  font-size:11px; line-height:1.55; color:#c3d0ea;
+}
+#w73AppearPop .w73-stat b{ color:#fff; font-weight:700; }
+#w73AppearPop .w73-stat .on{ color:#7df0b6; font-weight:700; }
+#w73AppearPop .w73-stat .off{ color:#ff9fbb; font-weight:700; }
+#w73AppearPop .w73-kv{ display:flex; align-items:baseline; gap:6px; }
+#w73AppearPop .w73-kv > span:first-child{ flex:none; color:#8fa1c4; }
+
+/* 作用域相关行显隐（由 JS 给 body 加 data 或在面板上写 data-w73-scope） */
+#w73AppearPop[data-w73-scope="home"] [data-w73-only="ktv"]{ display:none !important; }
+#w73AppearPop[data-w73-scope="ktv"] [data-w73-only="home"]{ display:none !important; }
+
+/* ---------------------------------------------------------------
+   3) 变暗遮罩（L1）：首页 body 级；K歌 #fxStage 内
+   --------------------------------------------------------------- */
+#w73HomeDim{
+  position:fixed !important; inset:0 !important;
+  z-index:0 !important; pointer-events:none !important;
+  background:#000 !important;
+  opacity:0;
+  display:block !important;
+  transition:opacity .2s ease;
+}
+#w73FxDim{
+  position:absolute !important; inset:0 !important;
+  z-index:0 !important; pointer-events:none !important;
+  background:#000 !important;
+  opacity:0;
+  display:block !important;
+  transition:opacity .2s ease;
+}
+#fxStage:not(.on) #w73FxDim{ display:none !important; }
+
+/* ---------------------------------------------------------------
+   4) 卡片显隐兜底（主机制：JS 写内联 display:none!important，可压过 W24/W22 的 20+ ID 规则）
+      #cmDrawer 在 body 下（不在 #stage 内），用属性规则兜底
+   --------------------------------------------------------------- */
+html[data-w73-hide~="comments"] body #cmDrawer#cmDrawer{ display:none !important; }
+html[data-w73-hide~="comments"] body #btnComments{ opacity:.45 !important; }
+
+/* ---------------------------------------------------------------
+   5) 封面卡操作键：4×2 矩阵（#btnBigPlay #btnKtv #btnLyric #btnMv / #btnInst #btnDlCenter #btnReshuffle #linkBili）
+      · 隐藏 #btnAccomp（搜索伴奏，与 #btnInst 切换伴奏重复）与 #btnBigFxStage（屏保全屏，与 K歌 入口重复）
+      · 选择器带 6 个 #stage + 双按钮 ID = 8 个 ID，压过 W2UiFix(4~6 ID) / CompactFit(4 ID) / 旧 10 键规则
+      · 折叠态(.bm-w2-folded)同样生效；W6-ws 画板模式(#bmW6Ctl)自带 4×2 网格不受影响
+   --------------------------------------------------------------- */
+@media (min-width:821px){
+  /* 网格：2 行（主行 46 + 次行 36），4 等宽列 */
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions{
+    grid-template-columns:repeat(4, minmax(0, 1fr)) !important;
+    grid-template-rows:46px 36px !important;
+    grid-auto-flow:row !important;
+    gap:6px !important;
+  }
+  /* 尊重 JS 的 .hidden（生产 W2UiFix 的 display:inline-flex!important 会把 .hidden 压掉 → 这里补回来） */
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button.hidden.hidden,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > a.hidden.hidden{
+    display:none !important;
+  }
+  /* 隐藏两个多余键（双 ID 压过 W2UiFix 的 display:inline-flex!important） */
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnAccomp#btnAccomp,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnBigFxStage#btnBigFxStage{
+    display:none !important;
+  }
+  /* 每键：1 格、固定次序（行1：BigPlay Ktv Lyric Mv；行2：Inst DlCenter Reshuffle linkBili） */
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnBigPlay#btnBigPlay{
+    order:0 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnKtv#btnKtv{
+    order:1 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnLyric#btnLyric{
+    order:2 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnMv#btnMv{
+    order:3 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnInst#btnInst{
+    order:4 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnDlCenter#btnDlCenter{
+    order:5 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnReshuffle#btnReshuffle{
+    order:6 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > a#linkBili#linkBili{
+    order:7 !important; grid-column:span 1 !important; grid-row:auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important; align-self:stretch !important;
+  }
+
+  /* 主按钮 #btnBigPlay：更亮、更粗、带光晕；K歌 入口 #btnKtv：粉紫强调 */
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnBigPlay#btnBigPlay{
+    font-size:13px !important; font-weight:800 !important;
+    background:linear-gradient(135deg, rgba(35,173,229,.44), rgba(91,209,255,.22)) !important;
+    border-color:rgba(95,214,255,.88) !important; color:#ffffff !important;
+    box-shadow:0 0 0 1px rgba(95,214,255,.14) inset, 0 4px 14px rgba(35,173,229,.22) !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnBigPlay#btnBigPlay > svg.ic{ color:#9be6ff !important; }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnKtv#btnKtv{
+    font-size:13px !important; font-weight:800 !important;
+    background:linear-gradient(135deg, rgba(251,114,153,.42), rgba(185,139,255,.26)) !important;
+    border-color:rgba(255,134,173,.88) !important; color:#fff5f9 !important;
+    box-shadow:0 0 0 1px rgba(255,150,185,.12) inset, 0 4px 14px rgba(251,114,153,.20) !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnKtv#btnKtv > svg.ic{ color:#ffd1e2 !important; }
+
+  /* 次行 4 键统一为紧凑等宽胶囊（保留各自配色，仅压字号与内边距） */
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnLyric#btnLyric,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnMv#btnMv,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnInst#btnInst,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnDlCenter#btnDlCenter,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnReshuffle#btnReshuffle,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > a#linkBili#linkBili{
+    padding:0 6px !important;
+    font-size:11.5px !important;
+  }
+}
+
+/* 1280 / 1440 窄屏下主按钮与 K歌 文案略缩，避免溢出（卡片左列最小 ~268px，单元 ~62px） */
+@media (min-width:821px) and (max-width:1500px){
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnBigPlay#btnBigPlay,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnKtv#btnKtv{
+    font-size:12px !important; padding:0 3px !important; gap:3px !important;
+  }
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnLyric#btnLyric,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnMv#btnMv,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnInst#btnInst,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnDlCenter#btnDlCenter,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > button#btnReshuffle#btnReshuffle,
+  html body #stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage) .now-actions.now-actions > a#linkBili#linkBili{
+    font-size:11px !important; padding:0 3px !important; gap:3px !important;
+  }
+}
+
+
+/* W73 v2：卡片显隐的 CSS 兜底（生产 JS 重写/重挂载卡片时仍保持隐藏） */
+html[data-w73-hide~="cover"] body #stage #coverStage#coverStage,
+html[data-w73-hide~="cover"] body #coverStage#coverStage{ display:none !important; }
+html[data-w73-hide~="lyric"] body #lyricBox#lyricBox{ display:none !important; }
+html[data-w73-hide~="queue"] body #pmStageQueue#pmStageQueue,
+html[data-w73-hide~="queue"] body #bmW6Que#bmW6Que{ display:none !important; }
+html[data-w73-hide~="comments"] body #bmW22CmWrap#bmW22CmWrap,
+html[data-w73-hide~="comments"] body #bmW6CmHost#bmW6CmHost,
+html[data-w73-hide~="comments"] body .bm-w6-tab[data-w6-tab="comments"]{ display:none !important; }
+html[data-w73-hide~="monitor"] body #bmW15Card#bmW15Card{ display:none !important; }
+
+/* W73 v2：互动设置「悬停封面才显示操作键」关闭时，常显封面操作键（优先级对齐生产 W3 规则） */
+html body.w73-hover-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card:not(.pm-pure-mode):not(.pm-fold-stage):not(.bm-w2-folded) .now-actions.now-actions{ opacity:1 !important; visibility:visible !important; pointer-events:auto !important; transform:none !important; }

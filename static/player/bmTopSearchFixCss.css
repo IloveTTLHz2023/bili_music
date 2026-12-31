@@ -1,0 +1,14 @@
+
+/* 顶栏搜索输入框宽度保障：避免范围下拉框+右侧按钮把输入框挤没 */
+@media (min-width:821px){
+  .topbar .top-search{ flex:1 1 260px !important; min-width:210px !important; max-width:440px !important; }
+  .topbar .top-search .search-scope-sel{ flex:none !important; max-width:92px !important; font-size:12px !important; }
+  .topbar .top-search input{ flex:1 1 auto !important; min-width:84px !important; width:auto !important; }
+}
+@media (min-width:821px) and (max-width:1600px){
+  .topbar .stats{ display:none !important; }
+}
+@media (min-width:821px) and (max-width:1180px){
+  .topbar .top-search{ min-width:180px !important; }
+  .topbar .top-search .search-scope-sel{ max-width:76px !important; font-size:11px !important; }
+}

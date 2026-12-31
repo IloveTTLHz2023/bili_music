@@ -1,0 +1,16 @@
+
+#w15aLyricNotice{
+  position:fixed; z-index:9999; display:none; pointer-events:none;
+  max-width:min(72vw,720px); padding:10px 16px; border-radius:12px; text-align:center;
+  background:rgba(12,18,30,.88); color:#eaf6ff; border:1px solid rgba(120,210,255,.38);
+  box-shadow:0 10px 30px rgba(0,0,0,.45); font-size:14px; line-height:1.55;
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+}
+#w15aLyricNotice .w15a-n-main{font-weight:700; letter-spacing:.5px}
+#w15aLyricNotice .w15a-n-sub{font-size:12px; opacity:.86; margin-top:3px}
+#w15aLyricNotice.meme{border-color:rgba(255,190,90,.5); color:#fff0d6}
+#w15aLyricNotice.conflict{border-color:rgba(255,140,140,.55); color:#ffe2e2}
+#w15aLyricNotice .w15a-n-tag{display:inline-block; margin-right:6px; padding:1px 7px; border-radius:999px; font-size:11px; background:rgba(120,210,255,.2); border:1px solid rgba(120,210,255,.35)}
+#w15aLyricNotice.meme .w15a-n-tag{background:rgba(255,190,90,.18); border-color:rgba(255,190,90,.4)}
+#w15aLyricNotice.conflict .w15a-n-tag{background:rgba(255,140,140,.18); border-color:rgba(255,140,140,.45)}
+body[data-lum="light"] #w15aLyricNotice{background:rgba(255,255,255,.95); color:#17263a; border-color:rgba(40,130,190,.35)}

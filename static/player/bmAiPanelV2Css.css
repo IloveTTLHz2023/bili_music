@@ -1,0 +1,159 @@
+
+/* ===== W48 · AI 能力面板 v2（推荐首屏 / 顺序与优先本地 / 引导条 / 隐藏冗余提示）— 全部限定 html body #bmS2Root；无外链 ===== */
+
+/* ---- 1) 隐藏冗余提示：说明/警告/消息默认单行省略，点击展开（.aiab2-open） ---- */
+html body #bmS2Root [data-bm-s2-pane="ai"] .bmS2-it-hint{
+  display:block !important; max-width:100% !important; white-space:nowrap !important; overflow:hidden !important;
+  text-overflow:ellipsis !important; cursor:pointer !important;
+}
+html body #bmS2Root [data-bm-s2-pane="ai"] .bmS2-it-hint.aiab2-open{ white-space:normal !important; overflow:visible !important; cursor:auto !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab-mut{
+  display:-webkit-box !important; -webkit-line-clamp:1 !important; -webkit-box-orient:vertical !important;
+  overflow:hidden !important; cursor:pointer !important;
+}
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab-mut.aiab2-open{ display:block !important; -webkit-line-clamp:unset !important; overflow:visible !important; cursor:auto !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab-note.aiab-warn{
+  display:-webkit-box !important; -webkit-line-clamp:1 !important; -webkit-box-orient:vertical !important;
+  overflow:hidden !important; cursor:pointer !important;
+}
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab-note.aiab-warn.aiab2-open{ display:block !important; -webkit-line-clamp:unset !important; overflow:visible !important; cursor:auto !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab-msg{
+  display:-webkit-box !important; -webkit-line-clamp:1 !important; -webkit-box-orient:vertical !important;
+  overflow:hidden !important; cursor:pointer !important;
+}
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab-msg.aiab2-open{ display:block !important; -webkit-line-clamp:unset !important; overflow:visible !important; cursor:auto !important; }
+/* 我们自己卡片里的文本不折叠 */
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-rec .aiab2-sub,
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-rec .aiab2-why{ display:block !important; -webkit-line-clamp:unset !important; overflow:visible !important; }
+
+/* ---- 2) 首启三步引导条（置顶、可关闭、非侵入） ---- */
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-guide{
+  display:flex !important; flex-direction:column !important; gap:6px !important; margin:0 0 8px 0 !important; padding:8px 10px !important;
+  border-radius:11px !important; border:1px solid rgba(126,215,255,.34) !important;
+  background:linear-gradient(135deg, rgba(35,173,229,.14), rgba(98,102,241,.12)) !important; min-width:0 !important;
+}
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-guide-h{ display:flex !important; align-items:center !important; gap:6px !important; flex-wrap:wrap !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-guide-h b{ font-size:12px !important; font-weight:800 !important; color:#eaf6ff !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-guide-h .aiab2-guide-sub{ flex:1 1 auto !important; min-width:0 !important; font-size:10px !important; color:#9fb4d8 !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-steps{ display:flex !important; flex-wrap:wrap !important; gap:6px !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-step{
+  flex:1 1 170px !important; display:flex !important; align-items:center !important; gap:6px !important; min-width:0 !important;
+  min-height:30px !important; padding:4px 8px !important; border-radius:9px !important; cursor:pointer !important; text-align:left !important;
+  border:1px solid rgba(140,175,235,.3) !important; background:rgba(15,23,39,.62) !important; color:#dbe9ff !important;
+  font-family:inherit !important; font-size:10.5px !important; line-height:1.35 !important;
+}
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-step i{
+  flex:none !important; width:17px !important; height:17px !important; border-radius:50% !important; font-style:normal !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  font-size:10px !important; font-weight:800 !important; color:#0b1220 !important; background:#8fb6e8 !important;
+}
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-step.done{ border-color:rgba(59,227,139,.55) !important; background:rgba(59,227,139,.1) !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-step.done i{ background:#3be38b !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-step.done span{ text-decoration:line-through !important; opacity:.8 !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-guide-acts{ display:flex !important; flex-wrap:wrap !important; gap:6px !important; align-items:center !important; }
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-x{
+  flex:none !important; min-height:22px !important; padding:0 8px !important; border-radius:999px !important; cursor:pointer !important;
+  border:1px solid rgba(140,175,235,.3) !important; background:rgba(255,255,255,.05) !important; color:#b9c9e4 !important;
+  font-family:inherit !important; font-size:10px !important; font-weight:600 !important;
+}
+html body #bmS2Root [data-bm-s2-pane="ai"] .aiab2-x:hover{ border-color:rgba(94,242,255,.6) !important; color:#fff !important; }
+
+/* ---- 3) 首屏推荐卡 ---- */
+html body #bmS2Root .aiab2-rec{
+  display:flex !important; flex-direction:column !important; gap:8px !important; min-width:0 !important;
+  padding:10px !important; border-radius:12px !important;
+  background:linear-gradient(160deg, rgba(22,34,58,.9), rgba(15,23,39,.86)) !important;
+  border:1px solid rgba(126,215,255,.3) !important;
+}
+html body #bmS2Root .aiab2-rec-hd{ display:flex !important; align-items:center !important; gap:6px !important; flex-wrap:wrap !important; min-width:0 !important; }
+html body #bmS2Root .aiab2-rec-hd .aiab2-k{ font-size:10px !important; font-weight:800 !important; color:#bff3ff !important; border:1px solid rgba(126,215,255,.36) !important; background:rgba(35,173,229,.14) !important; border-radius:999px !important; padding:0 8px !important; line-height:17px !important; }
+html body #bmS2Root .aiab2-tier{ font-size:11.5px !important; font-weight:800 !important; color:#fff !important; }
+html body #bmS2Root .aiab2-sum{ flex:1 1 100% !important; min-width:0 !important; font-size:11px !important; line-height:1.55 !important; color:#dbe9ff !important; overflow-wrap:anywhere !important; }
+html body #bmS2Root .aiab2-slots{ display:flex !important; flex-direction:column !important; gap:5px !important; min-width:0 !important; }
+html body #bmS2Root .aiab2-slot{
+  display:flex !important; align-items:center !important; gap:6px !important; flex-wrap:wrap !important; min-width:0 !important;
+  padding:6px 8px !important; border-radius:9px !important; background:rgba(15,23,39,.6) !important; border:1px solid rgba(255,255,255,.07) !important;
+}
+html body #bmS2Root .aiab2-slot-name{ flex:none !important; font-size:9.5px !important; font-weight:700 !important; color:#bff3ff !important; border:1px solid rgba(126,215,255,.3) !important; border-radius:6px !important; padding:0 5px !important; line-height:16px !important; }
+html body #bmS2Root .aiab2-slot b{ font-size:11.5px !important; font-weight:700 !important; color:#f0f6ff !important; overflow-wrap:anywhere !important; }
+html body #bmS2Root .aiab2-why{ flex:1 1 100% !important; min-width:0 !important; font-size:10px !important; line-height:1.5 !important; color:#8fa6c8 !important; overflow-wrap:anywhere !important; }
+html body #bmS2Root .aiab2-pill{ flex:none !important; display:inline-block !important; font-size:9.5px !important; font-weight:700 !important; border-radius:999px !important; padding:0 7px !important; line-height:16px !important; border:1px solid rgba(255,255,255,.16) !important; color:#a9b6cf !important; background:rgba(255,255,255,.05) !important; white-space:nowrap !important; }
+html body #bmS2Root .aiab2-pill.ok{ color:#8fe6c0 !important; border-color:rgba(59,227,139,.45) !important; background:rgba(59,227,139,.1) !important; }
+html body #bmS2Root .aiab2-pill.warn{ color:#ffd48a !important; border-color:rgba(255,190,92,.42) !important; background:rgba(255,190,92,.08) !important; }
+html body #bmS2Root .aiab2-pill.bad{ color:#ff9fb0 !important; border-color:rgba(255,120,140,.42) !important; background:rgba(255,95,110,.08) !important; }
+html body #bmS2Root .aiab2-pill.mute{ color:#8fa6c8 !important; }
+html body #bmS2Root .aiab2-bigbtns{ display:flex !important; flex-wrap:wrap !important; gap:7px !important; }
+html body #bmS2Root .aiab2-big{
+  flex:1 1 150px !important; min-height:36px !important; padding:6px 12px !important; border-radius:10px !important; cursor:pointer !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important; white-space:nowrap !important;
+  border:1px solid rgba(140,175,235,.36) !important; background:rgba(24,34,56,.92) !important; color:#dbe7fb !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:800 !important; line-height:1.2 !important;
+}
+html body #bmS2Root .aiab2-big:hover{ border-color:rgba(94,242,255,.66) !important; color:#fff !important; }
+html body #bmS2Root .aiab2-big.primary{
+  background:linear-gradient(135deg, rgba(35,173,229,.5), rgba(98,102,241,.42)) !important;
+  border-color:rgba(126,215,255,.74) !important; color:#fff !important;
+}
+html body #bmS2Root .aiab2-big[disabled]{ opacity:.45 !important; cursor:not-allowed !important; }
+html body #bmS2Root .aiab2-big.busy{ opacity:.72 !important; cursor:progress !important; }
+html body #bmS2Root .aiab2-res{ display:flex !important; flex-direction:column !important; gap:3px !important; min-width:0 !important; }
+html body #bmS2Root .aiab2-res:empty{ display:none !important; }
+html body #bmS2Root .aiab2-res .ln{ font-size:10.5px !important; line-height:1.55 !important; color:#9fe8ff !important; overflow-wrap:anywhere !important; }
+html body #bmS2Root .aiab2-res .ln.bad{ color:#ffb3c0 !important; }
+html body #bmS2Root .aiab2-res .ln.warn{ color:#ffd48a !important; }
+html body #bmS2Root .aiab2-res .ln.ok{ color:#8fe6c0 !important; }
+html body #bmS2Root .aiab2-res .ln.mut{ color:#8fa6c8 !important; }
+html body #bmS2Root .aiab2-res code, html body #bmS2Root .aiab2-hint code{ font-family:Consolas, 'Cascadia Mono', monospace !important; font-size:10px !important; color:#cfe0f7 !important; word-break:break-all !important; }
+html body #bmS2Root .aiab2-fold{ min-width:0 !important; }
+html body #bmS2Root .aiab2-fold > summary{ cursor:pointer !important; font-size:10.5px !important; font-weight:600 !important; color:#9fb4d8 !important; user-select:none !important; }
+html body #bmS2Root .aiab2-fold > summary::marker{ color:#7fb6e8 !important; }
+html body #bmS2Root .aiab2-fold .ln{ font-size:10px !important; line-height:1.55 !important; color:#93a8ca !important; padding:2px 0 0 10px !important; overflow-wrap:anywhere !important; }
+html body #bmS2Root .aiab2-hint{ font-size:10px !important; line-height:1.5 !important; color:#9fb4d8 !important; overflow-wrap:anywhere !important; }
+
+/* ---- 4) 接入顺序 + 优先本地 ---- */
+html body #bmS2Root .aiab2-prefrow{
+  display:flex !important; align-items:center !important; justify-content:space-between !important; gap:8px !important; flex-wrap:wrap !important; min-width:0 !important;
+  padding:8px 9px !important; border-radius:10px !important; border:1px solid rgba(255,190,92,.32) !important; background:rgba(255,190,92,.05) !important;
+}
+html body #bmS2Root .aiab2-prefrow.on{ border-color:rgba(59,227,139,.5) !important; background:rgba(59,227,139,.08) !important; }
+html body #bmS2Root .aiab2-prefrow b{ font-size:12px !important; font-weight:800 !important; color:#f0f6ff !important; }
+html body #bmS2Root .aiab2-sub{ flex:1 1 100% !important; min-width:0 !important; font-size:10px !important; line-height:1.5 !important; color:#9fb4d8 !important; overflow-wrap:anywhere !important; }
+html body #bmS2Root .aiab2-switch{
+  flex:none !important; display:inline-flex !important; align-items:center !important; gap:6px !important; min-height:28px !important; padding:0 10px !important;
+  border-radius:999px !important; cursor:pointer !important; white-space:nowrap !important;
+  border:1px solid rgba(140,175,235,.4) !important; background:rgba(24,34,56,.92) !important; color:#b9c9e4 !important;
+  font-family:inherit !important; font-size:11px !important; font-weight:700 !important;
+}
+html body #bmS2Root .aiab2-switch .dot{ width:10px !important; height:10px !important; border-radius:50% !important; background:#64748b !important; flex:none !important; }
+html body #bmS2Root .aiab2-switch.on{ border-color:rgba(59,227,139,.62) !important; background:rgba(59,227,139,.16) !important; color:#d9ffe9 !important; }
+html body #bmS2Root .aiab2-switch.on .dot{ background:#3be38b !important; }
+html body #bmS2Root .aiab2-switch[disabled]{ opacity:.5 !important; cursor:not-allowed !important; }
+html body #bmS2Root .aiab2-ordlist{ display:flex !important; flex-direction:column !important; gap:4px !important; min-width:0 !important; }
+html body #bmS2Root .aiab2-ord{
+  display:flex !important; align-items:center !important; gap:5px 6px !important; flex-wrap:wrap !important; min-width:0 !important;
+  padding:5px 7px !important; border-radius:8px !important; background:rgba(15,23,39,.6) !important; border:1px solid rgba(255,255,255,.07) !important;
+}
+html body #bmS2Root .aiab2-ord-n{ flex:none !important; width:18px !important; height:18px !important; border-radius:50% !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; font-size:9.5px !important; font-weight:800 !important; color:#0b1220 !important; background:#8fb6e8 !important; }
+html body #bmS2Root .aiab2-ord-name{ flex:1 1 auto !important; min-width:0 !important; font-size:11px !important; font-weight:700 !important; color:#eaf3ff !important; overflow-wrap:anywhere !important; }
+html body #bmS2Root .aiab2-ord-acts{ flex:none !important; display:inline-flex !important; align-items:center !important; gap:4px !important; }
+html body #bmS2Root .aiab2-ord-acts button{
+  flex:none !important; width:26px !important; height:24px !important; border-radius:7px !important; cursor:pointer !important; padding:0 !important;
+  border:1px solid rgba(140,175,235,.32) !important; background:rgba(24,34,56,.9) !important; color:#dbe7fb !important;
+  font-family:inherit !important; font-size:11px !important; font-weight:700 !important; line-height:1 !important;
+}
+html body #bmS2Root .aiab2-ord-acts button:hover{ border-color:rgba(94,242,255,.62) !important; color:#fff !important; }
+html body #bmS2Root .aiab2-ord-acts button[disabled]{ opacity:.35 !important; cursor:not-allowed !important; }
+html body #bmS2Root .aiab2-ordfoot{ display:flex !important; align-items:center !important; gap:6px !important; flex-wrap:wrap !important; min-width:0 !important; }
+html body #bmS2Root .aiab2-btn{ flex:none !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; min-height:26px !important; padding:0 10px !important; border-radius:8px !important; cursor:pointer !important; white-space:nowrap !important; border:1px solid rgba(140,175,235,.34) !important; background:rgba(24,34,56,.9) !important; color:#dbe7fb !important; font-family:inherit !important; font-size:11px !important; font-weight:600 !important; }
+html body #bmS2Root .aiab2-btn:hover{ border-color:rgba(94,242,255,.62) !important; color:#fff !important; }
+html body #bmS2Root .aiab2-btn[disabled]{ opacity:.45 !important; cursor:not-allowed !important; }
+
+/* ---- 5) 区块标题旁的一行小提示（静态注入） ---- */
+html body #bmS2Root .aiab2-sechint{ flex:1 1 100% !important; min-width:0 !important; font-size:9.5px !important; line-height:1.45 !important; color:#8fa6c8 !important; overflow-wrap:anywhere !important; }
+
+/* ---- 6) 窄屏（≤720px）：按钮/行可换行，按钮铺满 ---- */
+@media (max-width:720px){
+  html body #bmS2Root .aiab2-big{ flex:1 1 100% !important; }
+  html body #bmS2Root .aiab2-ord-acts{ margin-left:auto !important; }
+  html body #bmS2Root .aiab2-prefrow{ align-items:flex-start !important; }
+}

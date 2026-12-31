@@ -1,0 +1,66 @@
+
+/* 唱片/封面终态几何：外框严格正方形（杜绝被 width/height 过渡拉成椭圆），内标签严格同心圆 */
+html body #coverStage.cover-stage,
+html body .cover-wrap,
+html body #fxStage .fxs-cover{
+  aspect-ratio:1 / 1 !important;
+  transition:transform .26s ease, opacity .26s ease, box-shadow .26s ease !important;
+}
+html body #fxStage .fxs-cover.bm-fxs-placed{
+  transition:opacity .26s ease !important;
+}
+html body .cover-wrap img,
+html body .cover-wrap .cover-fallback{
+  transition:opacity .25s ease !important;
+}
+html body .cover-wrap.m-vinyl{
+  border-radius:50% !important;
+  overflow:hidden !important;
+  background:radial-gradient(circle, #0f0f14 0 31%, #191920 32% 100%) !important;
+  box-shadow:0 14px 36px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08) !important;
+}
+/* 唱纹层放在最底（z-index:1）且只画外圈，压在封面标签底下，绝不串到标签上 */
+html body .cover-wrap.m-vinyl::after{
+  content:"" !important;
+  position:absolute !important; inset:0 !important; width:100% !important; height:100% !important;
+  border-radius:50% !important; pointer-events:none !important; z-index:1 !important;
+  background:repeating-radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0 7px, rgba(255,255,255,.055) 7px 8px, rgba(0,0,0,.24) 8px 9.5px) !important;
+  -webkit-mask:radial-gradient(circle, transparent 0 31%, #000 31.8% 100%) !important;
+  mask:radial-gradient(circle, transparent 0 31%, #000 31.8% 100%) !important;
+  mix-blend-mode:normal !important;
+}
+/* 封面标签为唯一内层图像层（z-index:2 盖在唱纹上），强制 20% 内边距、60% 正圆、不透明底 */
+html body .cover-wrap.m-vinyl img{
+  display:block !important;
+  position:absolute !important;
+  left:20% !important; top:20% !important; right:auto !important; bottom:auto !important;
+  width:60% !important; height:60% !important;
+  min-width:0 !important; min-height:0 !important; max-width:none !important; max-height:none !important;
+  margin:0 !important; padding:0 !important; border:0 !important;
+  border-radius:50% !important; object-fit:cover !important; object-position:center center !important;
+  background:#0f0f14 !important;
+  box-shadow:0 0 0 2px rgba(0,0,0,.6) !important;
+  z-index:2 !important; opacity:1 !important; transform:none !important;
+}
+/* 高光只照在黑胶外圈唱纹上（遮罩排除内标签圆面），且 0 度与 360 度首尾全透明，绝无竖缝/扇形硬边 */
+html body .cover-wrap.m-vinyl::before{
+  content:"" !important;
+  position:absolute !important; inset:0 !important; width:100% !important; height:100% !important;
+  border-radius:50% !important; pointer-events:none !important; z-index:3 !important;
+  background:conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.075) 32deg, rgba(255,255,255,0) 75deg, rgba(255,255,255,0) 185deg, rgba(255,255,255,.055) 222deg, rgba(255,255,255,0) 270deg, rgba(255,255,255,0) 360deg) !important;
+  -webkit-mask:radial-gradient(circle, transparent 0 30.6%, #000 31.4% 100%) !important;
+  mask:radial-gradient(circle, transparent 0 30.6%, #000 31.4% 100%) !important;
+  mix-blend-mode:normal !important;
+  opacity:.9 !important;
+}
+/* CD 模式同样干净：封面铺满正圆、反光平滑无硬跳 */
+html body .cover-wrap.m-cd{ overflow:hidden !important; border-radius:50% !important; background:#121824 !important; }
+html body .cover-wrap.m-cd img{
+  position:absolute !important; left:0 !important; top:0 !important; width:100% !important; height:100% !important;
+  border-radius:50% !important; object-fit:cover !important; background:#121824 !important; z-index:2 !important; transform:none !important;
+}
+html body .cover-wrap.m-cd::after{
+  z-index:3 !important;
+  background:conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(120,225,255,.18) 48deg, rgba(255,150,225,.18) 96deg, rgba(255,255,255,0) 150deg, rgba(150,255,205,.14) 215deg, rgba(255,215,130,.14) 270deg, rgba(255,255,255,0) 340deg, rgba(255,255,255,0) 360deg) !important;
+  mix-blend-mode:screen !important;
+}

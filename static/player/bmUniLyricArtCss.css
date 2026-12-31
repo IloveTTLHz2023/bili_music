@@ -1,0 +1,236 @@
+
+/* ================= 统一歌词皮肤（主列表 / 经典居中 / KTV2 错行双排 共用同一字体、填充、描边、注音、译文规则） ================= */
+html body #fxStage #fxStageText,
+html body #fxStage #fxStageCur,
+html body #fxStage #fxStageNext,
+html body #lyricList .lyric-line.bm-uni{
+  font-family:var(--bm-font-lyr, 'Segoe UI','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif) !important;
+}
+
+/* --- 共享行内部结构 --- */
+html body .fxs-univ-textwrap{
+  position:relative !important; display:inline-block !important; max-width:100% !important;
+  vertical-align:top !important; text-align:inherit !important; line-height:1.3 !important; white-space:normal !important;
+}
+html body[data-font-ink][data-lyr-fill] #fxStage .fxs-univ-phon,
+html body[data-font-ink][data-lyr-fill] #lyricList .fxs-univ-phon,
+html body[data-font-ink][data-lyr-fill] #fltPreview .fxs-univ-phon,
+html body .fxs-univ-phon{
+  display:block; font-size:.46em; font-weight:500; line-height:1.25; letter-spacing:.35px;
+  color:rgba(225,238,255,.92) !important; -webkit-text-fill-color:rgba(225,238,255,.92) !important;
+  -webkit-text-stroke:var(--uni-phon-sw, .6px) var(--uni-phon-sc, rgba(8,14,28,.85)) !important; paint-order:stroke fill !important;
+  text-shadow:0 1px 5px rgba(0,0,0,.6) !important; margin:0 0 3px 0 !important; padding:0 !important;
+  white-space:normal !important; word-break:break-word !important; overflow-wrap:anywhere !important;
+  font-family:'Segoe UI','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif !important;
+  text-align:inherit !important; background:none !important; transform:none !important; mix-blend-mode:normal !important; opacity:1 !important;
+}
+html body[data-font-ink][data-lyr-fill] #fxStage .fxs-univ-tr,
+html body[data-font-ink][data-lyr-fill] #lyricList .fxs-univ-tr,
+html body[data-font-ink][data-lyr-fill] #fltPreview .fxs-univ-tr,
+html body .fxs-univ-tr{
+  display:block; font-size:.52em; font-weight:600; line-height:1.35; letter-spacing:.2px;
+  color:rgba(168,216,255,.94) !important; -webkit-text-fill-color:rgba(168,216,255,.94) !important;
+  -webkit-text-stroke:0px transparent !important; paint-order:normal !important;
+  text-shadow:0 1px 6px rgba(0,0,0,.65) !important; margin:4px 0 0 0 !important; padding:0 !important;
+  white-space:normal !important; word-break:break-word !important; overflow-wrap:anywhere !important;
+  font-family:var(--bm-font-lyr, 'Segoe UI','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif) !important;
+  text-align:inherit !important; background:none !important; mix-blend-mode:normal !important; opacity:1 !important; filter:none !important;
+}
+
+/* 底字（未扫部分）：底字色 + 统一外描边 + 轻阴影 */
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #fxStage #fxStageCur #fxStageBase{
+  position:relative !important; display:block !important; z-index:1 !important;
+  font-size:inherit !important; font-weight:700 !important; line-height:1.3 !important; letter-spacing:.02em !important;
+  color:var(--uni-base,#ffffff) !important; -webkit-text-fill-color:var(--uni-base,#ffffff) !important;
+  -webkit-text-stroke:var(--uni-sw,2.5px) var(--uni-sc,#0a1020) !important; paint-order:stroke fill !important;
+  text-shadow:0 2px 10px rgba(0,0,0,.45) !important; background:none !important; background-image:none !important;
+  mix-blend-mode:normal !important; filter:none !important; opacity:1 !important;
+  white-space:normal !important; word-break:break-word !important; overflow-wrap:break-word !important;
+  margin:0 !important; padding:0 !important;
+}
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #bmKtv2Wrap .f */
+
+/* 填充扫色层：统一 --p 百分比横向线性渐变公式（折行时自然过渡不串行） */
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #fxStage #fxStageCur #fxStageFill{
+  position:absolute !important; left:0 !important; right:0 !important; top:0 !important; bottom:0 !important;
+  width:auto !important; height:auto !important; margin:0 !important; padding:0 !important;
+  display:block !important; visibility:visible !important; z-index:2 !important; pointer-events:none !important;
+  font-size:inherit !important; font-weight:700 !important; line-height:1.3 !important; letter-spacing:.02em !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  background-color:transparent !important;
+  background-image:linear-gradient(90deg, var(--uni-accent,#5ef2ff) 0%, var(--uni-accent,#5ef2ff) var(--p,0%), rgba(0,0,0,0) var(--p,0%)) !important;
+  background-size:100% 100% !important; background-position:0 0 !important; background-repeat:no-repeat !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  -webkit-text-stroke:0px transparent !important; text-shadow:none !important;
+  mix-blend-mode:normal !important; filter:none !important; isolation:auto !important;
+  clip-path:none !important; -webkit-clip-path:none !important; opacity:1 !important;
+  white-space:normal !important; word-break:break-word !important; overflow-wrap:break-word !important;
+}
+html body[data-font-ink][data-lyr-fill] #fxStage #fxStageCur #fxStageInner{
+  position:absolute !important; left:0 !important; right:0 !important; top:0 !important; bottom:0 !important;
+  z-index:3 !important; margin:0 !important; padding:0 !important; line-height:1.3 !important; letter-spacing:.02em !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; background:none !important;
+  clip-path:none !important; -webkit-clip-path:none !important; text-shadow:none !important; mix-blend-mode:normal !important;
+}
+
+/* --- 经典居中容器排版 --- */
+html body #fxStage #fxStageText.fxs-text,
+html body #fxStage #fxStageText,
+html body #fxStage.bm-ktv2-on #fxStageText.fxs-text{
+  transform: none !important; translate: none !important;
+  width:100% !important; max-width:100% !important; left:0 !important; right:0 !important;
+  padding:4px 6vw 6px !important; box-sizing:border-box !important;
+  bottom:max(19vh, 188px) !important; text-align:var(--uni-align,center) !important;
+  background:none !important; background-color:transparent !important; border-radius:0 !important;
+}
+html body #fxStage.fxs-dock-on:not(.fxs-idle) #fxStageText,
+html body #fxStage.bm-ktv2-on.fxs-dock-on:not(.fxs-idle) #fxStageText{ bottom:198px !important; }
+html body #fxStage.bm-ktv2-on #fxStageText{ text-align:left !important; }
+/* 自适应等比缩放保护：由 JS 测量高度写入 --uni-fit，文字/注音/译文同步缩小，超长句绝不顶穿屏幕或盖住封面 */
+html body #fxStage #fxStageCur{ font-size:var(--uni-cur-fs-final, var(--uni-fs,46px)) !important; }
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-top.uni-krow */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-bot.uni-krow */
+html body #fxStage #fxStageNextBlk{ font-size:var(--uni-next-fs-final, var(--uni-next-fs,26px)) !important; }
+html body[data-font-ink][data-lyr-fill] #fxStage #fxStageNext{ font-size:var(--uni-next-fs-final, var(--uni-next-fs,26px)) !important; }
+html body #fxStage #fxStageText.fxs-custom-pos{ bottom:var(--fxl-bottom, 24%) !important; }
+
+html body #fxStage #fxStageCur{
+  display:block; position:relative !important; width:100% !important; max-width:100% !important;
+  margin:6px 0 0 !important; padding:0 !important; text-align:var(--uni-align,center) !important;
+  font-size:var(--uni-fs,46px) !important; line-height:1.3 !important; font-weight:700 !important;
+  color:var(--uni-base,#ffffff) !important; -webkit-text-stroke:0 !important; text-shadow:none !important;
+  background:none !important; background-color:transparent !important; filter:none !important; mix-blend-mode:normal !important;
+  transition:font-size .24s ease !important;
+}
+html body #fxStage #fxStageCur .fxs-univ-b,
+html body #fxStage #fxStageCur .fxs-univ-f,
+html body #fxStage #fxStageCur .fxs-univ-phon,
+html body #fxStage #fxStageCur .fxs-univ-tr{
+  transition:none !important;
+}
+html body #fxStage #fxStageTitle{
+  font-size:var(--uni-title-fs,20px) !important; font-weight:500 !important; line-height:1.3 !important;
+  color:rgba(228,238,255,.78) !important; -webkit-text-fill-color:rgba(228,238,255,.78) !important;
+  -webkit-text-stroke:0px transparent !important; text-shadow:0 1px 6px rgba(0,0,0,.65) !important;
+  margin:0 0 6px 0 !important; text-align:var(--uni-align,center) !important; opacity:1 !important; background:none !important;
+}
+html body #fxStage #fxStageNextBlk{ display:block; font-size:var(--uni-next-fs,26px) !important; width:100% !important; margin:8px 0 0 !important; text-align:var(--uni-align,center) !important; }
+html body #fxStage.bm-ktv2-on #fxStageNextBlk{ text-align:left !important; }
+html body[data-font-ink][data-lyr-fill] #fxStage #fxStageNext{
+  display:block; font-size:var(--uni-next-fs,26px) !important; line-height:1.3 !important; font-weight:700 !important;
+  color:var(--uni-next,#d4def2) !important; -webkit-text-fill-color:var(--uni-next,#d4def2) !important;
+  -webkit-text-stroke:var(--uni-nsw,1.2px) var(--uni-sc,#0a1020) !important; paint-order:stroke fill !important;
+  text-shadow:0 2px 10px rgba(0,0,0,.45) !important; margin:2px 0 0 0 !important; padding:0 !important; width:100% !important;
+  max-width:100% !important; opacity:.92 !important; text-align:var(--uni-align,center) !important; background:none !important;
+  mix-blend-mode:normal !important; filter:none !important; white-space:normal !important; word-break:break-word !important; overflow-wrap:break-word !important;
+  transition:font-size .24s ease !important;
+}
+html body #fxStage.bm-ktv2-on #fxStageNext{ text-align:left !important; }
+html body #fxStage #fxStageNext .ph-t, html body #fxStage #fxStageNext .lyric-phon-sub{ display:none !important; }
+
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-row.uni-krow */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-top.uni-krow */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-bot.uni-krow */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage #bmKtv2Wrap .bk2-top .fxs-univ-phon, html body #fxS */
+/* 经典模式下隐藏下一句里的注音/译文换行问题已杜绝；KTV2 下下一句字号同样由 nextFs 控制 */
+
+/* --- 主界面歌词列表：全语言统一字体、颜色、扫色填充、注音与译文 --- */
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni{
+  display:block !important; text-align:center !important; padding:7px 6px !important; margin:0 !important;
+  line-height:1.3 !important; font-weight:700 !important;
+  font-size:calc(var(--lyr-main-cur,21px) * var(--lyr-scale,1)) !important;
+  opacity:.74 !important; color:var(--uni-base,#ffffff) !important;
+  transform:scale(var(--lyr-sub-tf,0.78)) !important; transform-origin:center center !important;
+  transition:opacity .3s ease, transform .34s cubic-bezier(.22,.75,.24,1) !important;
+}
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni.sung{ opacity:.84 !important; }
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni.cur{
+  opacity:1 !important; transform:scale(1) !important;
+}
+html body #lyricList .lyric-line.bm-uni > .uni-phon{
+  display:block; font-size:.5em !important; font-weight:500 !important; line-height:1.3 !important;
+  margin:0 0 3px 0 !important; color:rgba(225,238,255,.9) !important; -webkit-text-fill-color:rgba(225,238,255,.9) !important;
+  text-align:center !important;
+}
+html body[data-font-ink][data-lyr-fill] #lyricList .lyric-line.bm-uni > .ll-wrap.uni-lwrap{
+  position:relative !important; display:inline-block !important; max-width:100% !important; margin:0 !important; padding:0 !important;
+  line-height:1.3 !important; text-align:center !important; vertical-align:top !important;
+}
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni .ll-b.fxs-univ-b{
+  position:relative !important; display:block !important; z-index:1 !important;
+  font-size:inherit !important; font-weight:700 !important; line-height:1.3 !important; letter-spacing:.01em !important;
+  color:var(--uni-base,#ffffff) !important; -webkit-text-fill-color:var(--uni-base,#ffffff) !important;
+  -webkit-text-stroke:var(--uni-m-sw,1.4px) var(--uni-sc,#0a1020) !important; paint-order:stroke fill !important;
+  text-shadow:0 2px 8px rgba(0,0,0,.45) !important; background:none !important; background-image:none !important;
+  mix-blend-mode:normal !important; filter:none !important; opacity:1 !important;
+  white-space:normal !important; word-break:break-word !important; overflow-wrap:break-word !important;
+}
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni .ll-f.fxs-univ-f{
+  position:absolute !important; left:0 !important; right:0 !important; top:0 !important; bottom:0 !important;
+  width:auto !important; height:auto !important; margin:0 !important; padding:0 !important;
+  display:block !important; visibility:visible !important; z-index:2 !important; pointer-events:none !important;
+  font-size:inherit !important; font-weight:700 !important; line-height:1.3 !important; letter-spacing:.01em !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; background-color:transparent !important;
+  background-image:linear-gradient(90deg, var(--uni-accent,#5ef2ff) 0%, var(--uni-accent,#5ef2ff) var(--p,0%), rgba(0,0,0,0) var(--p,0%)) !important;
+  background-size:100% 100% !important; background-position:0 0 !important; background-repeat:no-repeat !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  -webkit-text-stroke:0px transparent !important; text-shadow:none !important;
+  mix-blend-mode:normal !important; filter:none !important; isolation:auto !important;
+  clip-path:none !important; -webkit-clip-path:none !important;
+  white-space:normal !important; word-break:break-word !important; overflow-wrap:break-word !important;
+}
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni:not(.cur):not(.sung) .ll-f{ display:none !important; }
+html body[data-font-ink][data-lyr-fill] #lyricList .lyric-line.bm-uni .ll-istroke{
+  position:absolute !important; left:0 !important; right:0 !important; top:0 !important; bottom:0 !important;
+  z-index:3 !important; margin:0 !important; padding:0 !important; line-height:1.3 !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; background:none !important;
+  clip-path:none !important; -webkit-clip-path:none !important; text-shadow:none !important; mix-blend-mode:normal !important;
+}
+html body[data-font-ink][data-lyr-fill] #lyricList .lyric-line.bm-uni > .bm-lrc-tr,
+html body[data-font-ink][data-lyr-fill] #lyricList .lyric-line.bm-uni.bm-tr-inline > .bm-lrc-tr{
+  display:block !important; width:100% !important; max-width:100% !important; margin:3px 0 0 0 !important; padding:0 !important;
+  font-size:.64em !important; font-weight:500 !important; line-height:1.35 !important; letter-spacing:.2px !important;
+  color:rgba(168,216,255,.88) !important; -webkit-text-fill-color:rgba(168,216,255,.88) !important;
+  text-shadow:none !important; -webkit-text-stroke:0px transparent !important; paint-order:normal !important;
+  text-align:center !important; opacity:1 !important; word-break:break-word !important;
+}
+html body[data-font-ink][data-lyr-fill] #lyricList .lyric-line.bm-uni.cur > .bm-lrc-tr{
+  color:rgba(190,234,255,1) !important; -webkit-text-fill-color:rgba(190,234,255,1) !important; font-weight:600 !important;
+}
+html body[data-font-ink] #lyricList .bm-tr-phon-line{ display:none !important; }
+html body[data-font-ink][data-lyr-fill][data-lyr-sweep] #lyricList .lyric-line.bm-uni.is-credit{ display:none !important; }
+html body.bm-show-credit #lyricList .lyric-line.bm-uni.is-credit{ display:block !important; }
+
+/* --- 设置面板实时预览：与真实舞台同一套 .fxs-univ-* 皮肤 --- */
+html body #fltPreview{ overflow:hidden !important; }
+html body #fltPreview .flt-preview-inner{ display:block !important; text-align:var(--uni-align,center) !important; transform:none !important; }
+html body #fltPreview .flt-pv-cur, html body #fltPreview .flt-pv-next{ position:relative !important; font-weight:700 !important; text-shadow:none !important; color:var(--uni-base,#fff) !important; background:none !important; }
+html body #fltPreview .flt-pv-next{ --uni-base:var(--uni-next,#d4def2); color:var(--uni-next,#d4def2) !important; white-space:normal !important; overflow:visible !important; text-overflow:clip !important; word-break:break-word !important; line-height:1.3 !important; }
+html body #fltPreview #fltPvNextTxt{ white-space:normal !important; word-break:break-word !important; overflow-wrap:break-word !important; line-height:1.3 !important; }
+html body #fltPreview #fltPvPhon, html body #fltPreview #fltPvNextPhon{ white-space:normal !important; word-break:break-word !important; }
+html body #fltPreview .flt-pv-next #fltPvNextTxt{ color:var(--uni-next,#d4def2) !important; -webkit-text-fill-color:var(--uni-next,#d4def2) !important; -webkit-text-stroke:var(--uni-nsw,1px) var(--uni-sc,#0a1020) !important; paint-order:stroke fill !important; text-shadow:0 2px 8px rgba(0,0,0,.45) !important; }
+html body #fltPreview .flt-pv-next .fxs-univ-phon{ font-size:.62em !important; }
+html body #fltPreview .flt-pv-next .fxs-univ-tr{ font-size:.78em !important; }
+html body #fltPreview #fltPvCur .fxs-univ-b{
+  position:relative !important; display:block !important; color:var(--uni-base,#fff) !important; -webkit-text-fill-color:var(--uni-base,#fff) !important;
+  -webkit-text-stroke:var(--uni-sw,1.6px) var(--uni-sc,#0a1020) !important; paint-order:stroke fill !important; text-shadow:0 2px 8px rgba(0,0,0,.45) !important;
+  -webkit-background-clip:initial !important; background:none !important; clip-path:none !important; opacity:1 !important; mix-blend-mode:normal !important;
+}
+html body #fltPreview #fltPvCur #fltPvFill{
+  position:absolute !important; left:0 !important; top:0 !important; right:0 !important; bottom:0 !important; width:auto !important; height:auto !important;
+  display:block !important; font-size:inherit !important; line-height:inherit !important; transform:none !important; margin:0 !important; padding:0 !important;
+  color:transparent !important; -webkit-text-fill-color:transparent !important; -webkit-text-stroke:0 !important; text-shadow:none !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  background-image:linear-gradient(90deg, var(--uni-accent,#5ef2ff) 0%, var(--uni-accent,#5ef2ff) 48%, rgba(0,0,0,0) 48%) !important;
+  clip-path:none !important; opacity:1 !important; mix-blend-mode:normal !important;
+}
+html body #fltPreview.flt-pv-ktv2 .flt-preview-inner{ display: grid !important; grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; column-gap: 8px !important; align-items: start !important; }
+html body #fltPreview.flt-pv-ktv2 .flt-pv-title{ grid-column: 1 / -1 !important; }
+html body #fltPreview.flt-pv-ktv2 .flt-pv-cur{ grid-column: 1 !important; width: 100% !important; margin: 0 !important; text-align: center !important; }
+html body #fltPreview.flt-pv-ktv2 .flt-pv-next{ grid-column: 2 !important; width: 100% !important; margin: 0 !important; text-align: center !important; padding-top: .55em !important; }
+html body #fltPreview.flt-pv-ktv2 .flt-pv-cur *, html body #fltPreview.flt-pv-ktv2 .flt-pv-next *{ text-align: center !important; }
+
+/* 字号过渡平滑（经典、KTV2、主列表、封面尺寸变化均不生硬跳变） */
+html body #fxStage .fxs-cover{ transition:width .26s ease, height .26s ease, top .26s ease !important; }
+html body #coverStage{ transition:width .26s ease, height .26s ease !important; }

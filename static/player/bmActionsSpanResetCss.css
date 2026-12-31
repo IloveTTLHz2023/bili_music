@@ -1,0 +1,10 @@
+
+html body #stage#stage#stage > .now-card.now-card:not(.pm-pure-mode) #pmLeftMetaBox .now-actions.now-actions > button,
+html body #stage#stage#stage > .now-card.now-card:not(.pm-pure-mode) #pmLeftMetaBox .now-actions.now-actions > a {
+  grid-column:auto !important; grid-row:auto !important; order:0 !important;
+}
+html body #stage#stage#stage > .now-card.now-card:not(.pm-pure-mode) #pmLeftMetaBox .now-actions.now-actions > button#btnBigPlay,
+html body #stage#stage#stage > .now-card.now-card:not(.pm-pure-mode) #pmLeftMetaBox .now-actions.now-actions > button#btnAccomp,
+html body #stage#stage#stage > .now-card.now-card:not(.pm-pure-mode) #pmLeftMetaBox .now-actions.now-actions > button.hidden {
+  display:none !important;
+}

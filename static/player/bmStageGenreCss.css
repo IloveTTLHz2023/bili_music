@@ -1,0 +1,4 @@
+
+/* W50-STAGEGENRE：自动舞台按音乐风格选 —— 仅新增卡片内开关/说明的小样式，不改既有布局与选择器优先级 */
+html body #bmW21AutoPop .w24-gnote{ display:block; margin-top:2px; font-size:10px; line-height:1.45; color:#8fa8c8; }
+html body #bmW21AutoPop .w24-reason .w24-gtag{ display:inline-block; margin:0 4px 0 0; padding:0 6px; border-radius:999px; font-size:10px; line-height:16px; font-weight:600; color:#c9f6ff; background:rgba(94,242,255,.14); border:1px solid rgba(94,242,255,.34); vertical-align:middle; }

@@ -1,0 +1,247 @@
+
+/* ==========================================================================
+   W64-PAGER · 歌曲列表 + 评论同框横向分页（同一个方块 · 默认合并一块，可切分体覆盖）
+   · 彻底删掉旧独立评论区（W22 评论板块 / W26 单独一列·分一半 / W14 歌词评论版式 / W6·W9 上下标签硬切）
+   · 合并一块（默认）：#bmW6Que > .bm-w6-body 是 overflow:hidden 的横向视口，两页并排各占 100%；
+     切到评论时两页一起 translate3d(-100%,0,0)：歌曲列表向左滑出，评论从右侧滑入同一方块；
+   · 分体覆盖：评论块（与歌单同尺寸）在 #bm64SplitWrap（完全盖住旁边方块）里从歌单侧滑入，
+     歌单保留在旁；窄屏 / 竖排 / 只剩一个方块时自动退回合并一块；
+   · 曲线/时长：300ms cubic-bezier(.22,.8,.26,1)（与 #cmDrawer / .sidebar / --pm-ui-ease 一致）；
+   · 只动 transform / opacity（合成层），不触发布局。
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws{
+  --bm64-dur: 300ms;
+  --bm64-ease: cubic-bezier(.22,.8,.26,1);
+}
+
+/* ---------- 1) 合并一块：横向视口 + 两页并排 ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-merged > .bm-w6-body{
+  display:flex !important;
+  flex-direction:row !important;
+  flex-wrap:nowrap !important;
+  align-items:stretch !important;
+  overflow:hidden !important;
+  position:relative !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-merged > .bm-w6-body > #pmStageQueue#pmStageQueue,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-merged > .bm-w6-body > #bmW6CmHost#bmW6CmHost{
+  display:flex !important;
+  flex-direction:column !important;
+  flex:0 0 100% !important;
+  width:100% !important; max-width:100% !important; min-width:0 !important;
+  height:100% !important; max-height:100% !important; min-height:0 !important;
+  align-self:stretch !important;
+  margin:0 !important; padding:0 !important;
+  box-sizing:border-box !important;
+  overflow:hidden !important;
+  position:relative !important;
+  will-change:transform !important;
+  transform:translate3d(0,0,0) !important;
+}
+/* 两页静态并排：歌单 x=0..W（可见），评论 x=W..2W（被视口裁掉）；
+   切到评论：两页一起左移一个视口宽（-100%）：歌单向左滑出，评论从右滑入同一方块 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-merged.bm64-page-cm > .bm-w6-body > #pmStageQueue#pmStageQueue,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-merged.bm64-page-cm > .bm-w6-body > #bmW6CmHost#bmW6CmHost{
+  transform:translate3d(-100%,0,0) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-merged.bm64-ready > .bm-w6-body > #pmStageQueue#pmStageQueue,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-merged.bm64-ready > .bm-w6-body > #bmW6CmHost#bmW6CmHost{
+  transition:transform var(--bm64-dur, 300ms) var(--bm64-ease, cubic-bezier(.22,.8,.26,1)) !important;
+}
+
+/* ---------- 2) 分体覆盖：歌单页铺满卡片体；评论覆盖层完全盖住相邻方块 ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-split > .bm-w6-body{
+  display:flex !important;
+  flex-direction:column !important;
+  flex-wrap:nowrap !important;
+  align-items:stretch !important;
+  overflow:hidden !important;
+  position:relative !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-split > .bm-w6-body > #pmStageQueue#pmStageQueue{
+  display:flex !important;
+  flex-direction:column !important;
+  flex:1 1 auto !important;
+  width:100% !important; max-width:100% !important; min-width:0 !important;
+  height:auto !important; max-height:none !important; min-height:0 !important;
+  margin:0 !important; padding:0 !important;
+  box-sizing:border-box !important;
+  overflow:hidden !important;
+  position:relative !important;
+  transform:none !important;
+  transition:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bm64SplitWrap{
+  position:absolute !important;
+  left:var(--bm64-wx, 0px) !important;
+  top:var(--bm64-wy, 0px) !important;
+  width:var(--bm64-ww, 0px) !important;
+  height:var(--bm64-wh, 0px) !important;
+  margin:0 !important; padding:0 !important;
+  box-sizing:border-box !important;
+  overflow:hidden !important;
+  border-radius:16px !important;
+  border:1px solid rgba(150,180,230,.18) !important;
+  background:rgba(6,10,20,.55) !important;
+  box-shadow:0 14px 36px rgba(0,0,0,.38) !important;
+  z-index:9 !important;
+  pointer-events:none !important;
+  visibility:hidden !important;
+  opacity:0 !important;
+  will-change:opacity !important;
+  transition:opacity var(--bm64-dur, 300ms) var(--bm64-ease, cubic-bezier(.22,.8,.26,1)), visibility 0s linear var(--bm64-dur, 300ms) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bm64SplitWrap.bm64-split-open{
+  pointer-events:auto !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  transition:opacity var(--bm64-dur, 300ms) var(--bm64-ease, cubic-bezier(.22,.8,.26,1)), visibility 0s linear 0s !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bm64SplitWrap > #bmW6CmHost#bmW6CmHost{
+  position:absolute !important;
+  left:var(--bm64-cl, 0px) !important;
+  top:var(--bm64-ct, 0px) !important;
+  width:var(--bm64-cw, 100%) !important;
+  height:var(--bm64-ch, 100%) !important;
+  max-width:none !important; max-height:none !important; min-width:0 !important; min-height:0 !important;
+  display:flex !important; flex-direction:column !important;
+  margin:0 !important; padding:0 !important;
+  box-sizing:border-box !important;
+  overflow:hidden !important;
+  border-radius:16px !important;
+  border:1px solid rgba(150,180,230,.16) !important;
+  background:rgba(17, 22, 36, calc(.86 * var(--pm-card-alpha, .85))) !important;
+  box-shadow:0 8px 22px rgba(0,0,0,.2) !important;
+  will-change:transform !important;
+  transform:translate3d(var(--bm64-dx, 0px),0,0) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bm64SplitWrap.bm64-ready > #bmW6CmHost#bmW6CmHost{
+  transition:transform var(--bm64-dur, 300ms) var(--bm64-ease, cubic-bezier(.22,.8,.26,1)) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bm64SplitWrap.bm64-split-open > #bmW6CmHost#bmW6CmHost{
+  transform:translate3d(0,0,0) !important;
+}
+
+/* ---------- 3) 减弱 / 关闭动效（与站内同一口径：prefers-reduced-motion / data-bm-motion / bm-mo-off|reduced） ---------- */
+@media (prefers-reduced-motion: reduce){
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws{
+    --bm64-dur: 0ms;
+  }
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-merged.bm64-ready > .bm-w6-body > #pmStageQueue#pmStageQueue,
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on.bm64-mode-merged.bm64-ready > .bm-w6-body > #bmW6CmHost#bmW6CmHost,
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bm64SplitWrap.bm64-ready > #bmW6CmHost#bmW6CmHost,
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bm64SplitWrap,
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg #bm64SegThumb{
+    transition:none !important;
+  }
+}
+html body.bm-mo-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws,
+html body[data-bm-motion="off"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws{
+  --bm64-dur: 0ms;
+}
+html body.bm-mo-reduced #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws,
+html body[data-bm-motion="reduced"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws{
+  --bm64-dur: 140ms;
+}
+
+/* ---------- 4) 卡片头：页签（滑动指示块）+ 同框方式按钮 + 刷新 / 关闭 ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on > #bmW9QueHead#bmW9QueHead > .c9-tabs,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on > #bmW9QueHead#bmW9QueHead > .c9-cardtitle,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on > #bmW9QueHead#bmW9QueHead > .bm-w6-tabs{ display:none !important; }
+
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on > #bmW9QueHead#bmW9QueHead #bm64Seg{
+  position:relative !important;
+  flex:1 1 auto !important; min-width:0 !important;
+  display:inline-flex !important; align-items:center !important;
+  height:24px !important; padding:1px !important; margin:0 0 0 2px !important;
+  border-radius:8px !important;
+  background:rgba(255,255,255,.05) !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  box-sizing:border-box !important;
+  overflow:hidden !important; white-space:nowrap !important; user-select:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg #bm64SegThumb{
+  position:absolute !important; left:2px !important; top:2px !important; bottom:2px !important;
+  width:calc(50% - 2px) !important;
+  border-radius:6px !important;
+  background:rgba(35,173,229,.24) !important;
+  border:1px solid rgba(35,173,229,.5) !important;
+  box-sizing:border-box !important;
+  pointer-events:none !important; z-index:0 !important;
+  transform:translate3d(0,0,0) !important;
+  transition:transform var(--bm64-dur, 300ms) var(--bm64-ease, cubic-bezier(.22,.8,.26,1)) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg.bm64-seg-cm #bm64SegThumb{ transform:translate3d(100%,0,0) !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg .bm64-seg-btn{
+  position:relative !important; z-index:1 !important;
+  flex:1 1 0 !important; min-width:0 !important;
+  height:20px !important; min-height:20px !important; max-height:20px !important;
+  padding:0 6px !important; margin:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:4px !important;
+  border-radius:6px !important; border:none !important;
+  background:transparent !important; background-image:none !important;
+  color:rgba(200,215,245,.62) !important;
+  font-size:11px !important; font-weight:600 !important; line-height:1 !important;
+  cursor:pointer !important; white-space:nowrap !important;
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  box-shadow:none !important; user-select:none !important;
+  overflow:hidden !important; text-overflow:ellipsis !important;
+  transition:color .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg .bm64-seg-btn:hover{ color:#eaf4ff !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg .bm64-seg-btn.on{ color:#e6f8ff !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg .bm64-seg-btn:focus-visible{ outline:2px solid rgba(94,242,255,.7) !important; outline-offset:-2px !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg .bm64-n{
+  font-size:10px !important; font-weight:600 !important; line-height:1 !important;
+  color:rgba(180,205,240,.7) !important; font-variant-numeric:tabular-nums !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg .bm64-n:empty{ display:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Seg .bm64-seg-btn.on .bm64-n{ color:#bfeeff !important; }
+
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64ModeBtn{
+  flex:none !important; height:24px !important; min-height:24px !important;
+  padding:0 7px !important; margin:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:3px !important;
+  border-radius:7px !important; border:1px solid rgba(255,255,255,.1) !important;
+  background:rgba(255,255,255,.05) !important; color:rgba(205,220,248,.8) !important;
+  font-size:10.5px !important; font-weight:600 !important; line-height:1 !important;
+  cursor:pointer !important; white-space:nowrap !important; box-sizing:border-box !important;
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64ModeBtn:hover{ color:#eaf4ff !important; background:rgba(255,255,255,.1) !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64ModeBtn[data-bm64-mode="split"]{
+  color:#bfeeff !important; border-color:rgba(94,242,255,.45) !important; background:rgba(35,173,229,.18) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64ModeBtn .bm64-mode-ic{ font-size:11px !important; line-height:1 !important; opacity:.85 !important; }
+
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #cmRefresh{
+  flex:none !important; margin-left:auto !important;
+  width:24px !important; height:24px !important; min-width:24px !important; min-height:24px !important;
+  padding:0 !important; border-radius:7px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  background:rgba(255,255,255,.05) !important; border:1px solid rgba(255,255,255,.08) !important;
+  color:rgba(205,220,248,.72) !important;
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  cursor:pointer !important; box-sizing:border-box !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #cmRefresh:hover{ color:#eaf4ff !important; background:rgba(255,255,255,.1) !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #cmRefresh .ic{ width:14px !important; height:14px !important; }
+
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Close{
+  flex:none !important; width:24px !important; height:24px !important; min-width:24px !important; min-height:24px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  padding:0 0 2px 0 !important;
+  border-radius:7px !important; border:1px solid rgba(255,255,255,.08) !important;
+  background:rgba(255,255,255,.05) !important; color:rgba(205,220,248,.72) !important;
+  font-size:16px !important; font-weight:500 !important; line-height:1 !important;
+  cursor:pointer !important; user-select:none !important; box-sizing:border-box !important;
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW9QueHead#bmW9QueHead #bm64Close:hover{ color:#fff !important; background:rgba(255,255,255,.12) !important; }
+
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on:not(.bm64-has-cm) > #bmW9QueHead#bmW9QueHead #cmRefresh,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm64-on:not(.bm64-has-cm) > #bmW9QueHead#bmW9QueHead #bm64Close{ display:none !important; }
+
+/* 评论页内原 .cm-head 已由统一卡片头取代（刷新/关闭搬进卡片头）；保留 热门/最新、列表、输入发送、点赞 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost#bmW6CmHost #cmDrawer#cmDrawer .cm-head{ display:none !important; }
+

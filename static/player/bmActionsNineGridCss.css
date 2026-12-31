@@ -1,0 +1,21 @@
+
+/* 卡片左列操作按钮统一 4 列整齐网格，每按钮占 1 格等宽等高，不再用 10 列跨列硬挤 */
+html body #stage#stage#stage .now-card .now-actions #btnAccomp#btnAccomp,
+html body #stage#stage#stage .now-card .now-actions #btnBigPlay#btnBigPlay{ display:none !important; }
+html body #stage#stage#stage .now-card:not(.pm-pure-mode) .now-actions.now-actions.now-actions{
+  display:grid !important; grid-template-columns:repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-flow:row !important; gap:6px !important; margin:8px 0 0 0 !important; padding:0 !important; height:auto !important;
+}
+html body #stage#stage#stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button,
+html body #stage#stage#stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > a{
+  grid-column:auto !important; grid-row:auto !important; order:0 !important;
+  height:30px !important; min-height:30px !important; max-height:30px !important;
+  width:100% !important; min-width:0 !important; margin:0 !important; padding:0 4px !important; font-size:11px !important;
+}
+html body #stage#stage#stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnBigPlay,
+html body #stage#stage#stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button#btnAccomp,
+html body #stage#stage#stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button.hidden{ display:none !important; }
+html body #pmBar .pm-seg{ flex:none !important; flex-wrap:nowrap !important; }
+html body #stage > .now-card.pm-fill-right #bmLyricRestorePill{ display:none !important; }
+html body #bgLyric.pm-fill-hidden-tmp{ display:none !important; }
+html body #pmBar .pm-btn{ flex:none !important; }

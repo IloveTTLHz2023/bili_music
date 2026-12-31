@@ -1,0 +1,100 @@
+
+/* ===== 统一字幕/按钮/注音外观系统：一套主题色 + 一套对比方案，所有界面共用 ===== */
+:root{
+  --bm-ui-bg:rgba(10,16,30,.80);
+  --bm-ui-bg-h:rgba(26,42,72,.94);
+  --bm-ui-bd:rgba(150,210,255,.34);
+  --bm-ui-ink:#f4f9ff;
+  --bm-ui-accent:#7ce7ff;
+  --bm-phon:#9ee8ff;
+  --bm-phon-stroke:rgba(0,10,22,.75);
+}
+
+/* ===== 注音：中文逐字拼音在汉字上方（ruby），非中文注音在歌词下方；颜色/描边/字重/阴影全部跟随歌词本体 ===== */
+.lyric-phon-sub{display:block;font-size:calc(.5em * var(--phon-scale,1));font-weight:inherit;line-height:1.25;letter-spacing:.4px;margin-top:.18em;color:inherit;-webkit-text-fill-color:inherit;-webkit-text-stroke:calc(var(--lyr-sw,0px) * .45) var(--lyr-sc,#000);paint-order:stroke fill;text-shadow:inherit;white-space:normal;text-align:center}
+.ruby-line{display:inline;line-height:1.25}
+.ruby-fw{display:inline-flex;flex-direction:column;align-items:center;vertical-align:bottom;margin:0 .02em;line-height:1.05}
+.ruby-fw>ruby{display:inline-flex;flex-direction:column;align-items:center;line-height:1.05;ruby-position:over}
+.ruby-fw>ruby rt{display:block;font-size:calc(.44em * var(--phon-scale,1));font-weight:inherit;line-height:1.15;letter-spacing:.2px;color:inherit;-webkit-text-fill-color:inherit;-webkit-text-stroke:calc(var(--lyr-sw,0px) * .45) var(--lyr-sc,#000);paint-order:stroke fill;text-shadow:inherit;white-space:nowrap;margin-bottom:.06em}
+.ruby-fw>ruby rb{display:block;line-height:1.15}
+/* 全屏下一句：注音与下一句同样外观（颜色/描边继承自 #fxStageNext），仅字号按比例缩放，静态不参与当前句扫色 */
+#fxStageNext .lyric-phon-sub{font-size:calc(.62em * var(--phon-scale,1));margin-top:.12em}
+#fxStageNext .ruby-fw>ruby rt{font-size:calc(.56em * var(--phon-scale,1))}
+/* 扫色只在整行覆盖层（#fxStageFill / .ll-f）的一条水平渐变上进行：注音不各自渐变，而是透明填充跟随整行同一位置一起点亮 */
+#fxStageFill .ruby-fw>ruby rt, #fxStageFill .lyric-phon-sub,
+#lyricList .ll-f .ruby-fw>ruby rt, #lyricList .ll-f .lyric-phon-sub{
+  background-image:none !important;background:none !important;color:transparent !important;-webkit-text-fill-color:transparent !important;
+  -webkit-text-stroke:0 !important;text-shadow:none !important;visibility:visible !important;
+}
+
+/* 注音字幕：统一放大、加粗、高对比描边与底影（不再被进度扫色压暗） */
+.lyric-phon{display:block;font-size:calc(15px * var(--lyr-scale,1) * var(--phon-scale,1));font-weight:700;opacity:1;line-height:1.35;margin-top:3px;color:var(--bm-phon);letter-spacing:.4px;-webkit-text-stroke:.5px var(--bm-phon-stroke);paint-order:stroke fill;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+body[data-lum="light"] .lyric-phon{color:#0f4f8a;-webkit-text-stroke:0;text-shadow:0 1px 2px rgba(255,255,255,.85)}
+.ktv-phon-line{margin-top:5px;font-size:max(15px, calc(.44em * var(--phon-scale,1)));font-weight:700;color:var(--bm-phon);line-height:1.35;letter-spacing:.4px;text-shadow:0 1px 7px rgba(0,0,0,.92);-webkit-text-stroke:.6px var(--bm-phon-stroke);paint-order:stroke fill;min-height:1.3em;opacity:1}
+#fxStage .fxs-phon{display:block;margin:6px auto 0;font-size:calc(clamp(15px,1.7vw,24px) * var(--phon-scale,1));font-weight:700;line-height:1.35;letter-spacing:.5px;color:var(--bm-phon);-webkit-text-stroke:.6px var(--bm-phon-stroke);paint-order:stroke fill;text-shadow:0 2px 10px rgba(0,0,0,.92);min-height:0}
+#fxStage .fxs-phon:empty{display:none}
+/* 主界面按钮 / 来源文字 / 悬浮工具条：统一主题高对比胶囊 */
+.lyric-mini{padding:6px 14px;min-height:32px;border-radius:999px;font-size:13.5px;font-weight:700;line-height:1.25;color:var(--bm-ui-ink);background:var(--bm-ui-bg);border:1px solid var(--bm-ui-bd);white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.75);box-shadow:0 2px 8px rgba(0,0,0,.28);transition:.15s}
+.lyric-mini:hover{background:var(--bm-ui-bg-h);border-color:rgba(140,220,255,.58);color:#fff}
+.lyric-mini:disabled{opacity:.55;cursor:default}
+.lyric-mini.on{background:rgba(35,173,229,.30);border-color:rgba(126,231,255,.78);color:#e8fbff;box-shadow:0 0 0 1px rgba(126,231,255,.22),0 2px 10px rgba(0,0,0,.32)}
+#lyricSrc{font-size:12.5px;font-weight:600;color:#e7f1ff;background:rgba(10,16,30,.64);border:1px solid rgba(150,205,255,.24);border-radius:8px;padding:4px 9px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.lyric-float-bar button, .mv-btn{padding:5px 12px;border-radius:999px;font-size:13px;font-weight:700;color:var(--bm-ui-ink);background:var(--bm-ui-bg);border:1px solid var(--bm-ui-bd);text-shadow:0 1px 2px rgba(0,0,0,.72);box-shadow:0 2px 8px rgba(0,0,0,.26)}
+.lyric-float-bar button:hover, .mv-btn:hover{background:var(--bm-ui-bg-h);border-color:rgba(140,220,255,.58);color:#fff}
+.lyric-float-bar button.on, .mv-btn.on{background:rgba(35,173,229,.30);border-color:rgba(126,231,255,.78);color:#e8fbff}
+.lyric-float-bar .lb-color{font-size:12px;color:#e7f1ff;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.flt-btn{padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--bm-ui-ink);background:var(--bm-ui-bg);border:1px solid var(--bm-ui-bd)}
+.flt-btn:hover{background:var(--bm-ui-bg-h);color:#fff;border-color:rgba(140,220,255,.58)}
+.flt-btn.on{background:rgba(35,173,229,.26);border-color:rgba(126,231,255,.7);color:#e6fbff}
+.flt-hint{color:#a9bbd6;font-size:11.5px}
+#fxStage .fxs-artbar button.fxs-tgl{color:var(--bm-ui-ink);background:var(--bm-ui-bg);border-color:var(--bm-ui-bd);font-weight:600}
+#fxStage .fxs-artbar button.fxs-tgl:hover{background:var(--bm-ui-bg-h);color:#fff}
+#fxStage .fxs-artbar button.fxs-tgl.on{background:rgba(35,173,229,.30);border-color:rgba(126,231,255,.78);color:#e8fbff}
+/* 自动反色（智能模式/亮背景）覆盖：注音与按钮同步转深色高对比 */
+body.auto-ink-dark .lyric-phon, body.auto-ink-dark .ktv-phon-line{color:#0a3157!important;-webkit-text-fill-color:#0a3157!important;-webkit-text-stroke:.3px rgba(255,255,255,.8)!important;text-shadow:0 1px 6px rgba(255,255,255,.96),0 0 3px rgba(255,255,255,.9)!important}
+body.auto-ink-dark #lyricSrc, body.auto-ink-dark .lyric-mini{background:rgba(255,255,255,.9)!important;color:#0d1626!important;border-color:rgba(12,20,36,.28)!important;text-shadow:none!important}
+body.auto-ink-dark .lyric-mini.on{background:rgba(35,120,190,.9)!important;color:#fff!important;border-color:rgba(13,60,110,.55)!important}
+#fxStage.auto-ink-dark .fxs-phon{color:#0e3358!important;-webkit-text-fill-color:#0e3358!important;-webkit-text-stroke:.3px rgba(255,255,255,.8)!important;text-shadow:0 1px 8px rgba(255,255,255,.96)!important}
+#fxStage.auto-ink-dark .fxs-artbar button.fxs-tgl{background:rgba(255,255,255,.9)!important;color:#101827!important;border-color:rgba(12,20,36,.28)!important;text-shadow:none!important}
+/* 与现有歌词反色模式联动：cursor 局部反色也覆盖注音 */
+body[data-font-ink="cursor"] .lyric-phon, body[data-font-ink="cursor"] .ktv-phon-line, body[data-font-ink="cursor"] #fxStage .fxs-phon{
+  position:relative;mix-blend-mode:difference!important;color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke:0!important;text-shadow:none!important
+}
+body[data-font-ink="stable-stroke"] .ktv-phon-line, body[data-font-ink="stable-stroke"] #fxStage .fxs-phon{color:#fff!important;-webkit-text-fill-color:#fff!important}
+body[data-font-ink="stable-black"] .ktv-phon-line, body[data-font-ink="stable-black"] #fxStage .fxs-phon{color:#101625!important;-webkit-text-fill-color:#101625!important}
+/* 统一「反色差值」方案：按钮/注音白字直接与背景做 difference，任意明暗背景自动反白/反黑 */
+body[data-ui-contrast="invert"] .lyric-phon,
+body[data-ui-contrast="invert"] .ktv-phon-line,
+body[data-ui-contrast="invert"] #fxStage .fxs-phon,
+body[data-ui-contrast="invert"] .lyric-mini,
+body[data-ui-contrast="invert"] #lyricSrc,
+body[data-ui-contrast="invert"] .lyric-float-bar button,
+body[data-ui-contrast="invert"] .mv-btn,
+body[data-ui-contrast="invert"] .flt-btn,
+body[data-ui-contrast="invert"] #fxStage .fxs-artbar button.fxs-tgl,
+body[data-ui-contrast="invert"] #fxsDock button{
+  mix-blend-mode:difference!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+  background:transparent!important;border-color:rgba(255,255,255,.58)!important;
+  -webkit-text-stroke:0!important;text-shadow:none!important;box-shadow:none!important;opacity:1!important
+}
+/* 通用字幕设置面板 */
+.subcfg-sec{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(15,24,42,.88);border:1px solid var(--bm-ui-bd)}
+.subcfg-title{font-size:12.5px;font-weight:800;color:#d9efff;margin-bottom:6px;letter-spacing:.3px}
+.subcfg-row{display:flex;align-items:center;gap:10px;min-height:32px;padding:3px 0;font-size:12.5px;color:#dce8fb}
+.subcfg-lb{flex:none;width:66px;color:#b9cbe6;font-weight:600}
+.subcfg-ck{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:#f0f7ff;font-weight:600;font-size:12.5px}
+.subcfg-ck input{accent-color:var(--pink);width:15px;height:15px}
+.subcfg-rng{flex:1;min-width:60px;accent-color:var(--pink)}
+.subcfg-val{width:46px;text-align:right;font-size:11.5px;color:#9be9ff;font-weight:700;font-variant-numeric:tabular-nums}
+.subcfg-sel{flex:1;min-width:0;padding:5px 8px;border-radius:8px;background:rgba(8,14,26,.9);border:1px solid rgba(150,205,255,.34);color:#eef6ff;font-size:12px;font-weight:600}
+.sub-cfg-pop{position:fixed;z-index:395;width:min(400px,calc(100vw - 24px));max-height:min(72vh,460px);overflow:auto;background:rgba(10,16,30,.96);color:#eef6ff;border:1px solid rgba(150,205,255,.36);border-radius:14px;padding:12px 14px;box-shadow:0 20px 56px rgba(0,0,0,.6);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.sub-cfg-pop.hidden{display:none}
+.subcfg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.subcfg-head strong{font-size:14px;font-weight:800;color:#f5fbff;letter-spacing:.3px}
+.subcfg-close{width:28px;height:28px;border-radius:8px;font-size:18px;color:#c7d8ee;background:rgba(255,255,255,.06);border:1px solid rgba(150,205,255,.24);cursor:pointer}
+.subcfg-close:hover{background:rgba(255,255,255,.14);color:#fff}
+.subcfg-tip{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(150,205,255,.22);font-size:11.5px;color:#a9bcd6;line-height:1.5}
+@media (max-width:760px){
+  .lyric-mini{padding:5px 11px;min-height:30px;font-size:13px}
+  .lyric-phon{font-size:calc(14px * var(--lyr-scale,1) * var(--phon-scale,1))}
+}

@@ -1,0 +1,589 @@
+
+/* ==========================================================================
+   0) 工作区未激活时隐藏本片段新增元素
+   ========================================================================== */
+html body #stage .now-card:not(.bm-w6-ws) > .c9-split,
+html body #stage .now-card:not(.bm-w6-ws) #bmW9FsBtn,
+html body #stage .now-card:not(.bm-w6-ws) #bmW9CtlGrip,
+html body #stage .now-card:not(.bm-w6-ws) #bmW9LyrGrip,
+html body #stage .now-card:not(.bm-w6-ws) #bmW9QueHead{ display:none !important; }
+html body #pmBar #bmW9TopBar{ display:none !important; }
+html body.bm-w6-ws #pmBar #bmW9TopBar{ display:inline-flex !important; }
+
+/* ==========================================================================
+   1) 舞台 / 工作区容器：任何情况铺满，无多余白边
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage.stage{
+  padding:8px 12px 10px !important;
+  overflow:hidden !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  justify-content:flex-start !important;
+  gap:0 !important;
+  box-sizing:border-box !important;
+  position:relative !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar{
+  flex:0 0 auto !important;
+  margin:0 0 8px 0 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws{
+  position:relative !important;
+  display:flex !important;
+  flex-direction:row !important;
+  flex-wrap:nowrap !important;
+  align-items:stretch !important;
+  align-content:stretch !important;
+  justify-content:flex-start !important;
+  gap:0 !important;
+  width:100% !important; max-width:100% !important;
+  height:auto !important; min-height:0 !important; max-height:none !important;
+  flex:1 1 0px !important;
+  padding:0 !important; margin:0 !important; border:none !important; border-radius:0 !important;
+  box-sizing:border-box !important;
+  background:transparent !important; background-image:none !important;
+  box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  overflow:hidden !important;
+  grid-template-columns:none !important; grid-template-rows:none !important;
+  transition:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port{
+  flex-direction:column !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws::before{ display:none !important; }
+
+/* 三张卡片作为 flex 项：flex-grow=权重(--c9-fx)，order=排布顺序(--c9-ord)，始终铺满 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Ctl,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Que,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box{
+  position:relative !important;
+  display:flex !important; flex-direction:column !important;
+  flex:var(--c9-fx, 1) 1 0px !important;
+  order:var(--c9-ord, 0) !important;
+  min-width:0 !important; min-height:0 !important;
+  width:auto !important; max-width:none !important;
+  height:auto !important; max-height:none !important;
+  align-self:stretch !important; justify-self:stretch !important;
+  margin:0 !important; padding:0 !important;
+  box-sizing:border-box !important;
+  overflow:hidden !important;
+  border-radius:14px !important;
+  border:1px solid rgba(150,180,230,.16) !important;
+  background:rgba(17,22,36, calc(.86 * var(--pm-card-alpha, .85))) !important;
+  box-shadow:0 8px 22px rgba(0,0,0,.2) !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  grid-column:auto !important; grid-row:auto !important; grid-area:auto !important;
+  z-index:2 !important;
+  transition:none !important;
+  transform:none !important;
+  animation:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box{
+  background:rgba(12,16,28, calc(.86 * var(--pm-lyr-bg-alpha, var(--pm-card-alpha, .85)))) !important;
+  border-radius:14px !important;
+}
+/* 隐藏的卡片：释放全部空间给其余卡 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Ctl.c9-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Que.c9-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box.c9-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box.hidden{
+  display:none !important;
+}
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Ctl,
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Que,
+html body[data-lum="light"] #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box{
+  border-color:rgba(20,50,90,.14) !important;
+  background:rgba(255,255,255, .82) !important;
+  box-shadow:0 8px 22px rgba(20,40,80,.12) !important;
+}
+
+/* 分隔条（同时充当卡片间唯一间隙，12px） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > .c9-split{
+  flex:0 0 12px !important;
+  width:12px !important; height:auto !important;
+  align-self:stretch !important;
+  order:var(--c9-ord, 0) !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  position:relative !important; z-index:6 !important;
+  cursor:col-resize !important; touch-action:none !important; user-select:none !important;
+  padding:0 !important; margin:0 !important; border:none !important; background:transparent !important;
+  box-sizing:border-box !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > .c9-split.c9-off{ display:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > .c9-split::before{
+  content:""; display:block; width:2px; height:46px; border-radius:2px;
+  background:rgba(160,190,240,.18);
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > .c9-split:hover::before,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > .c9-split.c9-drag::before{
+  background:rgba(95,214,255,.78); height:84px;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port > .c9-split{
+  flex:0 0 12px !important; width:auto !important; height:12px !important;
+  align-self:stretch !important; cursor:row-resize !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port > .c9-split::before{ width:46px; height:2px; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port > .c9-split:hover::before,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port > .c9-split.c9-drag::before{ width:84px; height:2px; }
+html body.bm-w9-dragging-any, html body.bm-w9-dragging-any *{ user-select:none !important; -webkit-user-select:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .c9-dragging{ opacity:.72 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .c9-drop{
+  outline:2px dashed rgba(251,114,153,.92) !important; outline-offset:-3px !important;
+}
+
+/* ==========================================================================
+   2) 清理旧 chrome / 啰嗦提示 / 重复逻辑（只在本工作区生效）
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-head,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-rs,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-split,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW3HoverHint,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #wxTip,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmCardViewCtl,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #nowSub,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmLyricRestorePill,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricResize,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #pmLyricOffFill{
+  display:none !important;
+}
+
+/* ==========================================================================
+   3) 唱片卡（#bmW6Ctl）：统一「只封面 ↔ 展开」单一状态机
+      · 默认（:not(.c9-reveal)）= 只封面：居中的大封面/唱片 + 旋转/环绕特效 + 右上角全屏按钮
+      · .c9-reveal = 鼠标移到整个卡片区域（或聚焦）自动展开：全部信息/互动条/10 键
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl > .bm-w6-body{
+  position:relative !important;
+  flex:1 1 auto !important; min-height:0 !important; min-width:0 !important;
+  width:100% !important;
+  display:flex !important; flex-direction:column !important;
+  align-items:center !important; justify-content:center !important;
+  padding:8px 6px 8px !important;
+  gap:6px !important;
+  overflow:hidden !important;
+  box-sizing:border-box !important;
+  scrollbar-width:none !important;
+  transition:none !important;
+}
+/* --- 只封面态：除封面外全部隐藏 --- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl:not(.c9-reveal) > .bm-w6-body > :not(#coverStage){
+  display:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl:not(.c9-reveal) > #bmW9CtlGrip#bmW9CtlGrip{ display:none !important; }
+/* --- 展开态：封面在上，信息/互动条紧贴其下，信息区自动撑满剩余高度 --- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-reveal > .bm-w6-body{
+  justify-content:flex-start !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-reveal > .bm-w6-body > #pmLeftMetaBox#pmLeftMetaBox{
+  display:flex !important; flex-direction:column !important;
+  align-items:stretch !important; justify-content:space-between !important;
+  flex:1 1 auto !important;
+  width:100% !important; max-width:100% !important; min-width:0 !important;
+  height:auto !important; min-height:0 !important; max-height:none !important;
+  margin:0 !important; padding:0 !important;
+  gap:5px !important;
+  overflow:hidden !important;
+  box-sizing:border-box !important;
+}
+/* 信息项顺序：互动数据条(播放量/弹幕/UP/分区) + 点赞/投币/收藏/一键三连 紧贴封面 → 标题 → 按钮 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox > #bmMiStatsBox{ order:10 !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox > #biliOpsBar#biliOpsBar{ order:20 !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox > #nsLine{ order:22 !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox > #nowBadge{ order:30 !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox > #nowTitle{ order:40 !important; flex:0 0 auto !important; width:100% !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox > .chips,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox > #nowChips{ order:50 !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox > #btnEpisodePick{ order:55 !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox > .now-actions.now-actions{
+  order:60 !important; flex:0 0 auto !important;
+  display:grid !important;
+  grid-template-columns:repeat(4, minmax(0, 1fr)) !important;
+  gap:6px !important;
+  width:100% !important; max-width:100% !important; min-width:0 !important;
+  max-height:none !important; min-height:0 !important; height:auto !important;
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  overflow:visible !important; transform:none !important;
+  margin:4px 0 0 0 !important; padding:0 !important;
+  align-items:stretch !important; justify-items:stretch !important;
+}
+/* 展开后只保留 8 个功能键（4×2 对称网格）：与底栏播放键重复的「播放/暂停」、被「切换伴奏」替代的「搜索伴奏」不显示 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions > #btnBigPlay,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox .now-actions.now-actions > #btnAccomp{
+  display:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-reveal #pmLeftMetaBox .now-actions.now-actions > button,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-reveal #pmLeftMetaBox .now-actions.now-actions > a{
+  visibility:visible !important; pointer-events:auto !important;
+  opacity:1 !important;
+  grid-column:span 1 !important; grid-row:auto !important;
+  width:100% !important; min-width:0 !important; max-width:100% !important;
+  height:30px !important; min-height:30px !important; max-height:30px !important;
+  padding:0 4px !important; margin:0 !important;
+  border-radius:8px !important;
+  font-size:11.5px !important; font-weight:600 !important; line-height:1 !important;
+  white-space:nowrap !important; overflow:hidden !important;
+  align-items:center !important; justify-content:center !important;
+}
+
+/* --- 竖屏矮卡（.c9-row）：封面在左 / 信息在右，两者合起来铺满整张卡 --- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-row.c9-reveal > .bm-w6-body{
+  flex-direction:row !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:10px !important;
+  padding:6px 8px !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-row.c9-reveal > .bm-w6-body > #pmLeftMetaBox#pmLeftMetaBox{
+  flex:1 1 0px !important;
+  width:auto !important; max-width:none !important; min-width:0 !important;
+  height:auto !important;
+  align-self:stretch !important;
+  justify-content:space-between !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  scrollbar-width:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-row.c9-reveal > .bm-w6-body > #pmLeftMetaBox#pmLeftMetaBox::-webkit-scrollbar{ display:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-row.c9-reveal > .bm-w6-body > #coverStage.cover-stage{ align-self:center !important; }
+
+/* --- 封面本体：由 JS 按卡片可用空间算出的正方形边长 --c9-cover（含 28px 边距给环绕频谱留位置） --- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage{
+  flex:0 0 auto !important;
+  width:var(--c9-cover, 300px) !important;
+  height:var(--c9-cover, 300px) !important;
+  max-width:100% !important; max-height:100% !important;
+  min-width:0 !important; min-height:0 !important;
+  aspect-ratio:1 / 1 !important;
+  margin:0 !important; padding:0 !important;
+  align-self:center !important; justify-self:center !important;
+  position:relative !important;
+  display:grid !important; place-items:center !important;
+  transform:none !important;
+  transition:none !important;
+  animation:none !important;
+  overflow:visible !important;
+  box-sizing:border-box !important;
+  z-index:1 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage #coverWrap.cover-wrap{
+  width:100% !important; height:100% !important;
+  max-width:none !important; max-height:none !important;
+  min-width:0 !important; min-height:0 !important;
+  aspect-ratio:1 / 1 !important;
+  margin:0 !important; padding:0 !important;
+  position:relative !important; z-index:1 !important;
+  transition:none !important;
+}
+/* 首页封面：环绕频谱/律动画布保持可见，不被任何布局遮挡 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage #coverFx.cover-fx{
+  visibility:visible !important; opacity:1 !important;
+  z-index:0 !important; pointer-events:none !important;
+}
+/* 原生封面的「沉浸全屏」小按钮由卡片右上角常驻按钮代替（点击仍走它） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage #btnCoverStage.cs-full{
+  display:none !important;
+}
+
+/* --- 卡片右上角常驻放大/全屏进入按钮（任何情况可见可用，不随收起/展开/换位失效） --- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl > #bmW9FsBtn#bmW9FsBtn{
+  position:absolute !important;
+  top:8px !important; right:8px !important;
+  width:32px !important; min-width:32px !important; max-width:32px !important;
+  height:32px !important; min-height:32px !important; max-height:32px !important;
+  padding:0 !important; margin:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:9px !important;
+  border:1px solid rgba(190,214,255,.30) !important;
+  background:rgba(10,16,28,.62) !important; background-image:none !important;
+  color:#eaf4ff !important;
+  opacity:.92 !important; visibility:visible !important; pointer-events:auto !important;
+  z-index:30 !important;
+  cursor:pointer !important;
+  box-shadow:none !important; text-shadow:none !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl > #bmW9FsBtn#bmW9FsBtn:hover{
+  background:rgba(35,173,229,.36) !important;
+  border-color:rgba(91,209,255,.78) !important;
+  color:#ffffff !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl > #bmW9FsBtn svg{ width:16px !important; height:16px !important; display:block !important; }
+
+/* --- 唱片卡把手/标题浮层（仅展开态可见；绝对定位不挤占封面） --- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl > #bmW9CtlGrip#bmW9CtlGrip{
+  position:absolute !important; left:8px !important; top:8px !important;
+  height:28px !important; max-width:calc(100% - 60px) !important;
+  display:inline-flex !important; align-items:center !important; gap:5px !important;
+  padding:0 8px 0 3px !important; margin:0 !important;
+  border-radius:8px !important;
+  border:1px solid rgba(160,190,240,.16) !important;
+  background:rgba(10,16,28,.58) !important;
+  color:rgba(225,235,255,.82) !important;
+  font-size:11.5px !important; font-weight:700 !important; line-height:1 !important;
+  white-space:nowrap !important; overflow:hidden !important;
+  z-index:28 !important;
+  pointer-events:auto !important;
+  cursor:default !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .c9-cardtitle{
+  font-size:11.5px !important; font-weight:700 !important; letter-spacing:.3px !important;
+  color:rgba(225,235,255,.78) !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+  pointer-events:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .c9-grip{
+  flex:none !important;
+  width:22px !important; height:22px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:6px !important;
+  cursor:grab !important; touch-action:none !important;
+  color:rgba(205,220,248,.62) !important;
+  font-size:12px !important; line-height:1 !important; letter-spacing:-2px !important;
+  background:transparent !important;
+  transition:background .15s ease, color .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .c9-grip:hover{ color:#eaf4ff !important; background:rgba(255,255,255,.08) !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .c9-grip:active{ cursor:grabbing !important; }
+
+/* ==========================================================================
+   4) 歌词卡：去掉上方横杠（旧 #bmW6LyrHead 已删）；歌词列表滚动 + 底栏保留
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box #lyricList.lyric-list{
+  flex:1 1 auto !important;
+  min-height:0 !important; height:auto !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  padding:10px 16px 10px !important;
+  box-sizing:border-box !important;
+  position:relative !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box #lyricFoot.lyric-foot{
+  flex:0 0 auto !important;
+  padding:4px 8px 6px !important; margin:0 !important;
+  border-top:1px solid rgba(255,255,255,.06) !important;
+  box-sizing:border-box !important;
+  position:relative !important; z-index:3 !important;
+  overflow:visible !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box #songIdBanner{
+  flex:0 0 auto !important;
+  align-self:center !important;
+  margin:6px auto 0 !important;
+}
+/* 歌词卡左上角拖动把手（仅悬停歌词卡时出现，不占布局） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box > #bmW9LyrGrip#bmW9LyrGrip{
+  position:absolute !important; left:8px !important; top:8px !important;
+  width:24px !important; height:24px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:7px !important;
+  border:1px solid rgba(160,190,240,.16) !important;
+  background:rgba(10,16,28,.6) !important;
+  z-index:22 !important;
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transition:opacity .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box:hover > #bmW9LyrGrip,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box:focus-within > #bmW9LyrGrip{
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+}
+
+/* ==========================================================================
+   5) 队列/歌单卡：自建卡片头（队列/评论标签 + 拖动把手），队列虚拟列表与评论模块保持
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que > #bmW9QueHead#bmW9QueHead{
+  flex:0 0 auto !important;
+  height:32px !important; min-height:32px !important; max-height:32px !important;
+  display:flex !important; align-items:center !important; gap:6px !important;
+  padding:0 8px !important; margin:0 !important;
+  box-sizing:border-box !important;
+  border-bottom:1px solid rgba(255,255,255,.07) !important;
+  background:rgba(255,255,255,.022) !important;
+  user-select:none !important;
+  position:relative !important; z-index:5 !important;
+  overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que > #bmW9QueHead .c9-tabs{
+  flex:none !important; display:inline-flex !important; align-items:center !important; gap:2px !important;
+  height:24px !important; padding:1px !important; margin-left:4px !important;
+  border-radius:8px !important;
+  background:rgba(255,255,255,.05) !important;
+  border:1px solid rgba(255,255,255,.07) !important;
+  box-sizing:border-box !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que > #bmW9QueHead .c9-tab{
+  height:20px !important; min-height:20px !important; max-height:20px !important;
+  padding:0 10px !important; margin:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:6px !important; border:1px solid transparent !important;
+  background:transparent !important; background-image:none !important;
+  color:rgba(200,215,245,.62) !important;
+  font-size:11px !important; font-weight:600 !important; line-height:1 !important;
+  cursor:pointer !important; white-space:nowrap !important;
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  box-shadow:none !important; user-select:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que > #bmW9QueHead .c9-tab:hover{ color:#eaf4ff !important; background:rgba(255,255,255,.08) !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que > #bmW9QueHead .c9-tab.on{
+  background:rgba(35,173,229,.24) !important; border-color:rgba(35,173,229,.5) !important; color:#e6f8ff !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que > .bm-w6-body{
+  flex:1 1 auto !important; min-height:0 !important; min-width:0 !important;
+  display:flex !important; flex-direction:column !important;
+  position:relative !important;
+  overflow:hidden !important;
+  padding:0 !important; margin:0 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue{
+  flex:1 1 auto !important;
+  height:auto !important; min-height:0 !important; max-height:none !important;
+  width:100% !important; max-width:100% !important;
+  margin:0 !important; padding:0 !important;
+  display:flex !important; flex-direction:column !important;
+  border:none !important; border-radius:0 !important;
+  background:transparent !important; box-shadow:none !important;
+  overflow:hidden !important; box-sizing:border-box !important;
+  visibility:visible !important; opacity:1 !important;
+  transition:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-list{
+  flex:1 1 0px !important;
+  height:0px !important;
+  min-height:0 !important; max-height:none !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  box-sizing:border-box !important;
+  overscroll-behavior:contain !important;
+}
+/* 旧的「收起卡片 / 收起」按钮（会切去纯享态、另起一套折叠逻辑）在工作区里隐藏，统一由「布局」面板与歌词卡收起控制 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue .psq-head #psqCardBtn,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue .psq-head #psqMinBtn{
+  display:none !important;
+}
+/* 评论标签：复用既有 #cmDrawer / #bmW6CmHost / bm-w6-tab-comments 机制 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #bmW6CmHost{
+  display:none !important;
+  flex:1 1 auto !important; min-height:0 !important; min-width:0 !important;
+  position:relative !important; overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm-w6-tab-comments #bmW6CmHost{
+  display:flex !important; flex-direction:column !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm-w6-tab-comments #pmStageQueue#pmStageQueue{
+  display:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer{
+  position:relative !important;
+  inset:auto !important; top:auto !important; left:auto !important; right:auto !important; bottom:auto !important;
+  width:100% !important; max-width:100% !important; height:100% !important; max-height:none !important; min-height:0 !important;
+  margin:0 !important; transform:none !important; transition:none !important;
+  z-index:2 !important;
+  display:flex !important; flex-direction:column !important;
+  border:none !important; border-radius:0 !important;
+  background:transparent !important; box-shadow:none !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  pointer-events:auto !important;
+  overflow:hidden !important; box-sizing:border-box !important;
+}
+
+/* ==========================================================================
+   6) 右上角布局工具条（原「模式与设置」迁至右上角 + 透明度 + ▦ 布局）
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar .pm-right{
+  display:flex !important; align-items:center !important; gap:7px !important; min-width:0 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9TopBar#bmW9TopBar{
+  position:relative !important;
+  display:inline-flex !important; align-items:center !important; gap:6px !important;
+  flex:none !important;
+  margin-left:2px !important;
+  z-index:40 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9TopBar .c9-tbtn,
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9TopBar #bmAlphaBtn#bmAlphaBtn{
+  appearance:none !important; -webkit-appearance:none !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important;
+  height:28px !important; min-height:28px !important; max-height:28px !important;
+  padding:0 11px !important; margin:0 !important;
+  border-radius:9px !important;
+  border:1px solid rgba(255,255,255,.16) !important;
+  background:rgba(255,255,255,.06) !important; background-image:none !important;
+  color:#dbe7ff !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:600 !important; letter-spacing:.2px !important;
+  line-height:1 !important; white-space:nowrap !important;
+  cursor:pointer !important;
+  box-shadow:none !important; text-shadow:none !important;
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  flex:none !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9TopBar .c9-tbtn:hover,
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9TopBar #bmAlphaBtn#bmAlphaBtn:hover,
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9TopBar #bmAlphaBtn#bmAlphaBtn.pa-on{
+  background:rgba(94,242,255,.16) !important; border-color:rgba(94,242,255,.5) !important; color:#fff !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9TopBar .c9-tbtn.on{
+  background:rgba(35,173,229,.26) !important; border-color:rgba(35,173,229,.6) !important; color:#ffffff !important;
+}
+/* 被搬到右上角的原「⚙ 模式与设置」按钮：沿用原皮肤，去掉左侧外边距 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9TopBar #bmW2UnifiedToggle{
+  margin:0 !important; flex:none !important;
+}
+/* 统一设置面板改从右上角展开（右对齐） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW2UnifiedPanel{
+  left:auto !important; right:0 !important; top:calc(100% + 8px) !important;
+}
+/* 布局小面板 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9LayoutPop#bmW9LayoutPop{
+  position:absolute !important;
+  right:0 !important; top:calc(100% + 8px) !important;
+  width:252px !important;
+  display:none !important;
+  flex-direction:column !important; gap:8px !important;
+  padding:10px 11px 11px !important;
+  border-radius:13px !important;
+  border:1px solid rgba(126,215,255,.34) !important;
+  background:linear-gradient(135deg, rgba(15,21,38,.985), rgba(25,18,40,.985)) !important;
+  box-shadow:0 16px 44px rgba(0,0,0,.55) !important;
+  color:#eaf3ff !important;
+  z-index:96 !important;
+  box-sizing:border-box !important;
+  text-align:left !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9LayoutPop#bmW9LayoutPop.on{ display:flex !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9LayoutPop .c9-pop-title{
+  font-size:11px !important; font-weight:700 !important; color:#9fe8ff !important; letter-spacing:.5px !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9LayoutPop .c9-pop-row{
+  display:flex !important; align-items:center !important; gap:6px !important; flex-wrap:wrap !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9LayoutPop .c9-showbtn,
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9LayoutPop .c9-btn{
+  appearance:none !important; -webkit-appearance:none !important;
+  flex:1 1 0 !important; min-width:0 !important;
+  height:30px !important; padding:0 8px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:8px !important;
+  border:1px solid rgba(160,190,240,.22) !important;
+  background:rgba(255,255,255,.05) !important;
+  color:rgba(215,230,255,.7) !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:600 !important;
+  white-space:nowrap !important; cursor:pointer !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9LayoutPop .c9-showbtn:hover,
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9LayoutPop .c9-btn:hover{
+  background:rgba(94,242,255,.16) !important; color:#fff !important; border-color:rgba(94,242,255,.5) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar #bmW9LayoutPop .c9-showbtn.on{
+  background:rgba(35,173,229,.26) !important; border-color:rgba(35,173,229,.62) !important; color:#fff !important;
+}
+
+/* ==========================================================================
+   7) bm-embedded-away 只允许全屏/K歌：首页（#stage 内）一律无效
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card .bm-embedded-away,
+html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card .bm-embedded-back{
+  animation:none !important;
+  translate:none !important;
+  scale:1 !important;
+  opacity:1 !important;
+  visibility:visible !important;
+  pointer-events:auto !important;
+}

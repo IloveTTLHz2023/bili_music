@@ -1,0 +1,4 @@
+
+/* ===== W52：旧独立监控窗口 #bmMonitorModal 已移除（样式整块清空；不再创建旧入口 #btnOpenMonitorFromSet）=====
+   原入口（设置弹窗卡片 / __bmOpenMonitor / 旧动作 monLogs·monOverview·monPregen·monArtifacts）统一改道到控制台终端 #bmMonConsoleModal。
+   控制台自身的样式见 console_core.css / term_assistant.css / term_work.css。 */

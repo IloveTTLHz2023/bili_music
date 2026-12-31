@@ -1,0 +1,37 @@
+
+/* 主界面歌词框：合理最小高度、弹性填满列表、滚动条清晰可见、当前句永远最大最亮 */
+body #lyricBox.lyric-box{
+  height:clamp(240px, var(--lyric-h, 280px), 64vh) !important;
+  max-height:64vh !important;
+  display:flex !important; flex-direction:column !important; overflow:hidden !important;
+}
+body #lyricBox.lyric-box .lyric-foot{ flex:none !important; }
+body #lyricBox.lyric-box.hidden{ display:none !important; }
+body #lyricBox.lyric-box.lyric-text-only-off{ height:auto !important; max-height:58px !important; }
+body #lyricBox.lyric-box.lyric-text-only-off #lyricList,
+body #lyricBox.lyric-box.lyric-text-only-off #lyricResize,
+body #lyricBox.lyric-box.lyric-text-only-off #lfGrip{ display:none !important; }
+body #lyricBox.lyric-box.lyric-text-only-off .lyric-foot{ position:static !important; opacity:1 !important; transform:none !important; pointer-events:auto !important; }
+body #lyricBox #lyricList.lyric-list{
+  flex:1 1 auto !important; min-height:0 !important; height:auto !important;
+  overflow-y:scroll !important; scrollbar-width:thin; scrollbar-color:rgba(130,180,255,.6) rgba(255,255,255,.08);
+}
+body #lyricBox #lyricList::-webkit-scrollbar{ width:7px !important; display:block !important; }
+body #lyricBox #lyricList::-webkit-scrollbar-thumb{ background:rgba(130,180,255,.58) !important; border-radius:6px !important; border:none !important; }
+body #lyricBox #lyricList::-webkit-scrollbar-thumb:hover{ background:rgba(150,200,255,.85) !important; }
+body #lyricBox #lyricList::-webkit-scrollbar-track{ background:rgba(255,255,255,.08) !important; }
+body #lyricList .lyric-line, body #lyricList .lyric-line .ll-b, body #lyricList .lyric-line .ll-f, body #lyricList .lyric-line .ll-istroke,
+body #lyricList .lyric-line.cur, body #lyricList .lyric-line.cur .ll-b, body #lyricList .lyric-line.cur .ll-f, body #lyricList .lyric-line.cur .ll-istroke{
+  font-size:calc(var(--lyr-main-cur,22px) * var(--lyr-scale,1)) !important; font-weight:700 !important;
+  transition:opacity .32s ease !important;
+}
+body #lyricList .lyric-line{
+  line-height:1.34 !important; padding:4px 0 !important;
+  transform:scale(var(--lyr-sub-tf,0.74)) !important; transform-origin:center center !important;
+  transition:transform .42s cubic-bezier(.22,.75,.24,1), opacity .32s ease !important;
+}
+body #lyricList .lyric-line.cur{ transform:scale(1) !important; }
+body #lyricList .lyric-line{ opacity:.5 !important; }
+body #lyricList .lyric-line.sung{ opacity:.8 !important; }
+body #lyricList .lyric-line.cur{ opacity:1 !important; }
+#fxStage #fxStageNext{ font-size:var(--fxs-next-eff,20px) !important; }

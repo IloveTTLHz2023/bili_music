@@ -1,0 +1,308 @@
+
+/* ===================== 0. 入口与隐藏重复旧入口 ===================== */
+html body .topbar #btnLook, html body .topbar #btnThemeBtn, html body .topbar #btnFontBtn,
+html body .topbar #btnSysBtn, html body .topbar #btnMixer, html body .topbar #btnTempoTop{
+  display:none !important;
+}
+html body .top-actions #bmW10SetBtn.btn-ghost{
+  display:inline-flex !important;
+}
+
+/* ===================== 1. 设置中心容器（放大，给顶部常用栏和一级分类留足空间） ===================== */
+html body #bmW10SetPanel#bmW10SetPanel{
+  top:54px !important; right:16px !important;
+  width:min(1180px, calc(100vw - 24px)) !important;
+  height:min(884px, calc(100vh - 70px)) !important;
+}
+html body #bmW10SetPanel .w14-head{
+  flex:none !important; display:flex !important; align-items:center !important; gap:10px !important;
+  padding:10px 14px 9px !important; border-bottom:1px solid rgba(255,255,255,.08) !important;
+  background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,0)) !important;
+}
+html body #bmW10SetPanel .w14-mark{
+  width:34px !important; height:34px !important; flex:none !important; border-radius:10px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  font-size:17px !important; border:1px solid rgba(126,215,255,.42) !important; color:#d9f6ff !important;
+  background:linear-gradient(135deg, rgba(35,173,229,.34), rgba(98,102,241,.3)) !important;
+}
+html body #bmW10SetPanel .w14-titles{ flex:1 1 auto !important; min-width:0 !important; }
+html body #bmW10SetPanel .w14-title{ font-size:15px !important; font-weight:700 !important; color:#f4f9ff !important; line-height:1.25 !important; }
+html body #bmW10SetPanel .w14-sub{ margin-top:2px !important; font-size:10.5px !important; color:#90a4c8 !important; line-height:1.4 !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+html body #bmW10SetPanel .w14-xbtn{
+  appearance:none !important; -webkit-appearance:none !important; flex:none !important;
+  width:28px !important; height:28px !important; padding:0 !important; border-radius:8px !important; cursor:pointer !important;
+  border:1px solid rgba(255,255,255,.12) !important; background:rgba(255,255,255,.06) !important; color:#dce5ff !important;
+  font-family:inherit !important; font-size:17px !important; line-height:1 !important;
+}
+html body #bmW10SetPanel .w14-xbtn:hover{ background:rgba(255,95,110,.28) !important; border-color:rgba(255,120,140,.6) !important; color:#fff !important; }
+
+/* ===================== 2. 顶部常用快捷栏（永远外露，不随分类切换隐藏） ===================== */
+html body #bmW10SetPanel .w14-quick{
+  flex:none !important; display:flex !important; flex-direction:column !important; gap:6px !important;
+  padding:8px 14px 9px !important; border-bottom:1px solid rgba(255,255,255,.08) !important;
+  background:linear-gradient(180deg, rgba(94,242,255,.055), rgba(94,242,255,.012)) !important;
+}
+html body #bmW10SetPanel .w14-qrow{
+  display:flex !important; align-items:center !important; flex-wrap:wrap !important; gap:6px 9px !important;
+}
+html body #bmW10SetPanel .w14-qgrp{
+  display:inline-flex !important; align-items:center !important; gap:5px !important;
+  height:34px !important; padding:0 8px !important; border-radius:10px !important;
+  border:1px solid rgba(160,190,240,.16) !important; background:rgba(255,255,255,.035) !important;
+  white-space:nowrap !important;
+}
+html body #bmW10SetPanel .w14-qlb{ font-size:11px !important; font-weight:700 !important; color:#8fa3c6 !important; letter-spacing:.3px !important; }
+html body #bmW10SetPanel .w14-qval{
+  min-width:34px !important; text-align:center !important; font-size:11.5px !important; font-weight:700 !important;
+  color:#d9f6ff !important; font-variant-numeric:tabular-nums !important;
+}
+html body #bmW10SetPanel .w14-qbtn{
+  appearance:none !important; -webkit-appearance:none !important;
+  height:24px !important; padding:0 8px !important; border-radius:7px !important; cursor:pointer !important;
+  border:1px solid rgba(140,175,235,.24) !important; background:rgba(255,255,255,.055) !important; color:#dbe7ff !important;
+  font-family:inherit !important; font-size:11.5px !important; font-weight:600 !important; white-space:nowrap !important;
+  display:inline-flex !important; align-items:center !important; gap:4px !important;
+  transition:background .14s ease, border-color .14s ease, color .14s ease !important;
+}
+html body #bmW10SetPanel .w14-qbtn:hover{ background:rgba(94,242,255,.16) !important; border-color:rgba(94,242,255,.5) !important; color:#fff !important; }
+html body #bmW10SetPanel .w14-qbtn.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.32), rgba(98,102,241,.26)) !important;
+  border-color:rgba(126,215,255,.65) !important; color:#fff !important;
+}
+html body #bmW10SetPanel .w14-dot{
+  display:inline-block !important; width:7px !important; height:7px !important; border-radius:50% !important;
+  background:rgba(160,180,210,.5) !important; flex:none !important;
+}
+html body #bmW10SetPanel .w14-qbtn.on .w14-dot{ background:#3be38b !important; box-shadow:0 0 7px #3be38b !important; }
+html body #bmW10SetPanel .w14-tbtn{
+  appearance:none !important; -webkit-appearance:none !important;
+  height:24px !important; padding:0 8px !important; border-radius:7px !important; cursor:pointer !important;
+  border:1px solid rgba(140,175,235,.22) !important; background:rgba(255,255,255,.045) !important; color:#cfdcf3 !important;
+  font-family:inherit !important; font-size:11px !important; font-weight:600 !important; white-space:nowrap !important;
+}
+html body #bmW10SetPanel .w14-tbtn:hover{ background:rgba(94,242,255,.15) !important; border-color:rgba(94,242,255,.45) !important; color:#fff !important; }
+html body #bmW10SetPanel .w14-tbtn.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.34), rgba(98,102,241,.28)) !important;
+  border-color:rgba(126,215,255,.68) !important; color:#fff !important;
+}
+html body #bmW10SetPanel .w14-themes{ display:inline-flex !important; align-items:center !important; gap:4px !important; }
+html body #bmW10SetPanel .w14-theme-dot{
+  appearance:none !important; -webkit-appearance:none !important;
+  width:20px !important; height:20px !important; padding:0 !important; border-radius:50% !important; cursor:pointer !important;
+  border:2px solid rgba(255,255,255,.22) !important; box-shadow:inset 0 0 0 1px rgba(0,0,0,.35) !important;
+  transition:transform .14s ease, border-color .14s ease !important;
+}
+html body #bmW10SetPanel .w14-theme-dot:hover{ transform:scale(1.12) !important; border-color:rgba(255,255,255,.6) !important; }
+html body #bmW10SetPanel .w14-theme-dot.on{ border-color:#fff !important; box-shadow:0 0 0 2px rgba(94,242,255,.45), inset 0 0 0 1px rgba(0,0,0,.35) !important; }
+html body #bmW10SetPanel .w14-vol{ width:98px !important; height:4px !important; accent-color:#5ef2ff !important; cursor:pointer !important; }
+
+/* ===================== 3. 一级分类导航 + 内容区（一级也不滚动） ===================== */
+html body #bmW10SetPanel .w14-body{
+  flex:1 1 auto !important; min-height:0 !important; display:flex !important; overflow:hidden !important;
+}
+html body #bmW10SetPanel .w14-nav{
+  flex:none !important; width:196px !important; padding:10px 8px !important; overflow:hidden !important;
+  display:flex !important; flex-direction:column !important; gap:4px !important;
+  border-right:1px solid rgba(255,255,255,.07) !important; background:rgba(0,0,0,.14) !important;
+}
+html body #bmW10SetPanel .w14-navb{
+  appearance:none !important; -webkit-appearance:none !important; text-align:left !important;
+  display:flex !important; flex-direction:column !important; align-items:flex-start !important; gap:1px !important;
+  padding:8px 9px !important; border-radius:9px !important; cursor:pointer !important;
+  border:1px solid transparent !important; background:transparent !important; color:#c9d7f1 !important;
+  font-family:inherit !important; line-height:1.25 !important; white-space:nowrap !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body #bmW10SetPanel .w14-navb i{ font-style:normal !important; font-size:12px !important; }
+html body #bmW10SetPanel .w14-navb span{ font-size:12.5px !important; font-weight:700 !important; }
+html body #bmW10SetPanel .w14-navb em{ font-style:normal !important; font-size:9.5px !important; color:#7f93b8 !important; overflow:hidden !important; text-overflow:ellipsis !important; max-width:100% !important; }
+html body #bmW10SetPanel .w14-navb:hover{ background:rgba(255,255,255,.06) !important; color:#fff !important; }
+html body #bmW10SetPanel .w14-navb.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.26), rgba(98,102,241,.22)) !important;
+  border-color:rgba(126,215,255,.5) !important; color:#fff !important;
+}
+html body #bmW10SetPanel .w14-navb.on em{ color:#a8d8ee !important; }
+html body #bmW10SetPanel .w14-panes{
+  flex:1 1 auto !important; min-width:0 !important; min-height:0 !important;
+  padding:12px 14px 14px !important; overflow:hidden !important;
+  display:flex !important; flex-direction:column !important;
+}
+html body #bmW10SetPanel .w14-pane{
+  display:flex !important; flex-direction:column !important; gap:10px !important;
+  min-height:0 !important; overflow:hidden !important;
+}
+html body #bmW10SetPanel .w14-pane[hidden]{ display:none !important; }
+html body #bmW10SetPanel .w14-grid{
+  display:grid !important; grid-template-columns:1fr 1fr !important; gap:10px !important; align-items:stretch !important;
+}
+html body #bmW10SetPanel .w14-card{
+  border:1px solid rgba(255,255,255,.09) !important; border-radius:12px !important;
+  padding:10px 12px !important; background:rgba(255,255,255,.03) !important; min-width:0 !important;
+  display:flex !important; flex-direction:column !important;
+}
+html body #bmW10SetPanel .w14-card.w14-wide{ grid-column:1 / -1 !important; }
+html body #bmW10SetPanel .w14-card-h{ display:flex !important; align-items:baseline !important; gap:8px !important; flex-wrap:wrap !important; margin-bottom:8px !important; }
+html body #bmW10SetPanel .w14-card-h b{ font-size:12.5px !important; color:#eef5ff !important; font-weight:700 !important; }
+html body #bmW10SetPanel .w14-card-h span{ font-size:11px !important; color:#93a6c8 !important; line-height:1.45 !important; }
+html body #bmW10SetPanel .w14-btns{ display:flex !important; flex-wrap:wrap !important; gap:7px !important; align-items:center !important; }
+html body #bmW10SetPanel .w14-btn{
+  appearance:none !important; -webkit-appearance:none !important;
+  height:32px !important; padding:0 12px !important; border-radius:9px !important; cursor:pointer !important;
+  border:1px solid rgba(140,175,235,.28) !important; background:rgba(255,255,255,.055) !important; color:#dbe7ff !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:600 !important; white-space:nowrap !important;
+  display:inline-flex !important; align-items:center !important; gap:5px !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body #bmW10SetPanel .w14-btn:hover{ background:rgba(94,242,255,.16) !important; border-color:rgba(94,242,255,.5) !important; color:#fff !important; }
+html body #bmW10SetPanel .w14-btn.pri{
+  border-color:rgba(94,242,255,.52) !important;
+  background:linear-gradient(135deg, rgba(35,173,229,.28), rgba(98,102,241,.24)) !important; color:#fff !important;
+}
+html body #bmW10SetPanel .w14-showbtn{
+  appearance:none !important; -webkit-appearance:none !important;
+  height:32px !important; padding:0 12px !important; border-radius:9px !important; cursor:pointer !important;
+  border:1px solid rgba(160,190,240,.22) !important; background:rgba(255,255,255,.04) !important; color:rgba(215,230,255,.72) !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:600 !important; white-space:nowrap !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important;
+}
+html body #bmW10SetPanel .w14-showbtn:hover{ background:rgba(94,242,255,.14) !important; color:#fff !important; border-color:rgba(94,242,255,.5) !important; }
+html body #bmW10SetPanel .w14-showbtn.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.3), rgba(98,102,241,.26)) !important;
+  border-color:rgba(126,215,255,.62) !important; color:#fff !important;
+}
+html body #bmW10SetPanel .w14-chip{
+  appearance:none !important; -webkit-appearance:none !important;
+  height:28px !important; min-width:38px !important; padding:0 8px !important; border-radius:8px !important; cursor:pointer !important;
+  border:1px solid rgba(140,175,235,.22) !important; background:rgba(255,255,255,.045) !important; color:#cfdcf3 !important;
+  font-family:inherit !important; font-size:11.5px !important; font-weight:600 !important; white-space:nowrap !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body #bmW10SetPanel .w14-chip:hover{ background:rgba(94,242,255,.15) !important; border-color:rgba(94,242,255,.45) !important; color:#fff !important; }
+html body #bmW10SetPanel .w14-chip.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.32), rgba(98,102,241,.26)) !important;
+  border-color:rgba(126,215,255,.66) !important; color:#fff !important;
+}
+html body #bmW10SetPanel .w14-hint{ margin:7px 0 0 !important; font-size:11px !important; line-height:1.5 !important; color:#8fa3c6 !important; }
+html body #bmW10SetPanel .w14-accname{ color:#bfe8ff !important; font-weight:700 !important; }
+html body #bmW10SetPanel .w14-status{ font-size:11px !important; color:#9fe8ff !important; margin-left:2px !important; }
+html body #bmW10SetPanel .w14-switches{
+  display:grid !important; grid-template-columns:1fr 1fr !important; gap:6px 10px !important;
+}
+html body #bmW10SetPanel .w14-sw{
+  display:flex !important; align-items:center !important; gap:6px !important; min-width:0 !important;
+  padding:5px 8px !important; border-radius:8px !important; cursor:pointer !important;
+  border:1px solid rgba(255,255,255,.06) !important; background:rgba(255,255,255,.028) !important;
+  font-size:11.5px !important; color:#d7e3fb !important; white-space:nowrap !important;
+}
+html body #bmW10SetPanel .w14-sw:hover{ background:rgba(94,242,255,.08) !important; border-color:rgba(94,242,255,.3) !important; }
+html body #bmW10SetPanel .w14-sw input{ width:14px !important; height:14px !important; accent-color:#5ef2ff !important; flex:none !important; margin:0 !important; }
+html body #bmW10SetPanel .w14-tier{
+  appearance:none !important; -webkit-appearance:none !important;
+  height:32px !important; padding:0 13px !important; border-radius:9px !important; cursor:pointer !important;
+  border:1px solid rgba(140,175,235,.26) !important; background:rgba(255,255,255,.05) !important; color:#dbe7ff !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:600 !important; white-space:nowrap !important;
+}
+html body #bmW10SetPanel .w14-tier:hover{ background:rgba(94,242,255,.15) !important; border-color:rgba(94,242,255,.45) !important; color:#fff !important; }
+html body #bmW10SetPanel .w14-tier.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.34), rgba(98,102,241,.28)) !important;
+  border-color:rgba(126,215,255,.68) !important; color:#fff !important;
+}
+
+/* K 歌 / AI 统一面板（原 #bmW2UnifiedPanel 搬入歌词分类）去掉重复的字幕自动生成分区，只留 K歌与 AI */
+html body #bmW10SetPanel .w14-unihost{
+  border:1px solid rgba(255,255,255,.09) !important; border-radius:12px !important;
+  padding:9px 11px !important; background:rgba(255,255,255,.028) !important;
+}
+html body #bmW10SetPanel #bmW2UnifiedPanel [data-bmw2-sec="sub"]{ display:none !important; }
+html body #bmW10SetPanel #bmW2UnifiedPanel{ gap:6px !important; }
+html body #bmW10SetPanel #bmW2UnifiedPanel .bm-w2-sec{ padding:0 !important; }
+html body #bmW10SetPanel #bmW2UnifiedPanel .bm-w2-sec-t{ font-size:11.5px !important; margin-bottom:5px !important; }
+html body #bmW10SetPanel #bmW2UnifiedPanel .bm-w2-hint{ font-size:10.5px !important; line-height:1.45 !important; }
+
+/* 独立外观面板加宽：画面图层一次看全，不需要滚动 */
+html body #lookPop.settings-pop{
+  width:min(1048px, calc(100vw - 24px)) !important;
+  max-height:calc(100vh - 76px) !important;
+  overflow-y:auto !important;
+}
+
+/* ===================== 4. 二级面板 #bmW14L2（不滚动：一次看到全部功能） ===================== */
+html body #bmW14L2{
+  position:fixed !important; inset:0 !important; z-index:1150 !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  background:rgba(3,6,12,.58) !important;
+  -webkit-backdrop-filter:blur(3px) !important; backdrop-filter:blur(3px) !important;
+}
+html body #bmW14L2[hidden]{ display:none !important; }
+html body #bmW14L2 .w14-l2-win{
+  width:min(1060px, calc(100vw - 40px)) !important;
+  max-height:calc(100vh - 48px) !important;
+  display:flex !important; flex-direction:column !important; overflow:hidden !important;
+  border-radius:16px !important; border:1px solid rgba(126,215,255,.4) !important;
+  background:linear-gradient(150deg, rgba(13,19,34,.995), rgba(22,17,38,.995)) !important;
+  box-shadow:0 26px 80px rgba(0,0,0,.7), 0 0 34px rgba(94,242,255,.1) !important;
+  color:#eaf3ff !important; font-family:'Segoe UI','Microsoft YaHei',sans-serif !important; text-align:left !important;
+}
+html body #bmW14L2 .w14-l2-win *{ box-sizing:border-box !important; }
+html body #bmW14L2 .w14-l2-head{
+  flex:none !important; display:flex !important; align-items:center !important; gap:10px !important;
+  padding:11px 16px 10px !important; border-bottom:1px solid rgba(255,255,255,.09) !important;
+  background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,0)) !important;
+}
+html body #bmW14L2 .w14-l2-titles{ flex:1 1 auto !important; min-width:0 !important; }
+html body #bmW14L2 .w14-l2-title{ font-size:14.5px !important; font-weight:700 !important; color:#f4f9ff !important; line-height:1.25 !important; }
+html body #bmW14L2 .w14-l2-sub{ margin-top:2px !important; font-size:10.5px !important; color:#90a4c8 !important; line-height:1.4 !important; }
+html body #bmW14L2 .w14-xbtn{
+  appearance:none !important; -webkit-appearance:none !important; flex:none !important;
+  width:28px !important; height:28px !important; padding:0 !important; border-radius:8px !important; cursor:pointer !important;
+  border:1px solid rgba(255,255,255,.12) !important; background:rgba(255,255,255,.06) !important; color:#dce5ff !important;
+  font-family:inherit !important; font-size:17px !important; line-height:1 !important;
+}
+html body #bmW14L2 .w14-xbtn:hover{ background:rgba(255,95,110,.28) !important; border-color:rgba(255,120,140,.6) !important; color:#fff !important; }
+html body #bmW14L2 .w14-l2-body{
+  flex:1 1 auto !important; min-height:0 !important;
+  padding:12px 16px 16px !important;
+  display:flex !important; flex-direction:column !important; gap:10px !important;
+  overflow:hidden !important;
+}
+html body #bmW14L2 .w14-l2-page{
+  display:flex !important; flex-direction:column !important; gap:10px !important;
+  min-height:0 !important; overflow:hidden !important;
+}
+html body #bmW14L2 .w14-l2-page[hidden]{ display:none !important; }
+html body #bmW14L2 .w14-dock{
+  display:flex !important; flex-direction:column !important; gap:9px !important; width:100% !important; min-height:0 !important;
+}
+html body #bmW14L2 .ss-card, html body #bmW14L2 .ink-mode-card{
+  width:100% !important; margin:0 !important; flex:none !important;
+}
+html body #bmW14L2 .set-sec-t{
+  margin:0 !important; padding-top:0 !important; border-top:0 !important;
+  font-size:12px !important; font-weight:700 !important; color:#9fe8ff !important;
+}
+/* 存储位置：8 个路径两列排布，二级面板无滚动 */
+html body #bmW14L2 #storagePathsCard .stg-list{
+  display:grid !important; grid-template-columns:1fr 1fr !important; gap:7px 12px !important;
+}
+html body #bmW14L2 #storagePathsCard .stg-item{ min-width:0 !important; }
+html body #bmW14L2 #storagePathsCard .stg-item-b{ display:flex !important; gap:4px !important; align-items:center !important; min-width:0 !important; }
+html body #bmW14L2 #storagePathsCard .stg-item-b input{ min-width:0 !important; flex:1 1 auto !important; width:auto !important; }
+/* 性能与硬件分组：只显示当前二级页对应的分组，去边框，内部不滚动 */
+html body #bmW14L2 #bmW10PerfHost{ width:100% !important; }
+html body #bmW14L2 #bmPhSec{
+  display:block !important; width:100% !important; margin:0 !important; padding:0 !important;
+  border:none !important; background:none !important; border-radius:0 !important; box-shadow:none !important;
+  overflow:hidden !important;
+}
+html body #bmW14L2 #bmPhSec > .bm-w2-sec-t{ display:none !important; }
+html body #bmW14L2 #bmPhSec > .bm-w2-sec-b{ display:block !important; }
+html body #bmW14L2 #bmPhRoot{ display:flex !important; flex-direction:column !important; gap:9px !important; }
+html body #bmW14L2 #bmPhSec .bm-ph-audit{ display:none !important; }
+html body #bmW14L2 #bmPhSec .bm-ph-group{ padding:10px 12px !important; }
+html body #bmW14L2 #bmPhSec .bm-ph-card{ padding:10px 12px !important; }
+
+@media (max-width:1100px){
+  html body #bmW10SetPanel .w14-nav{ width:150px !important; }
+  html body #bmW10SetPanel .w14-navb em{ display:none !important; }
+  html body #bmW14L2 #storagePathsCard .stg-list{ grid-template-columns:1fr !important; }
+}

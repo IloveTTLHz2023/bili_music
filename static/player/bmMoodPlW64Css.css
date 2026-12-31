@@ -1,0 +1,27 @@
+
+/* W64-1：左栏入口行 = 「＋ 情绪歌单」+ 小齿轮按钮（同一行） */
+html body #bmMoodPlRail .w64-addrow{ display:flex; align-items:center; gap:4px; }
+html body #bmMoodPlRail .w64-addrow .w60-add{ width:auto; flex:1 1 auto; min-width:0; }
+html body #bmMoodPlRail .w64-gear{ flex:none; width:30px; height:30px; padding:0; border-radius:9px; border:1px solid rgba(var(--w,255,255,255),.22); background:rgba(var(--w,255,255,255),.06); color:var(--text,#eef1ff); font-size:14px; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+html body #bmMoodPlRail .w64-gear:hover{ border-color:rgba(var(--pk,122,162,255),.72); background:rgba(var(--pk,122,162,255),.18); }
+html body #bmMoodPlRail .w64-gear.on{ background:linear-gradient(135deg, rgba(var(--pk,122,162,255),.42), rgba(var(--bl,224,123,181),.36)); border-color:rgba(var(--pk,122,162,255),.78); }
+/* W64-2：小设置 popover（挂在 body，fixed 定位，紧贴齿轮右侧/左侧；不是大弹窗） */
+html body #bmMoodPlSetPop{ position:fixed; left:236px; top:120px; z-index:474; width:min(272px, calc(100vw - 16px)); max-height:min(74vh, 480px); overflow-y:auto; scrollbar-width:thin; display:none; flex-direction:column; gap:6px; padding:9px 10px 10px; border-radius:13px; border:1px solid rgba(var(--pk,122,162,255),.46); background:var(--pop-bg, rgba(16,18,28,.97)); color:var(--text,#eef1ff); box-shadow:0 18px 44px rgba(0,0,0,.50); font-size:12px; line-height:1.45; pointer-events:auto !important; }
+html body #bmMoodPlSetPop.on{ display:flex !important; }
+html body #bmMoodPlSetPop *{ box-sizing:border-box; }
+html body #bmMoodPlSetPop .w64-pop-h{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+html body #bmMoodPlSetPop .w64-pop-h b{ font-size:12.5px; font-weight:700; }
+html body #bmMoodPlSetPop .w64-pop-x{ width:22px; height:22px; padding:0; border-radius:7px; border:1px solid rgba(var(--w,255,255,255),.16); background:rgba(var(--w,255,255,255),.06); color:var(--text,#eef1ff); font-size:14px; line-height:1; cursor:pointer; }
+html body #bmMoodPlSetPop .w64-pop-x:hover{ background:rgba(244,63,94,.28); border-color:rgba(244,63,94,.6); color:#fff; }
+html body #bmMoodPlSetPop .w64-row{ display:flex; align-items:center; gap:6px; }
+html body #bmMoodPlSetPop .w64-k{ flex:none; font-size:11.5px; color:var(--sub,#b9c2da); white-space:nowrap; }
+html body #bmMoodPlSetPop .w64-sel{ flex:1 1 auto; min-width:0; height:28px; padding:0 6px; border-radius:8px; border:1px solid rgba(var(--w,255,255,255),.20); background:rgba(var(--w,255,255,255),.08); color:var(--text,#eef1ff); font-size:11.5px; cursor:pointer; }
+html body #bmMoodPlSetPop .w64-chk{ display:flex; align-items:flex-start; gap:6px; cursor:pointer; padding:3px 4px; border-radius:8px; border:1px solid rgba(var(--w,255,255,255),.10); background:rgba(var(--w,255,255,255),.04); }
+html body #bmMoodPlSetPop .w64-chk:hover{ border-color:rgba(var(--pk,122,162,255),.56); background:rgba(var(--pk,122,162,255),.12); }
+html body #bmMoodPlSetPop .w64-chk input{ flex:none; margin:2px 0 0; accent-color:rgb(var(--pk,122,162,255)); }
+html body #bmMoodPlSetPop .w64-chk span{ flex:1 1 auto; min-width:0; font-size:11.5px; word-break:break-word; }
+html body #bmMoodPlSetPop .w64-note{ font-size:10.5px; color:var(--sub,#9aa4bf); line-height:1.5; word-break:break-word; }
+body[data-lum="light"] #bmMoodPlRail .w64-gear{ border-color:rgba(20,30,60,.22); background:rgba(20,30,60,.05); color:#141a2c; }
+body[data-lum="light"] #bmMoodPlSetPop .w64-sel, body[data-lum="light"] #bmMoodPlSetPop .w64-pop-x{ border-color:rgba(20,30,60,.20); background:rgba(20,30,60,.05); color:#141a2c; }
+body[data-lum="light"] #bmMoodPlSetPop .w64-chk{ border-color:rgba(20,30,60,.12); background:rgba(20,30,60,.035); }
+body[data-lum="light"] #bmMoodPlSetPop .w64-k, body[data-lum="light"] #bmMoodPlSetPop .w64-note{ color:#4a5570; }

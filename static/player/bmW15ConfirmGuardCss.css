@@ -1,0 +1,7 @@
+
+html body #lyricFoot #w15aUndoConfirm{display:none; align-items:center; gap:3px}
+html body #lyricFoot #w15aUndoConfirm.show{display:inline-flex}
+html body #lyricFoot #lfcConfirm.w15a-armed{
+  background:rgba(255,170,70,.26)!important; border-color:rgba(255,190,90,.8)!important; color:#ffe6b8!important;
+}
+html body #w15aUndoConfirm .w15a-undo-ic{font-size:12px; line-height:1}

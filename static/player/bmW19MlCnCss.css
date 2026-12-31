@@ -1,0 +1,55 @@
+
+/* =========================================================================
+ * Wave19/W20 · 语种自动适配多语言 + 多语言配置补齐（只追加样式，不改既有规则）
+ * W20 更正：中文歌不再自动关闭拼音/注音 —— 自动逻辑对中文歌仅关闭「多余外文译文」，
+ *          注音保持用户设置（有拼音数据时默认开启，手动关/开可持久化且不被自动覆盖）。
+ * 1) 语种自动适配配置区（自动/手动状态可视、可一键恢复自动、补齐对照语种入口）；
+ * 2) 关闭态兜底：body.bm-ml-phon-off / bm-ml-tr-off 时首页/全屏/KTV2/背景/K歌的
+ *    注音与译文残留行一律隐藏，避免半开/错位/残留；
+ * 3) 不新增 rAF/动画循环；不改动既有 W5 样式规则。
+ * ========================================================================= */
+html body .bm-mlcn-box{
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+  margin-top:7px; padding-top:7px;
+  border-top:1px dashed rgba(140,175,235,.22);
+}
+html body .bm-mlcn-box .bm-w5-ml-chip{ min-height:24px; height:24px; padding:0 9px; font-size:11px; border-radius:7px; }
+html body .bm-mlcn-box .bm-w5-ml-chip.bm-mlcn-auto-chip[data-mlcn-auto="1"]{
+  background:rgba(35,173,229,.28); border-color:rgba(126,231,255,.78); color:#eafcff;
+  box-shadow:0 0 0 1px rgba(126,231,255,.20);
+}
+html body .bm-mlcn-state{
+  display:inline-flex; align-items:center; min-height:22px; padding:1px 8px;
+  border-radius:999px; font-size:11px; font-weight:700; line-height:1.35;
+  color:#bfe8ff; background:rgba(94,242,255,.10); border:1px solid rgba(94,242,255,.28);
+  white-space:normal; word-break:break-word;
+}
+html body .bm-mlcn-state[data-mlcn-mode="manual"],
+html body .bm-mlcn-state[data-mlcn-mode="mixed"]{
+  color:#ffe2a8; background:rgba(255,196,107,.12); border-color:rgba(255,196,107,.42);
+}
+html body .bm-mlcn-inline{ margin-left:6px; font-size:10.5px; vertical-align:middle; }
+html body .bm-w5-ml-langrow.bm-mlcn-langrow{ display:flex; align-items:center; gap:6px; margin:2px 0 4px; font-size:11px; color:#8ea5cc; }
+html body .bm-w5-ml-langrow.bm-mlcn-langrow > span{ flex:none; }
+html body .bm-w5-ml-langrow.bm-mlcn-langrow select{
+  flex:1 1 auto; min-width:0; height:24px; border-radius:7px;
+  background:rgba(9,14,26,.86); color:#eef4ff; border:1px solid rgba(140,175,235,.28); font-size:11px;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig #bmW5MlSec .bm-mlcn-box{ margin-top:5px !important; padding-top:5px !important; gap:4px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig #bmW5MlSec .bm-mlcn-box .bm-w5-ml-chip{ height:21px !important; min-height:21px !important; padding:0 7px !important; font-size:10px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig #bmW5MlSec .bm-mlcn-state{ font-size:9.8px !important; min-height:20px !important; }
+
+/* 关闭态兜底：只有 W5 依据偏好写入 body 标记为关时才隐藏（默认全开态不受影响） */
+html body.bm-ml-phon-off #lyricList .lyric-line .uni-phon,
+html body.bm-ml-phon-off #lyricList .lyric-line .bm-tr-phon-line,
+html body.bm-ml-phon-off #fxStageCurPhon,
+html body.bm-ml-phon-off #fxStageNextPhon,
+html body.bm-ml-phon-off #bgLyrCurPhon,
+html body.bm-ml-phon-off #ktvPhon,
+html body.bm-ml-phon-off #ktvLayer .ktv-phon-line{ display:none !important; }
+html body.bm-ml-tr-off #lyricList .lyric-line .bm-lrc-tr,
+html body.bm-ml-tr-off #fxStageCurTr,
+html body.bm-ml-tr-off #fxStageNextTr,
+html body.bm-ml-tr-off #bgLyrCurTr,
+html body.bm-ml-tr-off #bmW5KtvTr,
+html body.bm-ml-tr-off #ktvLayer .bm-w5-ktv-tr{ display:none !important; }

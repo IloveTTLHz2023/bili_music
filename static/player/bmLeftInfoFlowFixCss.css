@@ -1,0 +1,53 @@
+
+/* 左列信息区恢复纵向 Flex 自然流：彻底消除 grid-row 固定行号冲突导致的互相叠压与中间空块（不影响纯净态） */
+@media (min-width:821px){
+  html body #stage > .now-card:not(.pm-pure-mode){
+    display:grid !important;
+    grid-template-columns:clamp(272px, 24vw, 334px) minmax(0, 1fr) !important;
+    grid-template-rows:auto minmax(0, 1fr) !important;
+    column-gap:22px !important; row-gap:10px !important;
+    align-items:start !important;
+  }
+  html body #stage > .now-card:not(.pm-pure-mode) #coverStage.cover-stage{
+    grid-column:1 !important; grid-row:1 !important;
+    width:100% !important; max-width:236px !important; justify-self:center !important; align-self:center !important; margin:0 auto !important;
+  }
+  html body #stage > .now-card:not(.pm-pure-mode) .now-info.now-info{
+    display:flex !important; flex-direction:column !important;
+    grid-column:1 !important; grid-row:2 !important;
+    gap:6px !important; min-width:0 !important; width:100% !important; align-items:flex-start !important;
+  }
+  html body #stage > .now-card:not(.pm-pure-mode) .now-info > *{
+    margin-top:0 !important; margin-bottom:0 !important; max-width:100% !important;
+  }
+  html body #stage > .now-card:not(.pm-pure-mode) .now-info .now-actions.now-actions{
+    margin-top:8px !important; flex-wrap:wrap !important; gap:6px !important; display:flex !important; align-items:center !important;
+  }
+  html body #stage > .now-card:not(.pm-pure-mode) .now-info .chips{ flex-wrap:wrap !important; }
+  html body #stage > .now-card:not(.pm-pure-mode) #lyricBox.lyric-box{
+    grid-column:2 !important; grid-row:1 / span 2 !important; align-self:stretch !important;
+    margin:0 !important; min-height:300px !important;
+  }
+  html body #stage > .now-card:not(.pm-pure-mode) #nowTitle{ width:100% !important; }
+}
+
+/* 4 个三连按钮收紧一点，在 272px 左列内单行放下不折行 */
+html body #stage .now-card #biliOpsBar#biliOpsBar#biliOpsBar{
+  gap:5px !important; flex-wrap:nowrap !important; width:auto !important; max-width:100% !important;
+}
+html body #stage .now-card #biliOpsBar .bo-btn,
+html body #stage .now-card #biliOpsBar #boTriple{
+  padding:0 6px !important; gap:3px !important; height:26px !important; min-height:26px !important; max-height:26px !important;
+  font-size:11px !important; border-radius:7px !important; flex:0 1 auto !important;
+}
+html body #stage .now-card #biliOpsBar .bo-btn span,
+html body #stage .now-card #biliOpsBar #boTriple span{ font-size:11px !important; }
+html body #stage .now-card #biliOpsBar .bo-btn .bo-ic{ width:12px !important; height:12px !important; }
+
+/* 底栏去掉左侧封面上重复的粉色数量圆标，只保留右侧歌单按钮上的角标 */
+#pbCoverPlBadge{ display:none !important; }
+html body #stage > .now-card.pm-pure-mode #pmLeftMetaBox{ display:none !important; }
+@media (min-width:821px){
+  html body #stage > .now-card:not(.pm-pure-mode){ height:auto !important; min-height:0 !important; }
+  html body #stage > .now-card:not(.pm-pure-mode) #pmLeftMetaBox > *{ align-self:flex-start !important; margin-left:0 !important; margin-right:0 !important; }
+}

@@ -1,0 +1,111 @@
+
+/* ===== W45 draft_ui_fix（独立追加样式；幂等；不改既有块） ===== */
+
+/* [1] 首页长歌名跑马灯：仅 JS 判定溢出后加 .bm45-mq-on；轨道左右各留 14px 安全边距，两端渐变消隐 */
+html body #nowTitle.bm45-mq-on{
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%) !important;
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%) !important;
+  -webkit-mask-repeat: no-repeat !important; mask-repeat: no-repeat !important;
+  -webkit-mask-size: 100% 100% !important; mask-size: 100% 100% !important;
+}
+html body #nowTitle.bm45-mq-on > .bm45-mq-track{
+  display: inline-block !important;
+  white-space: nowrap !important;
+  font: inherit !important;
+  letter-spacing: inherit !important;
+  line-height: inherit !important;
+  color: inherit !important;
+  text-align: left !important;
+  padding: 0 14px !important;
+  will-change: transform;
+  transform: translate3d(0,0,0);
+  vertical-align: top;
+}
+@media (prefers-reduced-motion: reduce){
+  html body #nowTitle.bm45-mq-on{ -webkit-mask-image: none !important; mask-image: none !important; }
+}
+
+/* [3] 首页歌词列表：边缘渐隐（W60：固定 12%/88% 百分比改为随字号 --lyr-scale 自适应的像素渐变，
+       高字号时不会把当前句吃掉；cursor 反色模式仍禁用，避免 mask 隔离组破坏 difference 叠色） */
+html body:not([data-font-ink="cursor"]) #lyricList.lyric-list{
+  --bm-lyr-fade: calc(30px * var(--lyr-scale, 1));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-fade, 30px), #000 calc(100% - var(--bm-lyr-fade, 30px)), transparent 100%) !important;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--bm-lyr-fade, 30px), #000 calc(100% - var(--bm-lyr-fade, 30px)), transparent 100%) !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-repeat: no-repeat !important;
+  -webkit-mask-size: 100% 100% !important;
+  mask-size: 100% 100% !important;
+}
+
+/* [2] 歌词卡片底部工具条：桌面常用宽度（≥821px）强制单行 + 紧凑按钮；≤820px 保留换行可用 */
+html body #lyricFoot#lyricFoot.lyric-foot{
+  gap: 3px !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+}
+html body #lyricFoot#lyricFoot .lf-grp{
+  gap: 2px !important;
+  min-width: 0 !important;
+  flex-wrap: nowrap !important;
+}
+html body #lyricFoot#lyricFoot .lf-grp-src{ flex: 0 1 auto !important; padding-right: 4px !important; }
+html body #lyricFoot#lyricFoot .lf-grp-look{ flex: 0 1 auto !important; }
+html body #lyricFoot#lyricFoot .lf-grp-more{ flex: 0 0 auto !important; margin-left: auto !important; }
+html body #lyricFoot#lyricFoot .lf-grp > .lyric-mini{
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  line-height: 1.15 !important;
+  padding: 1px 6px !important;
+  font-size: 10.5px !important;
+  border-radius: 8px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  gap: 2px !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html body #lyricFoot#lyricFoot #bmBgmRhythmBtn#bmBgmRhythmBtn{
+  min-width: 0 !important; max-width: 74px !important;
+  height: 22px !important; min-height: 22px !important; max-height: 22px !important;
+  padding: 1px 6px !important; font-size: 10.5px !important; line-height: 1.15 !important;
+}
+html body #lyricFoot#lyricFoot #bmLyricConsoleBtn{
+  height: 22px !important; min-height: 22px !important; max-height: 22px !important;
+  padding: 1px 7px !important; font-size: 10.5px !important; line-height: 1.15 !important;
+}
+html body #lyricFoot#lyricFoot .lf-more-btn{
+  min-width: 22px !important;
+  height: 22px !important; min-height: 22px !important; max-height: 22px !important;
+  padding: 1px 6px !important; font-size: 12px !important; line-height: 1 !important;
+}
+@media (min-width: 821px){
+  html body #lyricFoot#lyricFoot.lyric-foot{
+    flex-wrap: nowrap !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 4px 6px 5px !important;
+    box-sizing: border-box !important;
+  }
+}
+@media (max-width: 820px){
+  html body #lyricFoot#lyricFoot.lyric-foot{ flex-wrap: wrap !important; }
+  html body #lyricFoot#lyricFoot .lf-grp{ flex-wrap: wrap !important; }
+}
+
+/* [1] S2 设置项「首页长歌名自动滚动」宿主行：仅迁入 .bmS2-slot 后显示，留在 body 时隐藏 */
+#bmW45TitleMqRow{
+  display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 10px !important;
+  width: 100% !important; box-sizing: border-box !important;
+  padding: 8px 10px !important; border-radius: 10px !important;
+  background: rgba(255,255,255,.04) !important; border: 1px solid rgba(255,255,255,.08) !important;
+}
+body > #bmW45TitleMqRow{ display: none !important; }
+#bmW45TitleMqRow .bm45-s2-tx{ min-width: 0 !important; flex: 1 1 auto !important; font-size: 12px !important; line-height: 1.45 !important; color: #eaf1ff !important; }
+#bmW45TitleMqRow .bm45-s2-tx b{ display: block !important; font-weight: 600 !important; }
+#bmW45TitleMqRow .bm45-s2-tx i{ display: block !important; font-style: normal !important; font-size: 10.5px !important; color: rgba(190,210,240,.72) !important; margin-top: 2px !important; }
+#bmW45TitleMqRow .bm45-s2-sw{ flex: 0 0 auto !important; display: inline-flex !important; align-items: center !important; gap: 6px !important; cursor: pointer !important; white-space: nowrap !important; font-size: 12px !important; color: #d7e3fa !important; }
+#bmW45TitleMqRow .bm45-s2-sw input{ width: 16px !important; height: 16px !important; margin: 0 !important; accent-color: #7ef5ff !important; cursor: pointer !important; }

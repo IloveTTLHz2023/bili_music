@@ -1,0 +1,93 @@
+
+/* 卡片左下功能按钮：严格 4×2 两行排布，统一深色细边胶囊与高对比文字，去掉杂色渐变 */
+@media (min-width:821px){
+  html body #stage#stage .now-card.now-card:not(.pm-pure-mode) .now-actions.now-actions,
+  html body #stage .now-card:not(.pm-pure-mode) #pmLeftMetaBox .now-actions.now-actions,
+  html body #stage .now-card:not(.pm-pure-mode) .now-info .now-actions.now-actions{
+    display:grid !important;
+    grid-template-columns:repeat(4, minmax(0, 1fr)) !important;
+    grid-auto-flow:row !important;
+    grid-auto-rows:32px !important;
+    gap:8px !important;
+    width:100% !important;
+    max-width:100% !important;
+    height:auto !important;
+    max-height:none !important;
+    margin:10px 0 0 0 !important;
+    padding:0 !important;
+    flex-wrap:nowrap !important;
+    align-items:stretch !important;
+    justify-items:stretch !important;
+    overflow:visible !important;
+  }
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > #btnBigPlay,
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > #btnAccomp{
+    display:none !important;
+  }
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button:not(.hidden):not(#btnBigPlay):not(#btnAccomp),
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > a:not(.hidden){
+    grid-column:span 1 !important;
+    grid-row:auto !important;
+    order:0 !important;
+    position:static !important;
+    transform:none !important;
+    box-sizing:border-box !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    height:32px !important;
+    min-height:32px !important;
+    max-height:32px !important;
+    padding:0 4px !important;
+    margin:0 !important;
+    border-radius:10px !important;
+    background:rgba(28,36,54,.95) !important;
+    background-image:none !important;
+    border:1px solid rgba(148,170,210,.25) !important;
+    box-shadow:none !important;
+    color:#e8eefb !important;
+    font-size:12px !important;
+    font-weight:600 !important;
+    line-height:1 !important;
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:4px !important;
+    white-space:nowrap !important;
+    overflow:hidden !important;
+    text-decoration:none !important;
+    text-shadow:none !important;
+  }
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button:hover,
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > a:hover{
+    background:rgba(42,53,79,.98) !important;
+    background-image:none !important;
+    border-color:rgba(148,170,210,.45) !important;
+    color:#ffffff !important;
+  }
+  /* 开启态仅给一圈柔和细边提示，不再使用突兀的粉/青/棕渐变 */
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button.on,
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button.active{
+    background:rgba(24,48,72,.95) !important;
+    background-image:none !important;
+    border-color:rgba(35,173,229,.55) !important;
+    color:#e6f7ff !important;
+  }
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button > svg.ic,
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > a > svg.ic{
+    width:13px !important;
+    height:13px !important;
+    flex:none !important;
+    color:#b7c8ea !important;
+    stroke:currentColor !important;
+  }
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > button > span,
+  html body #stage .now-card:not(.pm-pure-mode) .now-actions.now-actions > a > span{
+    color:inherit !important;
+    font-size:inherit !important;
+    font-weight:inherit !important;
+    opacity:1 !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+  }
+}

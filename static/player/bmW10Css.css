@@ -1,0 +1,487 @@
+
+/* ==========================================================================
+   1) 删除主界面顶部整条模式栏 #pmBar（视觉隐藏且零占位；DOM 保留供模式同步脚本继续读写）
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar.pm-bar.pm-bar{
+  display:block !important;
+  position:relative !important;
+  height:0 !important; min-height:0 !important; max-height:0 !important;
+  flex:0 0 0px !important; flex-basis:0px !important;
+  margin:0 !important; padding:0 !important; border:0 !important;
+  background:none !important; background-image:none !important;
+  box-shadow:none !important; outline:none !important;
+  overflow:hidden !important; opacity:1 !important;
+  pointer-events:none !important;
+  z-index:12 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar.pm-bar.pm-bar > .pm-left,
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar.pm-bar.pm-bar > .pm-right{
+  display:none !important; visibility:hidden !important;
+  width:0 !important; height:0 !important; min-height:0 !important; max-height:0 !important;
+  overflow:hidden !important; margin:0 !important; padding:0 !important; border:0 !important;
+  pointer-events:none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar.pm-bar.pm-bar > .pm-left *,
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmBar.pm-bar.pm-bar > .pm-right *{ pointer-events:none !important; }
+
+/* ==========================================================================
+   2) 顶部右上角：统一设置入口 + 隐藏旧分散按钮 + 头像可见
+   ========================================================================== */
+html body .top-actions #btnLook,
+html body .top-actions #btnThemeBtn,
+html body .top-actions #btnFontBtn,
+html body .top-actions #btnSysBtn,
+html body .top-actions #btnMixer,
+html body .top-actions #btnTempoTop{
+  display:none !important;
+}
+html body .top-actions #bmW10SetBtn.btn-ghost{
+  appearance:none !important; -webkit-appearance:none !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:6px !important;
+  height:34px !important; min-height:34px !important; max-height:34px !important;
+  padding:0 14px !important; margin:0 !important; box-sizing:border-box !important;
+  border-radius:10px !important;
+  border:1px solid rgba(126,215,255,.46) !important;
+  background:linear-gradient(135deg, rgba(35,173,229,.26), rgba(98,102,241,.22)) !important;
+  color:#eef8ff !important; font-family:inherit !important; font-size:12.5px !important; font-weight:700 !important;
+  line-height:1 !important; white-space:nowrap !important; flex:none !important; cursor:pointer !important;
+  box-shadow:0 2px 12px rgba(0,0,0,.28) !important; text-shadow:none !important;
+  transition:background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease !important;
+}
+html body .top-actions #bmW10SetBtn.btn-ghost:hover,
+html body .top-actions #bmW10SetBtn.btn-ghost.on,
+html body .top-actions #bmW10SetBtn.btn-ghost[aria-expanded="true"]{
+  background:linear-gradient(135deg, rgba(35,173,229,.4), rgba(98,102,241,.34)) !important;
+  border-color:rgba(148,232,255,.85) !important; color:#fff !important;
+  box-shadow:0 0 16px rgba(94,242,255,.22), 0 2px 12px rgba(0,0,0,.3) !important;
+}
+html body .top-actions #bmW10SetBtn .ic{ width:15px !important; height:15px !important; display:block !important; flex:none !important; }
+html body .top-actions #bmW10SetBtn .btn-label{ display:inline !important; }
+
+/* 登录头像：真实头像为空/失败时显示首字母或默认头像（在 #btnHelp 内） */
+html body #btnHelp.bm10-has-avatar{ display:inline-flex !important; align-items:center !important; gap:7px !important; }
+html body #btnHelp.bm10-has-avatar #helpFace.help-face{
+  display:inline-block !important; visibility:visible !important; opacity:1 !important;
+  width:24px !important; height:24px !important; min-width:24px !important; max-width:24px !important;
+  min-height:24px !important; max-height:24px !important;
+  border-radius:50% !important; flex:none !important; object-fit:cover !important;
+  background:rgba(255,255,255,.12) !important;
+  border:1px solid rgba(126,215,255,.55) !important;
+  box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.32) !important;
+}
+html body #btnHelp.bm10-has-avatar #helpIcon{ display:none !important; }
+html body #btnHelp.bm10-has-avatar .btn-label{ display:inline !important; }
+
+/* ==========================================================================
+   3) 字幕自动生成隐藏开关（歌词卡内，鼠标移到歌词卡上才显现）
+   ========================================================================== */
+html body #bmW10SubHover{
+  position:absolute !important; top:8px !important; right:10px !important; z-index:36 !important;
+  appearance:none !important; -webkit-appearance:none !important;
+  display:inline-flex !important; align-items:center !important; gap:7px !important;
+  height:30px !important; padding:0 11px !important; margin:0 !important; box-sizing:border-box !important;
+  border-radius:999px !important;
+  border:1px solid rgba(94,242,255,.5) !important;
+  background:linear-gradient(135deg, rgba(13,21,36,.95), rgba(23,19,44,.95)) !important;
+  color:#eaf6ff !important; font-family:inherit !important; font-size:12px !important; font-weight:700 !important;
+  line-height:1 !important; cursor:pointer !important; white-space:nowrap !important;
+  box-shadow:0 8px 22px rgba(0,0,0,.45) !important; text-shadow:none !important;
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transform:translateY(-4px);
+  transition:opacity .2s ease, transform .2s ease, visibility .2s linear, border-color .2s ease, background .2s ease !important;
+}
+html body #lyricBox:hover #bmW10SubHover,
+html body #lyricBox.bm10-lc-hover #bmW10SubHover,
+html body #bmW10SubHover:focus-visible,
+html body #bmW10SubHover.bm10-force-show{
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important; transform:translateY(0) !important;
+}
+html body #bmW10SubHover:hover{ border-color:rgba(148,232,255,.9) !important; }
+html body #bmW10SubHover .w10-sh-dot{
+  width:8px !important; height:8px !important; border-radius:50% !important; flex:none !important;
+  background:#8a93a8 !important; transition:background .2s ease, box-shadow .2s ease !important;
+}
+html body #bmW10SubHover.on .w10-sh-dot{ background:#3be38b !important; box-shadow:0 0 8px #3be38b !important; }
+html body #bmW10SubHover .w10-sh-sw{
+  position:relative !important; display:inline-block !important; width:30px !important; height:16px !important; flex:none !important;
+  border-radius:999px !important; background:rgba(255,255,255,.14) !important; border:1px solid rgba(255,255,255,.22) !important;
+  box-sizing:border-box !important; transition:background .18s ease, border-color .18s ease !important;
+}
+html body #bmW10SubHover.on .w10-sh-sw{ background:rgba(59,227,139,.38) !important; border-color:rgba(59,227,139,.75) !important; }
+html body #bmW10SubHover .w10-sh-sw::after{
+  content:"" !important; position:absolute !important; top:1px !important; left:1px !important;
+  width:12px !important; height:12px !important; border-radius:50% !important; background:#fff !important;
+  transition:transform .18s ease !important;
+}
+html body #bmW10SubHover.on .w10-sh-sw::after{ transform:translateX(14px) !important; }
+
+/* ==========================================================================
+   4) 卡片右上角：布局隐藏小按钮（hover 角落 / 全屏钮才出现）
+   ========================================================================== */
+html body #bmW6Ctl #bmW10LayoutDock{
+  position:absolute !important; top:6px !important; right:44px !important;
+  height:36px !important; padding:0 2px !important; margin:0 !important; box-sizing:border-box !important;
+  display:flex !important; align-items:center !important; justify-content:flex-end !important; gap:4px !important;
+  z-index:29 !important; opacity:0 !important; pointer-events:none !important;
+  transition:opacity .18s ease !important;
+}
+html body #bmW6Ctl > #bmW9FsBtn:hover ~ #bmW10LayoutDock,
+html body #bmW6Ctl #bmW10LayoutDock.w10-show,
+html body #bmW6Ctl #bmW10LayoutDock:hover,
+html body #bmW6Ctl #bmW10LayoutDock:focus-within,
+html body.bm-w10-layout-open #bmW6Ctl #bmW10LayoutDock{
+  opacity:1 !important; pointer-events:auto !important;
+}
+html body #bmW6Ctl #bmW10LayoutBtn{
+  appearance:none !important; -webkit-appearance:none !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:2px !important;
+  width:30px !important; height:30px !important; min-width:30px !important; max-width:30px !important;
+  min-height:30px !important; max-height:30px !important; padding:0 !important; margin:0 !important;
+  border-radius:8px !important; border:1px solid rgba(160,190,240,.28) !important;
+  background:rgba(10,16,28,.66) !important; color:rgba(225,235,255,.86) !important;
+  font-family:inherit !important; font-size:12.5px !important; font-weight:700 !important; line-height:1 !important;
+  cursor:pointer !important; box-shadow:none !important; text-shadow:none !important; opacity:1 !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body #bmW6Ctl #bmW10LayoutBtn .w10-caret{ font-size:8px !important; opacity:.8 !important; }
+html body #bmW6Ctl #bmW10LayoutBtn:hover,
+html body #bmW6Ctl #bmW10LayoutBtn.on{ background:rgba(35,173,229,.34) !important; border-color:rgba(126,231,255,.78) !important; color:#fff !important; }
+/* 原 #bmW9LayoutPop 迁到角落 Dock 内：面板在按钮下方展开（不再沿用模式栏定位） */
+html body #bmW6Ctl #bmW10LayoutDock #bmW9LayoutPop{
+  position:absolute !important; right:0 !important; top:calc(100% + 6px) !important; bottom:auto !important; left:auto !important;
+  width:256px !important; display:none !important; flex-direction:column !important; gap:8px !important;
+  padding:10px 11px 11px !important; box-sizing:border-box !important;
+  border-radius:13px !important; border:1px solid rgba(126,215,255,.36) !important;
+  background:linear-gradient(135deg, rgba(15,21,38,.99), rgba(25,18,40,.99)) !important;
+  box-shadow:0 16px 44px rgba(0,0,0,.62) !important; color:#eaf3ff !important; z-index:99 !important; text-align:left !important;
+}
+html body #bmW6Ctl #bmW10LayoutDock #bmW9LayoutPop.on{ display:flex !important; }
+html body #bmW6Ctl #bmW10LayoutDock #bmW9LayoutPop .c9-pop-title{
+  font-size:11px !important; font-weight:700 !important; color:#9fe8ff !important; letter-spacing:.5px !important;
+}
+html body #bmW6Ctl #bmW10LayoutDock #bmW9LayoutPop .c9-pop-row{ display:flex !important; align-items:center !important; gap:6px !important; flex-wrap:wrap !important; }
+html body #bmW6Ctl #bmW10LayoutDock #bmW9LayoutPop .c9-showbtn,
+html body #bmW6Ctl #bmW10LayoutDock #bmW9LayoutPop .c9-btn{
+  appearance:none !important; -webkit-appearance:none !important; flex:1 1 0 !important; min-width:0 !important;
+  height:30px !important; padding:0 8px !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:8px !important; border:1px solid rgba(160,190,240,.22) !important;
+  background:rgba(255,255,255,.05) !important; color:rgba(215,230,255,.72) !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:600 !important; white-space:nowrap !important; cursor:pointer !important;
+}
+html body #bmW6Ctl #bmW10LayoutDock #bmW9LayoutPop .c9-showbtn:hover,
+html body #bmW6Ctl #bmW10LayoutDock #bmW9LayoutPop .c9-btn:hover{ background:rgba(94,242,255,.16) !important; color:#fff !important; border-color:rgba(94,242,255,.5) !important; }
+html body #bmW6Ctl #bmW10LayoutDock #bmW9LayoutPop .c9-showbtn.on{
+  background:rgba(35,173,229,.28) !important; border-color:rgba(35,173,229,.64) !important; color:#fff !important;
+}
+
+/* ==========================================================================
+   5) 右侧歌单队列：行更紧凑 + ♥/＋ 移到每行右下角 + 过长歌名省略/往返滚动
+      #psqList 用 zoom:0.8 等比缩小（JS 里 58px 的虚拟列表布局坐标完全不变，spacer/scrollTop/行高一致）
+   ========================================================================== */
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue #psqList#psqList{
+  zoom: 0.8 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row.psq-row{
+  display:grid !important;
+  grid-template-columns: 34px minmax(0, 1fr) !important;
+  grid-template-rows: auto auto auto !important;
+  grid-template-areas: "th t" "th meta" "th stats" !important;
+  column-gap: 8px !important; row-gap: 0px !important;
+  align-content: center !important; align-items: center !important;
+  flex: 0 0 56px !important; height: 56px !important; min-height: 56px !important; max-height: 56px !important;
+  margin: 0 0 2px 0 !important; padding: 3px 8px !important;
+  position: relative !important; box-sizing: border-box !important; overflow: hidden !important;
+  border-radius: 9px !important; background: rgba(255,255,255,.032) !important;
+  border: 1px solid rgba(255,255,255,.045) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row.psq-row.cur{
+  background: rgba(251,114,153,.15) !important; border-color: rgba(251,114,153,.42) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-idx{ display:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-th{
+  grid-area: th !important;
+  width: 34px !important; height: 34px !important; min-width: 34px !important; max-width: 34px !important;
+  min-height: 34px !important; max-height: 34px !important; flex: none !important;
+  border-radius: 7px !important; object-fit: cover !important; align-self: center !important; justify-self: center !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  background: #1b2438 !important; overflow: hidden !important; font-size: 14px !important; color: #8fa3cc !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-mid{ display: contents !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-t{
+  grid-area: t !important;
+  display: block !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important;
+  align-self: end !important; position: static !important;
+  color: #f0f5ff !important; font-size: 15px !important; font-weight: 600 !important; line-height: 1.16 !important;
+  height: auto !important; min-height: 0 !important; max-height: none !important;
+  margin: 0 !important; padding: 0 !important; text-align: left !important;
+  white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+  background: transparent !important; opacity: 1 !important; visibility: visible !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-meta{
+  grid-area: meta !important;
+  display: block !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important;
+  align-self: center !important; position: static !important;
+  color: #9fb0d4 !important; font-size: 12.5px !important; font-weight: 400 !important; line-height: 1.16 !important;
+  margin: 0 !important; padding: 0 !important; text-align: left !important;
+  white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+  background: transparent !important; height: auto !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-stats{
+  grid-area: stats !important;
+  display: inline-flex !important; align-items: center !important; justify-content: flex-start !important;
+  gap: 7px !important; width: auto !important; max-width: calc(100% - 48px) !important; min-width: 0 !important;
+  height: auto !important; min-height: 0 !important; max-height: none !important;
+  margin: 0 !important; padding: 0 !important; align-self: start !important; justify-self: start !important; position: static !important;
+  overflow: hidden !important; white-space: nowrap !important; line-height: 1 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-st{
+  display: inline-flex !important; align-items: center !important; gap: 3px !important; flex: none !important;
+  font-size: 12px !important; line-height: 1 !important; height: auto !important; color: #a9bedf !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-ic,
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-ic svg{
+  width: 12px !important; height: 12px !important; min-width: 12px !important; max-width: 12px !important;
+  min-height: 12px !important; max-height: 12px !important; display: block !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-sv{ font-size: 12px !important; font-weight: 600 !important; line-height: 1 !important; }
+
+/* ♥ / ＋ 收到每行右下角：小尺寸横排、不占主信息列 */
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .bm9-actbar{
+  position: absolute !important; right: 5px !important; bottom: 3px !important; left: auto !important; top: auto !important;
+  display: inline-flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-end !important;
+  gap: 2px !important; margin: 0 !important; padding: 0 !important; z-index: 3 !important;
+  opacity: .58 !important; pointer-events: auto !important; visibility: visible !important;
+  transition: opacity .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row:hover .bm9-actbar,
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row.cur .bm9-actbar{
+  opacity: 1 !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .bm9-actbar .bm9-ab{
+  width: 20px !important; height: 20px !important; min-width: 20px !important; max-width: 20px !important;
+  min-height: 20px !important; max-height: 20px !important; padding: 0 !important; margin: 0 !important;
+  border-radius: 6px !important; font-size: 12.5px !important; font-weight: 700 !important; line-height: 1 !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  box-sizing: border-box !important; flex: none !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .bm9-actbar .bm9-ab.bm9-plus{ font-size: 13px !important; }
+
+/* 过长歌名：CSS 平滑左右往返（两端停顿、hover 暂停；短文本不加 .bm10-mq 不动） */
+@keyframes bm10MqPingPong{
+  0%, 10% { transform: translateX(0); }
+  90%, 100% { transform: translateX(var(--bm10-mq-shift, 0px)); }
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-t .bm10-mq-track{
+  display: inline-block !important; white-space: nowrap !important; vertical-align: top !important;
+  will-change: transform; transform: translateX(0);
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-t.bm10-mq .bm10-mq-track{
+  animation: bm10MqPingPong var(--bm10-mq-dur, 8s) ease-in-out infinite alternate !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage #pmStageQueue#pmStageQueue#pmStageQueue .psq-row .psq-t.bm10-mq:hover .bm10-mq-track{
+  animation-play-state: paused !important;
+}
+
+/* ==========================================================================
+   6) 底栏歌手名 / 歌名滚动（短文本不动；过长才 CSS 往返滚动；保留 bmTitleMarquee）
+   ========================================================================== */
+/* bmTitleMarquee 原本会先缩小字号硬塞（最低 13px）→ 取消：让 track 始终继承容器字号，过长直接走流动画 */
+html body #stage .now-card #nowTitle#nowTitle .pmt-track,
+html body .playerbar #pbTitle#pbTitle .pmt-track{
+  font-size: inherit !important;
+  display: inline-block !important; white-space: nowrap !important; will-change: transform;
+}
+html body .playerbar #pbArtist#pbArtist .bm10-mq-track{
+  display: inline-block !important; white-space: nowrap !important; will-change: transform; vertical-align: top !important;
+}
+html body .playerbar #pbArtist#pbArtist.bm10-mq .bm10-mq-track{
+  animation: bm10MqPingPong var(--bm10-mq-dur, 8s) ease-in-out infinite alternate !important;
+}
+html body .playerbar #pbArtist#pbArtist.bm10-mq:hover .bm10-mq-track{ animation-play-state: paused !important; }
+
+/* ==========================================================================
+   7) 右上角统一「设置中心」大面板
+   ========================================================================== */
+html body #bmW10SetMask{
+  position:fixed !important; inset:0 !important; z-index:1095 !important;
+  background:rgba(4,7,14,.5) !important;
+  -webkit-backdrop-filter:blur(3px) !important; backdrop-filter:blur(3px) !important;
+}
+html body #bmW10SetMask[hidden]{ display:none !important; }
+html body #bmW10SetPanel{
+  position:fixed !important; top:70px !important; right:14px !important; z-index:1100 !important;
+  width:min(940px, calc(100vw - 24px)) !important;
+  height:min(724px, calc(100vh - 88px)) !important;
+  display:flex !important; flex-direction:column !important;
+  overflow:hidden !important; box-sizing:border-box !important;
+  border-radius:16px !important; border:1px solid rgba(126,215,255,.36) !important;
+  background:linear-gradient(150deg, rgba(13,19,34,.985), rgba(22,17,38,.985)) !important;
+  box-shadow:0 26px 80px rgba(0,0,0,.66), 0 0 34px rgba(94,242,255,.08) !important;
+  color:#eaf3ff !important; font-family:'Segoe UI','Microsoft YaHei',sans-serif !important; text-align:left !important;
+}
+html body #bmW10SetPanel[hidden]{ display:none !important; }
+html body #bmW10SetPanel *{ box-sizing:border-box !important; }
+html body #bmW10SetPanel .w10-sp-head{
+  flex:none !important; display:flex !important; align-items:center !important; gap:10px !important;
+  padding:12px 14px 11px !important; border-bottom:1px solid rgba(255,255,255,.08) !important;
+  background:linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0)) !important;
+}
+html body #bmW10SetPanel .w10-sp-mark{
+  width:34px !important; height:34px !important; flex:none !important; border-radius:10px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border:1px solid rgba(126,215,255,.42) !important; color:#d9f6ff !important;
+  background:linear-gradient(135deg, rgba(35,173,229,.34), rgba(98,102,241,.3)) !important;
+}
+html body #bmW10SetPanel .w10-sp-mark .ic{ width:17px !important; height:17px !important; display:block !important; }
+html body #bmW10SetPanel .w10-sp-titles{ flex:1 1 auto !important; min-width:0 !important; }
+html body #bmW10SetPanel .w10-sp-title{ font-size:15px !important; font-weight:700 !important; color:#f4f9ff !important; line-height:1.25 !important; }
+html body #bmW10SetPanel .w10-sp-sub{ margin-top:2px !important; font-size:10.5px !important; color:#90a4c8 !important; line-height:1.4 !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+html body #bmW10SetPanel .w10-sp-headr{ flex:none !important; display:flex !important; align-items:center !important; gap:8px !important; position:relative !important; }
+html body #bmW10SetPanel .w10-hbtn{
+  appearance:none !important; -webkit-appearance:none !important;
+  height:28px !important; padding:0 10px !important; border-radius:8px !important; cursor:pointer !important;
+  border:1px solid rgba(160,190,240,.22) !important; background:rgba(255,255,255,.05) !important; color:#cfdcf3 !important;
+  font-family:inherit !important; font-size:11.5px !important; font-weight:600 !important; white-space:nowrap !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body #bmW10SetPanel .w10-hbtn:hover,
+html body #bmW10SetPanel .w10-hbtn.on{ background:rgba(94,242,255,.16) !important; border-color:rgba(94,242,255,.5) !important; color:#fff !important; }
+html body #bmW10SetPanel .w10-xbtn{
+  appearance:none !important; -webkit-appearance:none !important;
+  width:28px !important; height:28px !important; padding:0 !important; border-radius:8px !important; cursor:pointer !important;
+  border:1px solid rgba(255,255,255,.12) !important; background:rgba(255,255,255,.06) !important; color:#dce5ff !important;
+  font-family:inherit !important; font-size:17px !important; line-height:1 !important;
+}
+html body #bmW10SetPanel .w10-xbtn:hover{ background:rgba(255,95,110,.28) !important; border-color:rgba(255,120,140,.6) !important; color:#fff !important; }
+html body #bmW10SetPanel .w10-more-wrap{ position:relative !important; }
+html body #bmW10SetPanel .w10-more-pop{
+  position:absolute !important; top:calc(100% + 7px) !important; right:0 !important; z-index:8 !important;
+  width:262px !important; padding:6px !important; border-radius:12px !important;
+  display:flex !important; flex-direction:column !important; gap:3px !important;
+  border:1px solid rgba(126,215,255,.36) !important; background:rgba(14,20,36,.99) !important;
+  box-shadow:0 16px 44px rgba(0,0,0,.6) !important;
+}
+html body #bmW10SetPanel .w10-more-pop[hidden]{ display:none !important; }
+html body #bmW10SetPanel .w10-more-item{
+  appearance:none !important; -webkit-appearance:none !important; text-align:left !important;
+  display:flex !important; align-items:center !important; gap:6px !important;
+  height:32px !important; padding:0 10px !important; border-radius:8px !important; cursor:pointer !important;
+  border:1px solid transparent !important; background:transparent !important; color:#d7e3fb !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:600 !important; white-space:nowrap !important;
+}
+html body #bmW10SetPanel .w10-more-item:hover{ background:rgba(94,242,255,.16) !important; border-color:rgba(94,242,255,.36) !important; color:#fff !important; }
+html body #bmW10SetPanel .w10-sp-body{
+  flex:1 1 auto !important; min-height:0 !important; display:flex !important; overflow:hidden !important;
+}
+html body #bmW10SetPanel .w10-nav{
+  flex:none !important; width:178px !important; padding:10px 8px !important; overflow-y:auto !important;
+  display:flex !important; flex-direction:column !important; gap:3px !important;
+  border-right:1px solid rgba(255,255,255,.07) !important; background:rgba(0,0,0,.14) !important;
+}
+html body #bmW10SetPanel .w10-navb{
+  appearance:none !important; -webkit-appearance:none !important; text-align:left !important;
+  display:flex !important; flex-direction:column !important; align-items:flex-start !important; gap:1px !important;
+  padding:8px 9px !important; border-radius:9px !important; cursor:pointer !important;
+  border:1px solid transparent !important; background:transparent !important; color:#c9d7f1 !important;
+  font-family:inherit !important; line-height:1.25 !important; white-space:nowrap !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body #bmW10SetPanel .w10-navb i{ font-style:normal !important; font-size:12px !important; }
+html body #bmW10SetPanel .w10-navb span{ font-size:12.5px !important; font-weight:700 !important; }
+html body #bmW10SetPanel .w10-navb em{ font-style:normal !important; font-size:10px !important; color:#7f93b8 !important; }
+html body #bmW10SetPanel .w10-navb:hover{ background:rgba(255,255,255,.06) !important; color:#fff !important; }
+html body #bmW10SetPanel .w10-navb.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.26), rgba(98,102,241,.22)) !important;
+  border-color:rgba(126,215,255,.5) !important; color:#fff !important;
+}
+html body #bmW10SetPanel .w10-navb.on em{ color:#a8d8ee !important; }
+html body #bmW10SetPanel .w10-panes{
+  flex:1 1 auto !important; min-width:0 !important; min-height:0 !important; overflow-y:auto !important;
+  padding:12px 14px 16px !important; display:flex !important; flex-direction:column !important; gap:10px !important;
+}
+html body #bmW10SetPanel .w10-pane{ display:flex !important; flex-direction:column !important; gap:10px !important; }
+html body #bmW10SetPanel .w10-pane[hidden]{ display:none !important; }
+html body #bmW10SetPanel .w10-card{
+  border:1px solid rgba(255,255,255,.09) !important; border-radius:12px !important;
+  padding:11px 12px !important; background:rgba(255,255,255,.03) !important;
+}
+html body #bmW10SetPanel .w10-card-h{ display:flex !important; align-items:baseline !important; gap:8px !important; flex-wrap:wrap !important; margin-bottom:8px !important; }
+html body #bmW10SetPanel .w10-card-h b{ font-size:12.5px !important; color:#eef5ff !important; font-weight:700 !important; }
+html body #bmW10SetPanel .w10-card-h span{ font-size:11px !important; color:#93a6c8 !important; line-height:1.45 !important; }
+html body #bmW10SetPanel .w10-btns{ display:flex !important; flex-wrap:wrap !important; gap:7px !important; align-items:center !important; }
+html body #bmW10SetPanel .w10-btns + .w10-btns{ margin-top:7px !important; }
+html body #bmW10SetPanel .w10-btn{
+  appearance:none !important; -webkit-appearance:none !important;
+  height:32px !important; padding:0 13px !important; border-radius:9px !important; cursor:pointer !important;
+  border:1px solid rgba(140,175,235,.28) !important; background:rgba(255,255,255,.055) !important; color:#dbe7ff !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:600 !important; white-space:nowrap !important;
+  display:inline-flex !important; align-items:center !important; gap:5px !important;
+  transition:background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+html body #bmW10SetPanel .w10-btn:hover{ background:rgba(94,242,255,.16) !important; border-color:rgba(94,242,255,.5) !important; color:#fff !important; }
+html body #bmW10SetPanel .w10-btn.pri{
+  border-color:rgba(94,242,255,.52) !important;
+  background:linear-gradient(135deg, rgba(35,173,229,.28), rgba(98,102,241,.24)) !important; color:#fff !important;
+}
+html body #bmW10SetPanel .w10-showbtn{
+  appearance:none !important; -webkit-appearance:none !important;
+  flex:1 1 0 !important; min-width:104px !important; height:34px !important; padding:0 10px !important;
+  border-radius:9px !important; cursor:pointer !important;
+  border:1px solid rgba(160,190,240,.22) !important; background:rgba(255,255,255,.04) !important; color:rgba(215,230,255,.72) !important;
+  font-family:inherit !important; font-size:12px !important; font-weight:600 !important; white-space:nowrap !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important;
+}
+html body #bmW10SetPanel .w10-showbtn:hover{ background:rgba(94,242,255,.14) !important; color:#fff !important; border-color:rgba(94,242,255,.5) !important; }
+html body #bmW10SetPanel .w10-showbtn.on{
+  background:linear-gradient(135deg, rgba(35,173,229,.3), rgba(98,102,241,.26)) !important;
+  border-color:rgba(126,215,255,.62) !important; color:#fff !important;
+}
+html body #bmW10SetPanel .w10-hint{ margin:7px 0 0 !important; font-size:11px !important; line-height:1.55 !important; color:#8fa3c6 !important; }
+html body #bmW10SetPanel .w10-accname{ color:#bfe8ff !important; font-weight:700 !important; }
+
+/* 内嵌的统一设置面板（原模式与设置）：只去掉外层定位/背景，内部卡片沿用 W2/W9-H 原样式 */
+html body #bmW10SetPanel #bmW2UnifiedPanel{
+  display:flex !important; flex-direction:column !important; gap:8px !important;
+  position:static !important; width:100% !important; max-width:none !important; max-height:none !important;
+  overflow:visible !important; padding:0 !important; margin:0 !important;
+  background:none !important; border:none !important; box-shadow:none !important;
+  color:#eaf3ff !important; font-family:'Segoe UI','Microsoft YaHei',sans-serif !important;
+  text-align:left !important; z-index:auto !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
+html body #bmW10SetPanel #bmW2UnifiedPanel > .bm-w2-phead,
+html body #bmW10SetPanel #bmW2UnifiedPanel #bmW2PanelClose{ display:none !important; }
+html body #bmW10SetPanel #bmW2UnifiedPanel #bmW2KtvHost,
+html body #bmW10SetPanel #bmW2UnifiedPanel #bmW2AiHost{ display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:8px !important; }
+html body #bmW10SetPanel #bmW2UnifiedPanel #pmOpenUnifiedKaraBtn{ margin-left:0 !important; flex:none !important; }
+/* 监控台入口统一放「监控与系统」分类，内嵌统一面板里那条不再重复显示（DOM 保留，避免监控脚本重复建节点） */
+html body #bmW10SetPanel #bmW2UnifiedPanel .bm-mc-entry-sec{ display:none !important; }
+
+/* 内嵌的性能与硬件综合面板 #bmPhSec：补回被移出统一面板后丢失的卡片外观 */
+html body #bmW10SetPanel .w10-perfhost{ display:flex !important; flex-direction:column !important; gap:10px !important; }
+html body #bmW10SetPanel #bmPhSec{
+  display:block !important; box-sizing:border-box !important; width:100% !important; margin:0 !important;
+  border:1px solid rgba(126,215,255,.26) !important; border-radius:12px !important;
+  padding:10px 11px !important; background:rgba(255,255,255,.028) !important; color:#eaf3ff !important;
+}
+html body #bmW10SetPanel #bmPhSec > .bm-w2-sec-t{
+  display:flex !important; align-items:center !important; gap:6px !important;
+  font-size:12px !important; font-weight:700 !important; letter-spacing:.4px !important; color:#bff3ff !important; margin-bottom:8px !important;
+}
+html body #bmW10SetPanel #bmPhSec > .bm-w2-sec-b{ display:block !important; }
+html body #bmW10SetPanel .w10-pholder{
+  border:1px dashed rgba(126,215,255,.28) !important; border-radius:12px !important; padding:16px !important;
+  font-size:12px !important; color:#9fb4d8 !important; text-align:center !important;
+}
+
+@media (max-width:980px){
+  html body #bmW10SetPanel{ top:64px !important; right:8px !important; width:calc(100vw - 16px) !important; height:min(680px, calc(100vh - 78px)) !important; }
+  html body #bmW10SetPanel .w10-nav{ width:132px !important; }
+  html body #bmW10SetPanel .w10-navb em{ display:none !important; }
+  html body #bmW10SetPanel .w10-sp-sub{ display:none !important; }
+}
+@media (max-width:700px){
+  html body #bmW10SetPanel .w10-sp-body{ flex-direction:column !important; }
+  html body #bmW10SetPanel .w10-nav{ width:100% !important; flex-direction:row !important; overflow-x:auto !important; border-right:0 !important; border-bottom:1px solid rgba(255,255,255,.07) !important; }
+  html body #bmW10SetPanel .w10-navb{ flex:none !important; }
+}

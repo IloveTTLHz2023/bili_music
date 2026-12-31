@@ -1,0 +1,19 @@
+
+/* W63：桌面首页唱片卡 hover 过渡改由 W63 脚本把「旧视觉盒 → 新布局盒」写成 #coverStage 的合成层 transform：
+   translate3d(--bm63-dx,--bm63-dy,0) scale(--bm63-s)，transform-origin 50% 50%。
+   布局盒恒为终态（W60 不再逐帧改 --c9-cover/width，W61 不再逐帧写 top/left）→ 每帧只更新合成层 transform，
+   零布局、零重绘；视觉中心 = 布局中心 + (dx,dy)，视觉边长 = 布局边长 × s，与 W60/W61 原轨迹逐帧等价。
+   权重 = 31 个 ID（28×#stage + #bmW6Ctl×2 + #coverStage），压过：
+     · 63683 / 83295 / 117633（最高 24-ID）的 transform:none !important
+     · 72681 的 :hover{transform:scale(1.025)}（10-ID）
+     · W60 23-ID 的 width/transition 规则、W27 27-ID 的 width/translate/opacity transition 规则
+   只去掉 width/height/transform 的 CSS 过渡（避免布局盒再次逐帧过渡），保留 translate/opacity 过渡口径。 */
+@media (hover: hover) and (pointer: fine){
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl #coverStage.cover-stage{
+  transform: translate3d(var(--bm63-dx, 0px), var(--bm63-dy, 0px), 0) scale(var(--bm63-s, 1)) !important;
+  transform-origin: 50% 50% !important;
+  will-change: transform !important;
+  transition: translate var(--bm-dur-slow, 360ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)),
+              opacity var(--bm-dur-base, 240ms) var(--bm-ease, cubic-bezier(.22,.72,.24,1)) !important;
+}
+}

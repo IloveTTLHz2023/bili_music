@@ -1,0 +1,132 @@
+
+/* A) clean 模式：封面外延环绕律动/渐变动画画布不再被卡片 overflow 裁掉（原本只裁剩右/下半个环） */
+@media (min-width: 821px){
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card.bm-clean-on{
+    overflow: visible !important;
+  }
+  /* B) clean 模式展开态：封面右上「沉浸全屏」按钮 (.cs-full) 保持可见可用，不因封面缩小后指针位置变化而闪隐 */
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card.bm-clean-on.bm-w3-reveal #coverStage.cover-stage .cs-full,
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card.bm-clean-on.bm-clean-hover #coverStage.cover-stage .cs-full{
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  /* B2) 展开态提示胶囊让位（不拦截指针、不再抢 hover） */
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card.bm-clean-on.bm-w3-reveal #coverStage.cover-stage #bmW3HoverHint#bmW3HoverHint,
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card.bm-clean-on.bm-clean-hover #coverStage.cover-stage #bmW3HoverHint#bmW3HoverHint{
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+}
+
+/* ==========================================================================
+   W23-D) 卡片渐变特效（默认开启；html.bm-cg-card-on 由开关控制）
+   · 伪元素 z-index:-1 落在宿主自身层叠上下文内：位于卡片底色之上、所有正文/按钮/封面之下
+   · 不修改内联 background 与用户 cardBg 透明度语义：内联 background 由脚本同步转换为同透明度底色 + 情绪渐变 image
+   ========================================================================== */
+html.bm-cg-card-on body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card:not(.bm-w6-ws){
+  isolation: isolate !important;
+  background-color: rgba(20, 25, 40, calc(.88 * var(--bm-cg-a, 1))) !important;
+  background-image: linear-gradient(135deg, rgba(var(--pk), calc(.26 * var(--bm-cg-k, 1))) 0%, rgba(var(--pk), calc(.12 * var(--bm-cg-k, 1))) 30%, rgba(var(--bl), calc(.10 * var(--bm-cg-k, 1))) 68%, rgba(var(--bl), calc(.22 * var(--bm-cg-k, 1))) 100%) !important;
+}
+html.bm-cg-card-on body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card:not(.bm-w6-ws)::before{
+  content: "" !important; display: block !important; position: absolute !important;
+  left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; height: auto !important;
+  border-radius: inherit !important; z-index: -1 !important; pointer-events: none !important;
+  opacity: 1 !important; visibility: visible !important; filter: none !important; transform: none !important;
+  background: radial-gradient(360px 320px at 18% 18%, rgba(var(--pk), calc(.34 * var(--bm-cg-k, 1))), rgba(var(--pk), calc(.11 * var(--bm-cg-k, 1))) 46%, transparent 74%),
+              radial-gradient(460px 380px at 86% 12%, rgba(var(--bl), calc(.25 * var(--bm-cg-k, 1))), rgba(var(--bl), calc(.08 * var(--bm-cg-k, 1))) 48%, transparent 74%) !important;
+  transition: none !important;
+}
+html.bm-cg-card-on body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card:not(.bm-w6-ws)::after{
+  content: "" !important; display: block !important; position: absolute !important;
+  left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important;
+  border-radius: inherit !important; z-index: -1 !important; pointer-events: none !important;
+  visibility: visible !important; opacity: .75;
+  background: linear-gradient(120deg, rgba(var(--pk), calc(.16 * var(--bm-cg-k, 1))) 0%, rgba(var(--bl), calc(.11 * var(--bm-cg-k, 1))) 52%, rgba(var(--pk), calc(.14 * var(--bm-cg-k, 1))) 100%) !important;
+  animation: bmW23GlowBreath 7.5s ease-in-out infinite alternate !important;
+  transition: none !important;
+}
+
+/* 工作区 ws：外层 .now-card 也带情绪渐变 image（不覆盖 board 透明底色），可见封面卡 #bmW6Ctl 承载渐变与光晕 */
+html.bm-cg-card-on body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws{
+  background-image: linear-gradient(135deg, rgba(var(--pk), calc(.20 * var(--bm-cg-k, 1))) 0%, rgba(var(--bl), calc(.06 * var(--bm-cg-k, 1))) 50%, rgba(var(--bl), calc(.16 * var(--bm-cg-k, 1))) 100%) !important;
+}
+html.bm-cg-card-on body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl{
+  isolation: isolate !important;
+  background-image: linear-gradient(135deg, rgba(var(--pk), calc(.24 * var(--bm-cg-k, 1))) 0%, rgba(var(--pk), calc(.12 * var(--bm-cg-k, 1))) 30%, rgba(var(--bl), calc(.09 * var(--bm-cg-k, 1))) 68%, rgba(var(--bl), calc(.20 * var(--bm-cg-k, 1))) 100%) !important;
+}
+html.bm-cg-card-on body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::before{
+  content: "" !important; display: block !important; position: absolute !important;
+  left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; height: auto !important;
+  border-radius: inherit !important; z-index: -1 !important; pointer-events: none !important;
+  opacity: 1 !important; visibility: visible !important; filter: none !important; transform: none !important;
+  background: radial-gradient(340px 300px at 22% 20%, rgba(var(--pk), calc(.32 * var(--bm-cg-k, 1))), transparent 72%),
+              radial-gradient(420px 360px at 88% 12%, rgba(var(--bl), calc(.24 * var(--bm-cg-k, 1))), transparent 74%) !important;
+  transition: none !important;
+}
+html.bm-cg-card-on body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after{
+  content: "" !important; display: block !important; position: absolute !important;
+  left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important;
+  border-radius: inherit !important; z-index: -1 !important; pointer-events: none !important;
+  visibility: visible !important; opacity: .75;
+  background: linear-gradient(120deg, rgba(var(--pk), calc(.14 * var(--bm-cg-k, 1))) 0%, rgba(var(--bl), calc(.11 * var(--bm-cg-k, 1))) 55%, transparent 100%) !important;
+  animation: bmW23GlowBreath 7.5s ease-in-out infinite alternate !important;
+  transition: none !important;
+}
+@keyframes bmW23GlowBreath{ 0%{ opacity: .48; } 100%{ opacity: .96; } }
+
+/* 黑胶 / CD / 律动自带纹理伪元素始终恢复可见（不被 opacity:0 残留压掉，不改其原始 background 定义） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card #coverStage.cover-stage #coverWrap.cover-wrap.m-vinyl::before{ display:block !important; opacity: .9 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card #coverStage.cover-stage #coverWrap.cover-wrap.m-vinyl::after{ display:block !important; opacity: 1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card #coverStage.cover-stage #coverWrap.cover-wrap.m-cd::before{ display:block !important; opacity: 1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card #coverStage.cover-stage #coverWrap.cover-wrap.m-cd::after{ display:block !important; opacity: 1 !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card #coverStage.cover-stage #coverWrap.cover-wrap.m-pulse::before{ display:block !important; opacity: 1 !important; }
+
+/* W23-E) 封面渐变光效：#coverWrap 内专用子元素层（不占 ::before/::after，不挡点击；screen 只增亮不遮纹理） */
+html body #coverWrap.cover-wrap > #bmW23CoverSheen.bm-cg-sheen{
+  display: none !important; opacity: 0 !important; visibility: hidden !important;
+  position: absolute !important; pointer-events: none !important;
+}
+html.bm-cg-sheen-on body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap.cover-wrap.m-plain > #bmW23CoverSheen.bm-cg-sheen.bm-cg-sheen{
+  display: block !important; position: absolute !important;
+  left: -20% !important; top: -20% !important; width: 140% !important; height: 140% !important;
+  right: auto !important; bottom: auto !important; border-radius: 0 !important;
+  z-index: 4 !important; pointer-events: none !important; opacity: 1 !important; visibility: visible !important;
+  mix-blend-mode: screen !important; transform-origin: 50% 50% !important;
+  background-image: linear-gradient(125deg, rgba(var(--pk), .40) 0%, rgba(190,110,255,.24) 28%, rgba(255,255,255,0) 50%, rgba(var(--bl), .34) 78%, rgba(var(--pk), .30) 100%) !important;
+  animation: bmW23SheenFlow 9s ease-in-out infinite alternate !important;
+  transition: none !important;
+}
+html.bm-cg-sheen-on body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap.cover-wrap.m-pulse > #bmW23CoverSheen.bm-cg-sheen.bm-cg-sheen{
+  background-image: radial-gradient(circle, rgba(var(--pk), .28), rgba(var(--bl), .12) 55%, transparent 76%) !important;
+  opacity: .5 !important; animation: none !important; transform: none !important;
+}
+@keyframes bmW23SheenFlow{
+  0%{ transform: translate3d(-7%, -5%, 0) rotate(-4deg); }
+  100%{ transform: translate3d(7%, 5%, 0) rotate(4deg); }
+}
+
+/* 开关 UI 行内样式（随面板原生行布局展示） */
+.bm23-sw-lb{ display:inline-flex !important; align-items:center; gap:6px; cursor:pointer; user-select:none; font-weight:normal !important; }
+.bm23-sw-lb input[type="checkbox"]{ margin:0 !important; width:14px !important; height:14px !important; accent-color:#d56bf0; cursor:pointer; flex:none; }
+.bm23-rng{ accent-color:#d56bf0; max-width:150px; }
+
+/* 动效总开关 off / 精简 reduced / 省显卡性能档：关闭本片段流光与呼吸动画，静态渐变与光晕保留（置于末尾且更高特异性确保优先级） */
+html body.bm-mo-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card:not(.bm-w6-ws)::after,
+html body.bm-mo-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after,
+html body.bm-mo-reduced #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card:not(.bm-w6-ws)::after,
+html body.bm-mo-reduced #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after,
+html body.bm-ph-homefx-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card:not(.bm-w6-ws)::after,
+html body.bm-ph-homefx-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after,
+html body.bm-ph-anim-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card:not(.bm-w6-ws)::after,
+html body.bm-ph-anim-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after,
+html body[data-bm-motion="off"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage > .now-card.now-card:not(.bm-w6-ws)::after,
+html body[data-bm-motion="off"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after,
+html body.bm-mo-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap.cover-wrap > #bmW23CoverSheen.bm-cg-sheen.bm-cg-sheen,
+html body.bm-mo-reduced #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap.cover-wrap > #bmW23CoverSheen.bm-cg-sheen.bm-cg-sheen,
+html body.bm-ph-homefx-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap.cover-wrap > #bmW23CoverSheen.bm-cg-sheen.bm-cg-sheen,
+html body.bm-ph-anim-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap.cover-wrap > #bmW23CoverSheen.bm-cg-sheen.bm-cg-sheen,
+html body[data-bm-motion="off"] #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap.cover-wrap > #bmW23CoverSheen.bm-cg-sheen.bm-cg-sheen{
+  animation: none !important;
+  transform: none !important;
+}

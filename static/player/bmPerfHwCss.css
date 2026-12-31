@@ -1,0 +1,284 @@
+
+/* =========================================================================
+ * Wave9-H：统一「性能与硬件」综合面板（只做入口整合、自动档位与前端降载，
+ * 不删除任何用户数据，不改 /api/perf/guard 与既有降载逻辑）
+ *  - 隐藏旧的两块性能入口（#bmW2PerfHost 所在「电脑性能与解码」与 #bmW2PerfGuardSec），
+ *    把有效设置统一收进新建 #bmPhSec；旧 DOM/事件保留不删（W2 relocate、bmPerfGuard 继续工作）。
+ *  - 设置弹窗 #sysSetPop 里旧 #bmPgCardS / #perfHwCard 隐藏，换成一张摘要卡片 #bmPhSumCard（一键打开综合面板）。
+ *  - 前端降载类（仅在省电档 / 手动关闭对应项时加到 body，默认高性能档不加任何类）：
+ *      body.bm-ph-anim-off        暂停装饰动画（唱片/光环/Logo/脉冲）
+ *      body.bm-ph-homefx-off      隐藏首页封面变换 / 环绕频谱特效画布
+ *      body.bm-ph-stagefx-off     隐藏全屏舞台特效画布（保留封面/歌词/画面）
+ *      body.bm-ph-lyricanim-off   关闭歌词换句过渡动画
+ *      body.bm-ph-novideobg       隐藏首页动态视频背景层 #bgVideo
+ *      body.bm-ph-nostagevideo    隐藏全屏舞台背景视频层 #fxBgVideo
+ *  - 精选引导兜底（仅当 W9-B mod_kw_redo 不存在时启用，DOM/类统一 phsel- / ph 前缀）。
+ * ========================================================================= */
+
+/* ---------- 0) 旧性能入口隐藏（DOM 保留，不破坏原逻辑） ---------- */
+html body #bmW2UnifiedPanel > .bm-w2-sec[data-bmw2-sec="perf"],
+html body #bmW2UnifiedPanel > #bmW2PerfGuardSec{
+  display:none !important;
+}
+html body #sysSetPop #bmPgCardS,
+html body #sysSetPop #perfHwCard{
+  display:none !important;
+}
+
+/* ---------- 1) 前端降载类（默认档不生效） ---------- */
+html body.bm-ph-anim-off .cover-wrap,
+html body.bm-ph-anim-off .cover-wrap *,
+html body.bm-ph-anim-off .logo-ring,
+html body.bm-ph-anim-off .logo-core i,
+html body.bm-ph-anim-off .tv-ring,
+html body.bm-ph-anim-off .tv-screen i,
+html body.bm-ph-anim-off .brand-neon,
+html body.bm-ph-anim-off .badge.live .dot,
+html body.bm-ph-anim-off .rt-ref.spin svg{
+  animation-play-state:paused !important;
+}
+html body.bm-ph-anim-off #fxStage.w2-ring-spin #fxCanvas{ animation-play-state:paused !important; }
+
+html body.bm-ph-homefx-off #bgFx,
+html body.bm-ph-homefx-off #coverFx{ display:none !important; }
+
+html body.bm-ph-stagefx-off #fxStage #fxCanvas,
+html body.bm-ph-stagefx-off #fxStage #bmGlVizCanvas,
+html body.bm-ph-stagefx-off #fxStage #w2FxCanvas,
+html body.bm-ph-stagefx-off #fxStage #fxBgArtCanvas{ display:none !important; }
+
+html body.bm-ph-lyricanim-off #lyricList .lyric-line,
+html body.bm-ph-lyricanim-off #stage #lyricList .lyric-line,
+html body.bm-ph-lyricanim-off #fxStage #fxStageText,
+html body.bm-ph-lyricanim-off #fxStage #fxStageText *{
+  transition:none !important;
+  animation-duration:0s !important;
+}
+
+html body.bm-ph-novideobg #bgVideo{ display:none !important; }
+html body.bm-ph-nostagevideo #fxStage #fxBgVideo{ display:none !important; }
+
+/* ---------- 2) 综合面板本体 ---------- */
+html body #bmW2UnifiedPanel #bmPhSec{ border-color:rgba(126,215,255,.26); }
+html body #bmW2UnifiedPanel #bmPhSec > .bm-w2-sec-t{ color:#bff3ff; }
+html body #bmW2UnifiedPanel #bmPhSec > .bm-w2-sec-b{ display:block; }
+html body #bmW2UnifiedPanel #bmPhSec.bm-ph-hl{ box-shadow:0 0 0 1px rgba(94,242,255,.55), 0 0 22px rgba(94,242,255,.22); border-color:rgba(94,242,255,.62); }
+
+html body #bmPhSec .bm-ph-root{ display:flex; flex-direction:column; gap:8px; width:100%; box-sizing:border-box; }
+html body #bmPhSec, html body #bmPhSec *{ box-sizing:border-box; }
+html body #bmPhSec .bm-ph-card{
+  border:1px solid rgba(255,255,255,.085); border-radius:10px; padding:9px 10px;
+  background:rgba(255,255,255,.028); display:flex; flex-direction:column; gap:7px;
+}
+html body #bmPhSec .bm-ph-card.bm-ph-hw{ background:linear-gradient(135deg, rgba(35,173,229,.10), rgba(185,139,255,.08)); border-color:rgba(126,215,255,.28); }
+html body #bmPhSec .bm-ph-hw-top{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+html body #bmPhSec .bm-ph-badge{
+  display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px;
+  font-size:10.5px; font-weight:700; color:#cfefff; background:rgba(35,173,229,.16);
+  border:1px solid rgba(126,215,255,.36); white-space:nowrap;
+}
+html body #bmPhSec .bm-ph-badge.ok{ color:#a8f2d4; background:rgba(80,220,170,.14); border-color:rgba(90,225,175,.44); }
+html body #bmPhSec .bm-ph-badge.warn{ color:#ffd98a; background:rgba(245,184,61,.16); border-color:rgba(245,184,61,.5); }
+html body #bmPhSec .bm-ph-badge.hot{ color:#ffc2d3; background:rgba(251,114,153,.2); border-color:rgba(251,114,153,.55); }
+html body #bmPhSec .bm-ph-badge.off{ color:#a9b6cf; background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.2); }
+html body #bmPhSec .bm-ph-mini{
+  margin-left:auto; appearance:none; -webkit-appearance:none; height:24px; padding:0 9px; border-radius:8px;
+  border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.05); color:#cfe0fb;
+  font-family:inherit; font-size:10.5px; font-weight:600; cursor:pointer; white-space:nowrap;
+}
+html body #bmPhSec .bm-ph-mini:hover{ background:rgba(94,242,255,.16); border-color:rgba(94,242,255,.5); color:#fff; }
+html body #bmPhSec .bm-ph-hw-text{ font-size:11.5px; line-height:1.6; color:#dce9fb; word-break:break-word; }
+html body #bmPhSec .bm-ph-hw-text b{ color:#9fe8ff; font-weight:700; }
+html body #bmPhSec .bm-ph-hw-sub{ font-size:10.5px; line-height:1.5; color:#93a8ca; word-break:break-word; }
+html body #bmPhSec .bm-ph-hw-load{ font-size:11px; color:#b9c8e2; font-variant-numeric:tabular-nums; }
+
+html body #bmPhSec .bm-ph-row-title{ font-size:11.5px; font-weight:700; color:#cfeeff; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+html body #bmPhSec .bm-ph-tip{ font-size:10.5px; font-weight:400; color:#8fa2c2; }
+html body #bmPhSec .bm-ph-tiers{ display:flex; gap:5px; flex-wrap:wrap; }
+html body #bmPhSec .bm-ph-tier{
+  appearance:none; -webkit-appearance:none; height:28px; padding:0 11px; border-radius:8px; cursor:pointer;
+  border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.045); color:#c9d8ef;
+  font-family:inherit; font-size:11.5px; font-weight:600; white-space:nowrap;
+  transition:background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+html body #bmPhSec .bm-ph-tier:hover{ background:rgba(94,242,255,.14); color:#fff; border-color:rgba(94,242,255,.42); }
+html body #bmPhSec .bm-ph-tier.on{
+  color:#fff; background:linear-gradient(135deg, rgba(94,242,255,.26), rgba(185,139,255,.3));
+  border-color:rgba(94,242,255,.55); box-shadow:0 0 12px rgba(94,242,255,.16);
+}
+html body #bmPhSec .bm-ph-reason{ font-size:11px; line-height:1.55; color:#a9c0e0; }
+html body #bmPhSec .bm-ph-status{ font-size:11px; line-height:1.5; color:#8fe6c0; min-height:14px; word-break:break-word; }
+html body #bmPhSec .bm-ph-status.err{ color:#ff9ea6; }
+html body #bmPhSec .bm-ph-actions{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+html body #bmPhSec .bm-ph-btn{
+  appearance:none; -webkit-appearance:none; height:26px; padding:0 10px; border-radius:8px; cursor:pointer;
+  border:1px solid rgba(126,215,255,.34); background:rgba(35,173,229,.14); color:#d6f3ff;
+  font-family:inherit; font-size:11px; font-weight:600; white-space:nowrap;
+}
+html body #bmPhSec .bm-ph-btn:hover{ background:rgba(35,173,229,.26); border-color:rgba(126,231,255,.7); color:#fff; }
+html body #bmPhSec .bm-ph-btn:disabled{ opacity:.45; cursor:default; }
+html body #bmPhSec .bm-ph-custom{ font-size:10.5px; color:#ffd98a; margin-left:auto; }
+
+html body #bmPhSec .bm-ph-group{ border:1px solid rgba(255,255,255,.075); border-radius:10px; padding:8px 10px; background:rgba(255,255,255,.018); display:flex; flex-direction:column; gap:5px; }
+html body #bmPhSec .bm-ph-gt{ font-size:11px; font-weight:700; color:#9fe8ff; display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+html body #bmPhSec .bm-ph-gt .bm-ph-gtag{ font-size:9.5px; font-weight:600; padding:1px 6px; border-radius:999px; background:rgba(255,255,255,.07); color:#9fb0d0; border:1px solid rgba(255,255,255,.12); }
+html body #bmPhSec .bm-ph-grid{ display:grid; grid-template-columns:1fr 1fr; gap:4px 14px; }
+@media (max-width:620px){ html body #bmPhSec .bm-ph-grid{ grid-template-columns:1fr; } }
+html body #bmPhSec .bm-ph-item{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:26px;
+  padding:2px 0; font-size:11.5px; color:#dbe6f8; cursor:pointer;
+}
+html body #bmPhSec .bm-ph-item.bm-ph-wide{ grid-column:1 / -1; }
+html body #bmPhSec .bm-ph-l{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+html body #bmPhSec .bm-ph-l b{ font-size:11.5px; font-weight:600; color:#e6effc; }
+html body #bmPhSec .bm-ph-l em{ font-style:normal; font-size:10px; color:#8799b8; line-height:1.35; }
+html body #bmPhSec .bm-ph-cb{ flex:none; width:32px; height:17px; -webkit-appearance:none; appearance:none; border-radius:999px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); position:relative; cursor:pointer; transition:background-color .15s ease, border-color .15s ease; }
+html body #bmPhSec .bm-ph-cb::after{ content:''; position:absolute; top:1px; left:1px; width:13px; height:13px; border-radius:50%; background:#9fb0d0; transition:left .15s ease, background-color .15s ease; }
+html body #bmPhSec .bm-ph-cb:checked{ background:rgba(35,173,229,.55); border-color:rgba(126,231,255,.7); }
+html body #bmPhSec .bm-ph-cb:checked::after{ left:16px; background:#eafcff; }
+html body #bmPhSec .bm-ph-cb:disabled{ opacity:.4; cursor:default; }
+html body #bmPhSec .bm-ph-sel{
+  flex:none; max-width:150px; height:24px; padding:0 6px; border-radius:8px;
+  background:rgba(10,15,26,.85); border:1px solid rgba(255,255,255,.18); color:#eaf2ff;
+  font-family:inherit; font-size:11px; outline:none; cursor:pointer;
+}
+html body #bmPhSec .bm-ph-sel:focus{ border-color:rgba(94,242,255,.6); }
+html body #bmPhSec .bm-ph-sel:disabled{ opacity:.45; cursor:default; }
+html body #bmPhSec .bm-ph-range-wrap{ display:flex; align-items:center; gap:6px; flex:none; }
+html body #bmPhSec .bm-ph-range{ width:96px; accent-color:#23ade5; }
+html body #bmPhSec .bm-ph-val{ font-size:10.5px; font-weight:700; color:#9fe8ff; white-space:nowrap; font-variant-numeric:tabular-nums; }
+html body #bmPhSec .bm-ph-st{ font-size:10.5px; line-height:1.5; color:#8fa6c8; padding-top:2px; border-top:1px dashed rgba(255,255,255,.07); word-break:break-word; font-variant-numeric:tabular-nums; }
+html body #bmPhSec .bm-ph-subauto{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+html body #bmPhSec .bm-ph-subpill{ display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 10px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.05); color:#b9c8e2; }
+html body #bmPhSec .bm-ph-subpill.on{ color:#ffe09c; background:rgba(255,197,61,.16); border-color:rgba(255,205,100,.5); }
+
+/* 旧设置核对（可折叠） */
+html body #bmPhSec details.bm-ph-audit{ border:1px solid rgba(255,255,255,.075); border-radius:10px; padding:6px 10px; background:rgba(255,255,255,.015); }
+html body #bmPhSec details.bm-ph-audit > summary{ cursor:pointer; font-size:11px; font-weight:700; color:#b6c9e6; list-style:none; display:flex; align-items:center; gap:6px; }
+html body #bmPhSec details.bm-ph-audit > summary::-webkit-details-marker{ display:none; }
+html body #bmPhSec details.bm-ph-audit > summary::before{ content:'▸'; color:#7f93b5; }
+html body #bmPhSec details.bm-ph-audit[open] > summary::before{ content:'▾'; }
+html body #bmPhSec .bm-ph-audit-list{ display:flex; flex-direction:column; gap:4px; margin-top:7px; }
+html body #bmPhSec .bm-ph-audit-row{ display:flex; flex-direction:column; gap:1px; padding:4px 6px; border-radius:7px; background:rgba(255,255,255,.025); font-size:10.5px; line-height:1.45; }
+html body #bmPhSec .bm-ph-audit-row .ar-top{ display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+html body #bmPhSec .bm-ph-audit-row b{ color:#e2edfc; font-size:10.5px; font-weight:600; }
+html body #bmPhSec .bm-ph-audit-row .ar-tag{ padding:1px 6px; border-radius:999px; font-size:9.5px; font-weight:700; border:1px solid transparent; white-space:nowrap; }
+html body #bmPhSec .bm-ph-audit-row .ar-tag.ok{ color:#a8f2d4; background:rgba(80,220,170,.14); border-color:rgba(90,225,175,.4); }
+html body #bmPhSec .bm-ph-audit-row .ar-tag.info{ color:#bfe0ff; background:rgba(94,180,255,.12); border-color:rgba(126,200,255,.35); }
+html body #bmPhSec .bm-ph-audit-row .ar-tag.bad{ color:#ffd98a; background:rgba(245,184,61,.15); border-color:rgba(245,184,61,.48); }
+html body #bmPhSec .bm-ph-audit-row .ar-note{ color:#8fa2c2; }
+html body #bmPhSec .bm-ph-audit-foot{ margin-top:6px; font-size:10px; color:#7f93b5; line-height:1.5; }
+
+/* ---------- 3) 设置弹窗内的「性能与硬件」摘要卡片 ---------- */
+html body #sysSetPop #bmPhSumCard{
+  display:flex; flex-direction:column; gap:6px; margin:2px 0 10px; padding:10px 12px; border-radius:12px; text-align:left;
+  background:linear-gradient(135deg, rgba(24,36,62,.86), rgba(16,22,38,.86)); border:1px solid rgba(126,215,255,.28);
+  color:#e9f1ff; font-size:12px; line-height:1.45;
+}
+html body #sysSetPop #bmPhSumCard *{ box-sizing:border-box; }
+html body #sysSetPop #bmPhSumCard .bm-ph-sum-top{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+html body #sysSetPop #bmPhSumCard .bm-ph-sum-title{ font-size:12px; font-weight:700; color:#9fe8ff; flex:1; min-width:100px; }
+html body #sysSetPop #bmPhSumCard .bm-ph-sum-txt{ font-size:11px; color:#b9c8e2; line-height:1.55; word-break:break-word; }
+html body #sysSetPop #bmPhSumCard .bm-ph-sum-txt b{ color:#eaf6ff; }
+html body #sysSetPop #bmPhSumCard .bm-ph-badge{
+  display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px;
+  font-size:10.5px; font-weight:700; white-space:nowrap; color:#cfefff;
+  background:rgba(35,173,229,.16); border:1px solid rgba(126,215,255,.36);
+}
+html body #sysSetPop #bmPhSumCard .bm-ph-badge.ok{ color:#a8f2d4; background:rgba(80,220,170,.14); border-color:rgba(90,225,175,.44); }
+html body #sysSetPop #bmPhSumCard .bm-ph-badge.warn{ color:#ffd98a; background:rgba(245,184,61,.16); border-color:rgba(245,184,61,.5); }
+html body #sysSetPop #bmPhSumCard .bm-ph-badge.hot{ color:#ffc2d3; background:rgba(251,114,153,.2); border-color:rgba(251,114,153,.55); }
+html body #sysSetPop #bmPhSumCard .bm-ph-badge.off{ color:#a9b6cf; background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.2); }
+html body #sysSetPop #bmPhSumCard .bm-ph-btn{
+  height:28px; padding:0 12px; align-self:flex-start; border-radius:8px; cursor:pointer;
+  border:1px solid rgba(126,215,255,.34); background:rgba(35,173,229,.14); color:#d6f3ff;
+  font-family:inherit; font-size:11.5px; font-weight:600; white-space:nowrap;
+}
+html body #sysSetPop #bmPhSumCard .bm-ph-btn:hover{ background:rgba(35,173,229,.26); border-color:rgba(126,231,255,.7); color:#fff; }
+
+/* ---------- 4) 精选引导兜底（仅 W9-B mod_kw_redo 缺失时启用；phsel- / ph 前缀） ---------- */
+html body .sidebar #bmW2BuildDock#bmW2BuildDock.bm-ph-dock,
+html body #bmW2BuildDock.bm-ph-dock{ display:flex !important; align-items:center; gap:6px; flex-wrap:wrap; padding:0 2px 4px !important; margin-top:2px !important; box-sizing:border-box; }
+html body .sidebar #bmW2BuildDock#bmW2BuildDock.bm-ph-dock #pmBuildBtn.pm-build-btn,
+html body #bmW2BuildDock.bm-ph-dock #pmBuildBtn.pm-build-btn{
+  flex:1 1 auto; width:auto !important; min-width:0; height:27px !important; padding:0 8px !important;
+  border-radius:8px !important; display:inline-flex !important; align-items:center; justify-content:center; gap:4px;
+  font-size:11.5px !important; font-weight:600 !important; box-sizing:border-box;
+  background:rgba(255,255,255,.055) !important; border:1px solid rgba(255,255,255,.13) !important;
+  color:#cfdcf3 !important; box-shadow:none !important; opacity:.94; filter:none !important; transform:none !important;
+}
+html body .sidebar #bmW2BuildDock#bmW2BuildDock.bm-ph-dock #pmBuildBtn.pm-build-btn:hover,
+html body #bmW2BuildDock.bm-ph-dock #pmBuildBtn.pm-build-btn:hover{ background:rgba(94,242,255,.14) !important; border-color:rgba(94,242,255,.42) !important; color:#fff !important; }
+html body #bmW2BuildDock.bm-ph-dock .phsel-btn{
+  flex:none; height:26px; padding:0 8px; border-radius:8px; border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.035); color:#8fa3c8; font-family:inherit; font-size:11px; font-weight:600;
+  cursor:pointer; white-space:nowrap; line-height:24px;
+}
+html body #bmW2BuildDock.bm-ph-dock .phsel-btn:hover{ color:#dbe7ff; border-color:rgba(255,255,255,.24); background:rgba(255,255,255,.08); }
+html body.bm-ph-build-hidden .sidebar #bmW2BuildDock#bmW2BuildDock.bm-ph-dock,
+html body.bm-ph-build-hidden #bmW2BuildDock.bm-ph-dock{ justify-content:flex-end !important; padding-bottom:2px !important; }
+html body.bm-ph-build-hidden .sidebar #bmW2BuildDock#bmW2BuildDock.bm-ph-dock #pmBuildBtn.pm-build-btn,
+html body.bm-ph-build-hidden .sidebar #bmW2BuildDock#bmW2BuildDock.bm-ph-dock #phSelAddBtn,
+html body.bm-ph-build-hidden #bmW2BuildDock.bm-ph-dock #pmBuildBtn,
+html body.bm-ph-build-hidden #bmW2BuildDock.bm-ph-dock #phSelAddBtn{ display:none !important; }
+html body.bm-ph-build-hidden #bmW2BuildDock.bm-ph-dock #phBuildHideBtn{ height:22px; line-height:20px; font-size:10.5px; padding:0 7px; opacity:.78; }
+
+html body #phSelPop{
+  position:fixed; z-index:2147483300; width:min(292px, calc(100vw - 16px)); box-sizing:border-box;
+  padding:11px 12px 10px; border-radius:14px; display:none; flex-direction:column; gap:7px;
+  background:linear-gradient(160deg,#111a2c,#0d1322); border:1px solid rgba(94,242,255,.32);
+  box-shadow:0 20px 54px rgba(0,0,0,.62); color:#eaf1ff; font-size:12px; text-align:left;
+}
+html body #phSelPop.on{ display:flex; }
+html body #phSelPop .phsel-pop-t{ font-size:12px; font-weight:800; color:#fff; }
+html body #phSelPop label{ display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; color:#cfdaf0; }
+html body #phSelPop select, html body #phSelPop input[type="number"]{
+  height:26px; border-radius:8px; padding:0 6px; box-sizing:border-box;
+  background:rgba(10,15,26,.85); border:1px solid rgba(255,255,255,.18); color:#fff; font-size:12px; outline:none;
+}
+html body #phSelPop input[type="number"]{ width:64px; }
+html body #phSelPop .phsel-pop-acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:2px; }
+html body #phSelPop button{
+  height:28px; padding:0 11px; border-radius:9px; cursor:pointer; font-family:inherit; font-size:11.5px; font-weight:700;
+  border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.07); color:#e8f1ff;
+}
+html body #phSelPop button.primary{ background:linear-gradient(135deg,#fb7299,#ff9f76); border-color:transparent; color:#fff; }
+html body #phSelPop button:disabled{ opacity:.5; cursor:default; }
+html body #phSelPop .phsel-msg{ font-size:11px; line-height:1.45; color:#7ef0bc; min-height:14px; word-break:break-word; }
+html body #phSelPop .phsel-msg.err{ color:#ff9ea6; }
+
+html body #phBuildGuide{
+  position:fixed; inset:0; z-index:2800; display:none; align-items:center; justify-content:center;
+  background:rgba(4,7,14,.6); backdrop-filter:blur(5px);
+}
+html body #phBuildGuide.on{ display:flex; }
+html body #phBuildGuide .phsel-gcard{
+  position:relative; width:min(520px, 92vw); box-sizing:border-box; padding:20px 22px 16px; border-radius:18px;
+  background:linear-gradient(160deg,#111a2c,#0d1322); border:1px solid rgba(94,242,255,.32);
+  box-shadow:0 28px 80px rgba(0,0,0,.68), 0 0 0 1px rgba(251,114,153,.1); color:#eaf1ff; text-align:left;
+}
+html body #phBuildGuide .phsel-gtitle{ font-size:15.5px; font-weight:800; color:#fff; margin-bottom:10px; }
+html body #phBuildGuide .phsel-gbody p{ margin:0 0 8px; font-size:12.5px; line-height:1.65; color:#c6d4ee; }
+html body #phBuildGuide .phsel-gbody b{ color:#bfe8ff; }
+html body #phBuildGuide .phsel-gacts{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+html body #phBuildGuide .phsel-gacts button{
+  height:32px; padding:0 14px; border-radius:10px; cursor:pointer; font-family:inherit; font-size:12px; font-weight:700;
+  border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.08); color:#eef4ff;
+}
+html body #phBuildGuide .phsel-gacts button.primary{ background:linear-gradient(135deg,#fb7299,#ff9f76); border-color:transparent; color:#fff; }
+html body #phBuildGuide .phsel-gtip{ margin-top:10px; font-size:10.5px; color:#7f93b8; }
+html body #phBuildGuide .phsel-gx{
+  position:absolute; top:10px; right:12px; width:26px; height:26px; border-radius:8px; border:none; cursor:pointer;
+  background:rgba(255,255,255,.08); color:#dce5ff; font-size:16px; line-height:24px; padding:0;
+}
+html body #phBuildGuide .phsel-gx:hover{ background:rgba(255,255,255,.18); color:#fff; }
+
+/* W9-B 存在时：在扩展卡片标题旁提供一个「怎么用」帮助入口（不重复任何引导） */
+html body #kwxExtCard .phsel-help{
+  margin-left:auto; height:22px; padding:0 8px; border-radius:7px; cursor:pointer; font-family:inherit;
+  font-size:10.5px; font-weight:700; color:#bfe8ff; background:rgba(94,242,255,.10);
+  border:1px solid rgba(94,242,255,.3); white-space:nowrap;
+}
+html body #kwxExtCard .phsel-help:hover{ background:rgba(94,242,255,.22); color:#fff; }
+
+/* 省电档同样适配性能保护下的可读性（仅当综合面板主动关闭模糊时不做额外改动，保持 perf_guard 原逻辑） */

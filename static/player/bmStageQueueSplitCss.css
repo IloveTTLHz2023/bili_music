@@ -1,0 +1,28 @@
+
+/* 统一界面伸缩/缩放动画速率：全部使用同一时长与缓动曲线 */
+html body #stage.stage{ overflow:hidden !important; display:flex !important; flex-direction:column !important; padding-bottom:0 !important; }
+html body #stage > .now-card{ margin:0 auto 10px !important; transition:height var(--pm-ui-dur) var(--pm-ui-ease), max-height var(--pm-ui-dur) var(--pm-ui-ease), padding var(--pm-ui-dur) var(--pm-ui-ease), margin var(--pm-ui-dur) var(--pm-ui-ease), background var(--pm-ui-dur) var(--pm-ui-ease) !important; }
+html body #stage > .now-card.pm-pure-mode{ grid-template-rows:minmax(0, 1fr) !important; }
+html body #stage > .now-card.pm-pure-mode #lyricBox{ height:100% !important; max-height:100% !important; min-height:0 !important; overflow:hidden !important; }
+html body #stage > .now-card.pm-pure-mode #coverStage.cover-stage{ width:calc(min(25vw, 26vh) * var(--pm-scale, 1)) !important; transition:width var(--pm-ui-dur) var(--pm-ui-ease), transform var(--pm-ui-dur) var(--pm-ui-ease) !important; }
+html body #stage #lyricList .lyric-line{ transition:font-size var(--pm-ui-dur) var(--pm-ui-ease), color var(--pm-ui-dur) var(--pm-ui-ease) !important; }
+html body .layout{ background:rgba(11, 14, 23, .86) !important; }
+html body #stage#stage#stage #pmStageQueue{
+  display:flex !important; flex-direction:column !important; visibility:visible !important; opacity:1 !important;
+  width:100% !important; box-sizing:border-box !important; flex:none !important;
+  margin:0 !important; height:148px; min-height:0 !important; max-height:none !important; overflow:hidden !important;
+  border-radius:14px 14px 0 0 !important; border:1px solid rgba(130,170,235,.14) !important; border-bottom:none !important;
+  background:rgba(16, 21, 36, .96) !important;
+  transition:height var(--pm-ui-dur) var(--pm-ui-ease) !important;
+}
+html body #pmStageQueue .psq-head{ flex:none !important; height:38px !important; min-height:38px !important; padding:0 12px !important; gap:8px !important; }
+html body #pmStageQueue .psq-hbtn{ transition:background .26s ease, border-color .26s ease, color .26s ease !important; }
+html body #pmStageQueue .psq-list{ flex:1 1 auto !important; min-height:0 !important; overflow-y:auto !important; padding:3px 8px 4px !important; }
+html body #pmStageQueue .psq-row{ height:42px !important; padding:4px 8px !important; box-sizing:border-box !important; }
+html body #pmStageQueue .psq-th{ width:30px !important; height:30px !important; }
+html body #pmStageQueue.pm-sq-min #psqList{ display:none !important; }
+@media (max-width:820px){
+  html body #stage#stage#stage #pmStageQueue{ display:none !important; }
+}
+
+

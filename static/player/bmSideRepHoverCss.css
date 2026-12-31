@@ -1,0 +1,27 @@
+
+/* 侧栏「▶ 播放」按钮默认隐藏，鼠标移到行上才浮现（不占宽度、不挤歌名） */
+.bm-pl-wrap{ position:relative !important; display:block !important; margin:0 !important; }
+.bm-pl-wrap > .folder, .bm-pl-wrap > .mode-btn{ display:flex !important; width:100% !important; box-sizing:border-box !important; }
+.bm-pl-wrap > .bm-pl-rep,
+.rt-row > .bm-rt-rep{
+  position:absolute !important; top:50% !important; transform:translateY(-50%) !important;
+  right:6px !important; z-index:5 !important;
+  opacity:0 !important; pointer-events:none !important;
+  background:rgba(28,22,38,0.96) !important; color:#ffc4d8 !important;
+  border:1px solid rgba(251,114,153,0.55) !important;
+  box-shadow:-10px 0 10px 4px rgba(16,14,26,0.88), 0 2px 8px rgba(0,0,0,0.4) !important;
+  transition:opacity .15s ease !important;
+}
+.rt-row{ position:relative !important; }
+/* 情绪歌单行：放在 ☆/↻ 左侧盖住数量位置，不遮挡收藏和刷新按钮 */
+.rt-row > .bm-rt-rep{ right:60px !important; font-size:10.5px !important; padding:3px 7px !important; box-shadow:-8px 0 8px 3px rgba(16,14,26,0.88) !important; }
+.bm-pl-wrap:hover > .bm-pl-rep, .bm-pl-wrap:focus-within > .bm-pl-rep{ opacity:1 !important; pointer-events:auto !important; }
+.rt-row:hover > .bm-rt-rep{ opacity:1 !important; pointer-events:auto !important; }
+/* 悬停时把右侧数量藏一下，视觉更干净 */
+.bm-pl-wrap .fcount, .bm-pl-wrap .mode-btn > b, .rt-row .rt-cnt{ transition:opacity .15s ease; }
+.bm-pl-wrap:hover .fcount, .bm-pl-wrap:hover .mode-btn > b{ opacity:0 !important; }
+.rt-row:hover .rt-cnt{ opacity:0 !important; }
+@media (hover:none){
+  .bm-pl-wrap > .bm-pl-rep, .rt-row > .bm-rt-rep{ opacity:.92 !important; pointer-events:auto !important; }
+  .bm-pl-wrap .fcount, .bm-pl-wrap .mode-btn > b, .rt-row .rt-cnt{ opacity:0 !important; }
+}

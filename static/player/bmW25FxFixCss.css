@@ -1,0 +1,101 @@
+
+/* 动次打次激活期间：filter 与独立 scale 即时跟拍鼓点包络，不被 240ms 过渡拉平；退出激活（移除 bm21-beat-on）自动恢复原 transition */
+html.bm21-beat-on #coverWrap.cover-wrap,
+html.bm21-beat-on #fxCoverWrap.cover-wrap{
+  transition-property: width, opacity, border-radius, box-shadow !important;
+}
+
+/* 1) 去掉环绕/外延浮层/主环画布的所有渐变遮罩（含 .bm-w18-under-fade 默认 underOpacity=55 底部渐隐遮罩） */
+#fxCanvas, #bmW18FxOverlay, #coverFx{
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+}
+html body.bm-w18-under-fade #bmW18FxOverlay#bmW18FxOverlay,
+html body.bm-w18-under-fade #fxStage#fxStage#fxStage#fxStage#fxStage #fxCanvas#fxCanvas,
+html body.bm-w18-under-fade #coverStage#coverStage#coverStage #coverFx#coverFx{
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+}
+
+/* 2) 停掉 w2-ring-spin 对整张 #fxCanvas 的 360deg 旋转（旋转矩形位图切环根因）：
+     仅作用于 #fxCanvas 且挂在 w2-ring-spin 态，绝不触碰 #coverWrap 的 vinylspin 唱片自转 */
+html body #fxStage.w2-ring-spin #fxCanvas#fxCanvas#fxCanvas#fxCanvas#fxCanvas#fxCanvas{
+  animation: none !important;
+  animation-name: none !important;
+}
+/* 3) 去掉 #fxCanvas 上的 CSS transform/scale/translate/rotate 缩放与位移（W24 --w24-ring-k、W18 --bm-fx-k），
+     保持画布铺满 100% 舞台，由 drawStageFx 在画布逻辑坐标内同帧自适配封面中心与半径 */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage #fxCanvas#fxCanvas#fxCanvas{
+  position: absolute !important;
+  left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important;
+  width: 100% !important; height: 100% !important;
+  max-width: none !important; max-height: none !important;
+  min-width: 0 !important; min-height: 0 !important;
+  transform: none !important;
+  scale: 1 !important;
+  translate: none !important;
+  rotate: none !important;
+  transform-origin: 50% 50% !important;
+  pointer-events: none !important;
+}
+
+/* 4) CD / 黑胶唱片不被封面流光渐变染色：#bmW23CoverSheen 只在纯封面 .m-plain 内显示 */
+#coverWrap.m-vinyl > #bmW23CoverSheen, #coverWrap.m-cd > #bmW23CoverSheen, #coverWrap.m-pulse > #bmW23CoverSheen { display:none !important; }
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap#coverWrap.cover-wrap.m-vinyl > #bmW23CoverSheen#bmW23CoverSheen,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap#coverWrap.cover-wrap.m-cd > #bmW23CoverSheen#bmW23CoverSheen,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage #coverWrap#coverWrap.cover-wrap.m-pulse > #bmW23CoverSheen#bmW23CoverSheen{
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+/* 5) #coverStage 尺寸与过渡稳定：只过渡 width / opacity，移出 height / translate / transform 防椭圆与抖动。
+     说明：aspect-ratio 生效时必须用 height:auto，才能让高度随「过渡中的 width 中间值」每帧同步，全程严格正方形；
+     固定 height:calc(...) 若在过渡时不跟着 width 插值会让高度瞬间跳到终值而宽度还在过渡，反而拉出椭圆。
+     下方仍显式给出 width 同口径的 height:calc(...) 作为不支持 aspect-ratio 环境的最高优先级兜底。 */
+#coverStage.cover-stage{
+  aspect-ratio: 1/1 !important;
+  align-self: center !important;
+  justify-self: center !important;
+  height: auto !important;
+  transition: width var(--bm-dur-slow,360ms) var(--bm-ease) , opacity var(--bm-dur-base,240ms) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl #coverStage#coverStage#coverStage#coverStage.cover-stage{
+  width: calc(var(--c9-cover, 300px) * var(--bm-cv-scale, 1)) !important;
+  aspect-ratio: 1/1 !important;
+  align-self: center !important;
+  justify-self: center !important;
+  height: auto !important;
+  transform: none !important;
+  transition: width var(--bm-dur-slow,360ms) var(--bm-ease) , opacity var(--bm-dur-base,240ms) !important;
+}
+@supports not (aspect-ratio: 1/1){
+  html body #stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage{
+    height: calc(var(--c9-cover, 300px) * var(--bm-cv-scale, 1)) !important;
+  }
+}
+/* 动效关闭 / 性能降级优先：保持 transition:none 生效（置于更高特异性与更后位置） */
+html body.bm-mo-off #coverStage#coverStage.cover-stage,
+html body[data-bm-motion="off"] #coverStage#coverStage.cover-stage,
+html body.bm-ph-anim-off #coverStage#coverStage.cover-stage,
+html body.bm-perf-hot #coverStage#coverStage.cover-stage{
+  transition: none !important;
+}
+
+/* 6) 首页背景特效与外延浮层层级：低于 #app（z-index:5）与交互按钮/面板，不挡点击、不越到最顶层 */
+html body #bgFx#bgFx{
+  position: fixed !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
+}
+html body #bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay,
+html body.bm-w18-z-over #bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay,
+body.bm-w18-z-over #bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay#bmW18FxOverlay{
+  z-index: 2 !important;
+  pointer-events: none !important;
+  aspect-ratio: 1/1 !important;
+  height: auto !important;
+}
+html body #fxBgArtCanvas#fxBgArtCanvas, html body #coverFx#coverFx{
+  pointer-events: none !important;
+}

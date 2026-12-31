@@ -1,0 +1,153 @@
+
+/* ================= W2 模式栏精简 + 统一设置面板 + 队列贴合 ================= */
+/* 1) 模式栏 #pmBar 收窄为一条紧凑行：左侧「模式与设置」入口，右侧状态 + 可收起字幕自动生成开关 */
+html body #pmBar.pm-bar.pm-bar{
+  min-height:0 !important; padding:4px 10px !important; margin:0 0 8px 0 !important; gap:8px !important;
+  z-index:12 !important;
+}
+@media (min-width:821px){
+  html body #pmBar.pm-bar.pm-bar{ overflow:visible !important; }
+}
+html body #pmBar .pm-left{ gap:7px !important; }
+html body #pmBar .pm-right{ gap:8px !important; }
+
+/* 统一设置入口按钮（收纳原字幕自动生成分段、K歌键、AI 引擎、电脑性能与解码设置） */
+html body #pmBar #bmW2UnifiedToggle{
+  appearance:none; -webkit-appearance:none; display:inline-flex; align-items:center; gap:6px;
+  height:28px; padding:0 12px; border-radius:9px; cursor:pointer; white-space:nowrap; flex:none;
+  border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.06); color:#dbe7ff;
+  font-family:inherit; font-size:12px; font-weight:600; letter-spacing:.2px;
+  transition:background .2s ease, border-color .2s ease, color .2s ease;
+}
+html body #pmBar #bmW2UnifiedToggle:hover{ background:rgba(94,242,255,.16); border-color:rgba(94,242,255,.5); color:#fff; }
+html body #pmBar #bmW2UnifiedToggle.is-open{ background:rgba(94,242,255,.2); border-color:rgba(94,242,255,.62); color:#fff; }
+html body #pmBar #bmW2UnifiedToggle .bm-w2-ut-ic{ font-size:13px; line-height:1; }
+html body #pmBar #bmW2UnifiedToggle .bm-w2-caret{ font-size:10px; opacity:.8; transition:transform .2s ease; }
+html body #pmBar #bmW2UnifiedToggle.is-open .bm-w2-caret{ transform:rotate(180deg); }
+
+/* 首页显眼的「字幕自动生成」可收起开关（默认收起，不占整排高度） */
+html body #pmBar #bmW2SubSwitch{
+  appearance:none; -webkit-appearance:none; display:inline-flex; align-items:center; gap:7px;
+  height:28px; padding:0 12px; border-radius:999px; cursor:pointer; white-space:nowrap; flex:none;
+  border:1px solid rgba(94,242,255,.45);
+  background:linear-gradient(135deg, rgba(94,242,255,.16), rgba(251,114,153,.16));
+  color:#eaf6ff; font-family:inherit; font-size:12px; font-weight:700;
+  box-shadow:0 2px 12px rgba(0,0,0,.22);
+  transition:background .2s ease, border-color .2s ease, color .2s ease;
+}
+html body #pmBar #bmW2SubSwitch:hover{ border-color:rgba(94,242,255,.8); background:linear-gradient(135deg, rgba(94,242,255,.28), rgba(251,114,153,.28)); color:#fff; }
+html body #pmBar #bmW2SubSwitch .bm-w2-dot{
+  width:8px; height:8px; border-radius:50%; background:#8a93a8; flex:none;
+  transition:background .2s ease, box-shadow .2s ease;
+}
+html body #pmBar #bmW2SubSwitch.on{ border-color:rgba(59,227,139,.6); }
+html body #pmBar #bmW2SubSwitch.on .bm-w2-dot{ background:#3be38b; box-shadow:0 0 8px #3be38b; }
+html body #pmBar #bmW2SubSwitch .bm-w2-caret{ font-size:10px; opacity:.85; transition:transform .2s ease; }
+html body #pmBar #bmW2SubSwitch.is-open .bm-w2-caret{ transform:rotate(180deg); }
+html body #pmBar #bmW2SubSwitch .bm-w2-sub-txt{ line-height:1; }
+
+/* 收起/展开容器：包住原有 .pm-seg（字幕自动生成 关 / 开 两个真按钮，事件原样保留） */
+html body #pmBar #bmW2SubFold{ display:inline-flex; align-items:center; flex:none; }
+html body #pmBar #bmW2SubFold[hidden]{ display:none !important; }
+
+/* 2) 统一设置面板：字幕自动生成 / K歌 / AI 相关 / 电脑性能与解码 同一区域内 */
+html body #pmBar #bmW2UnifiedPanel{
+  position:absolute; left:0; top:calc(100% + 8px); width:min(640px, calc(100vw - 40px));
+  max-height:min(76vh, 680px); overflow-y:auto; overflow-x:hidden; box-sizing:border-box;
+  padding:11px 12px 12px; display:flex; flex-direction:column; gap:8px; z-index:90;
+  border-radius:14px; border:1px solid rgba(126,215,255,.36);
+  background:linear-gradient(135deg, rgba(15,21,38,.975), rgba(25,18,40,.975));
+  box-shadow:0 18px 48px rgba(0,0,0,.55), 0 0 26px rgba(94,242,255,.08);
+  backdrop-filter:blur(18px) saturate(1.2); -webkit-backdrop-filter:blur(18px) saturate(1.2);
+  color:#eaf3ff; font-family:'Segoe UI','Microsoft YaHei',sans-serif; text-align:left;
+}
+html body #pmBar #bmW2UnifiedPanel[hidden]{ display:none !important; }
+html body #bmW2UnifiedPanel .bm-w2-phead{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:0 2px 2px; }
+html body #bmW2UnifiedPanel .bm-w2-ptitle{ font-size:13px; font-weight:700; color:#f2f7ff; white-space:nowrap; }
+html body #bmW2UnifiedPanel .bm-w2-psub{ font-size:10.5px; color:#93a6c8; flex:1; min-width:120px; line-height:1.4; }
+html body #bmW2UnifiedPanel .bm-w2-pclose{
+  border:none; background:rgba(255,255,255,.08); color:#dce5ff; width:24px; height:24px; border-radius:7px;
+  cursor:pointer; font-size:15px; line-height:22px; padding:0; flex:none;
+}
+html body #bmW2UnifiedPanel .bm-w2-pclose:hover{ background:rgba(255,255,255,.18); color:#fff; }
+html body #bmW2UnifiedPanel .bm-w2-sec{
+  border:1px solid rgba(255,255,255,.085); border-radius:11px; padding:9px 11px;
+  background:rgba(255,255,255,.028); box-sizing:border-box;
+}
+html body #bmW2UnifiedPanel .bm-w2-sec-t{
+  font-size:11.5px; font-weight:700; letter-spacing:.6px; color:#9fe8ff; margin-bottom:7px;
+  display:flex; align-items:center; gap:5px;
+}
+html body #bmW2UnifiedPanel .bm-w2-sec-b{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+html body #bmW2UnifiedPanel .bm-w2-hint{ font-size:11px; color:#9fb0d0; line-height:1.45; flex:1; min-width:140px; }
+html body #bmW2UnifiedPanel .bm-w2-sub-mirror{
+  display:inline-flex; align-items:center; gap:4px; padding:3px; border-radius:10px;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08);
+}
+html body #bmW2UnifiedPanel .bm-w2-sub-mirror button{
+  appearance:none; -webkit-appearance:none; border:1px solid transparent; background:transparent; color:rgba(232,240,255,.82);
+  height:28px; line-height:26px; padding:0 12px; border-radius:8px; font-size:12px; font-weight:600;
+  cursor:pointer; white-space:nowrap; font-family:inherit; outline:none;
+  transition:background .18s ease, color .18s ease, border-color .18s ease;
+}
+html body #bmW2UnifiedPanel .bm-w2-sub-mirror button:hover{ background:rgba(255,255,255,.09); color:#fff; }
+html body #bmW2UnifiedPanel .bm-w2-sub-mirror button.on{
+  color:#fff; background:linear-gradient(135deg, rgba(94,242,255,.24), rgba(185,139,255,.28));
+  border-color:rgba(94,242,255,.46); box-shadow:0 0 14px rgba(94,242,255,.18);
+}
+html body #bmW2UnifiedPanel .bm-w2-linkbtn{
+  appearance:none; -webkit-appearance:none; height:30px; padding:0 12px; border-radius:9px; cursor:pointer;
+  border:1px solid rgba(185,139,255,.34); background:rgba(185,139,255,.12); color:#e2d4ff;
+  font-family:inherit; font-size:11.5px; font-weight:600; white-space:nowrap;
+}
+html body #bmW2UnifiedPanel .bm-w2-linkbtn:hover{ background:rgba(185,139,255,.24); color:#fff; }
+html body #bmW2UnifiedPanel .bm-w2-perfhost{ display:block; }
+
+/* 收纳进面板的原 K歌键（#pmOpenUnifiedKaraBtn）：沿用原皮肤，去掉模式栏左侧外边距 */
+html body #pmBar #bmW2UnifiedPanel #bmW2KtvHost{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+html body #pmBar #bmW2UnifiedPanel #pmOpenUnifiedKaraBtn{ margin-left:0 !important; flex:none !important; }
+html body #pmBar #bmW2UnifiedPanel #bmW2AiHost{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+
+/* 收纳进面板的原 AI 引擎按钮（#btnAiPacks） */
+html body #bmW2UnifiedPanel #btnAiPacks.btn-ghost{
+  height:30px !important; padding:0 12px !important; border-radius:9px !important; margin:0 !important;
+  display:inline-flex !important; align-items:center !important; gap:6px !important;
+  font-size:12px !important; font-weight:600 !important; white-space:nowrap;
+  background:rgba(94,242,255,.1) !important; border:1px solid rgba(94,242,255,.32) !important; color:#bdf4ff !important;
+  cursor:pointer !important;
+}
+html body #bmW2UnifiedPanel #btnAiPacks.btn-ghost:hover{ background:rgba(94,242,255,.2) !important; border-color:rgba(94,242,255,.6) !important; color:#fff !important; }
+html body #bmW2UnifiedPanel #btnAiPacks .aip-dot{ display:none !important; }
+
+/* 收纳进面板的原「硬件与性能自适应」卡片（#perfHwCard）：适配深色面板 */
+html body #bmW2UnifiedPanel #perfHwCard{
+  width:100% !important; max-width:100% !important; box-sizing:border-box !important; flex:none !important;
+  padding:10px 11px !important; border-radius:10px !important;
+  background:rgba(255,255,255,.035) !important; border:1px solid rgba(255,255,255,.1) !important;
+  color:#e8effc !important; display:flex !important; flex-direction:column; gap:7px;
+}
+html body #bmW2UnifiedPanel #perfHwCard .ss-head{ color:#dfe9ff !important; font-size:12px !important; }
+html body #bmW2UnifiedPanel #perfHwCard .ss-note{ color:#9fb0d0 !important; font-size:11px !important; }
+html body #bmW2UnifiedPanel #perfHwCard select{
+  background:rgba(255,255,255,.08) !important; color:#eaf2ff !important; border:1px solid rgba(255,255,255,.16) !important;
+  max-width:100%;
+}
+html body #bmW2UnifiedPanel #perfHwCard input[type="number"]{
+  background:rgba(255,255,255,.08) !important; color:#eaf2ff !important; border:1px solid rgba(255,255,255,.16) !important; padding:4px 5px !important;
+}
+html body #bmW2UnifiedPanel #perfHwCard .wp-btn{ font-size:11.5px !important; padding:6px 12px !important; }
+
+/* 3) 「一键精选生成」迁到左侧栏歌单/歌单推荐附近（推荐分类上方） */
+html body .sidebar #bmW2BuildDock{ display:flex !important; padding:0 0 8px !important; box-sizing:border-box; }
+html body .sidebar #bmW2BuildDock #pmBuildBtn.pm-build-btn{
+  width:100% !important; height:34px !important; padding:0 10px !important; border-radius:10px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important;
+  font-size:12.5px !important; font-weight:700 !important; box-sizing:border-box !important;
+}
+
+/* 4) 顶栏重复「倍速」按钮隐藏（底栏内联 #pbRateMod 已完整承担倍速/正倒放） */
+html body #btnTempoTop{ display:none !important; }
+
+/* 5) #pmStageQueue 默认与上方画面卡片板对板紧贴、底部贴齐底栏，完整显示 3 首 */
+html body #stage#stage > .now-card.now-card{ margin-bottom:0 !important; }
+html body #stage#stage #pmStageQueue#pmStageQueue.pm-sq-compact{ margin-top:0 !important; margin-bottom:0 !important; }

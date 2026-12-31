@@ -1,0 +1,28 @@
+
+/* Stage scene controller: minimal profiles hide KTV/stage-only controls, keep cover/lyrics/effects shared. */
+html[data-bm-stage-ui="minimal"] #fxsArtBar,
+html[data-bm-stage-ui="minimal"] #fxsDock,
+html[data-bm-stage-ui="minimal"] #fxsDrawer,
+html[data-bm-stage-ui="minimal"] #fxsLyrTools,
+html[data-bm-stage-ui="minimal"] #fxBlurPop,
+html[data-bm-stage-ui="minimal"] #fxsStageTip,
+html[data-bm-stage-ui="minimal"] #fxStage .fxs-hint,
+html[data-bm-stage-ui="minimal"] #fxStage .fxs-exit,
+html[data-bm-stage-ui="minimal"] #bmKtv24Root,
+html[data-bm-stage-ui="minimal"] #bmKtv24DockBar,
+html[data-bm-stage-ui="minimal"] #bmKtv24BarHot,
+html[data-bm-stage-ui="minimal"] #karaHardsubBar,
+html[data-bm-stage-ui="minimal"] #fxsArtBar .gs-btn{
+  display:none !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+}
+/* Desktop wallpaper page: no interactive controls at all. */
+html[data-bm-scene="desktop"] #fxStage,
+html[data-bm-scene="desktop"] #fxStage *{
+  pointer-events:none !important;
+}
+/* Screensaver: keep only its own exit hint badge; existing screensaver CSS remains authoritative. */
+html[data-bm-scene="screensaver"] #ssHintBadge{
+  pointer-events:none !important;
+}

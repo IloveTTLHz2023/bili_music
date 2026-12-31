@@ -1,0 +1,50 @@
+
+/* 独立「播放节奏」浮动模块永久不再单独弹出（倍速已集成进底栏内联控件） */
+html body #bmTempoBar{ display:none !important; }
+html body #btnQRev, html body #btnQRate{ display:none !important; }
+
+/* 底栏内联倍速模块：平时一个小胶囊，悬停就地展开简易调速条，速率与全局统一 0.26s */
+html body .playerbar .pb-center .pb-controls #pbRateMod{
+  position:static !important; flex:none !important; align-self:center !important; margin:0 0 0 4px !important;
+  display:inline-flex !important; align-items:center !important; height:34px !important; box-sizing:border-box !important;
+  max-width:68px !important; overflow:hidden !important; border-radius:999px !important;
+  background:rgba(255,255,255,.065) !important; border:1px solid rgba(255,255,255,.15) !important;
+  transition:max-width .26s cubic-bezier(.22,.8,.26,1), background .26s cubic-bezier(.22,.8,.26,1), border-color .26s cubic-bezier(.22,.8,.26,1) !important;
+}
+html body .playerbar .pb-center .pb-controls #pbRateMod.pm-open{
+  max-width:430px !important; background:rgba(22,30,50,.96) !important; border-color:rgba(126,215,255,.5) !important;
+}
+html body .playerbar .pb-center .pb-controls #pbRateMod.pm-active{ border-color:rgba(251,114,153,.42) !important; }
+html body .playerbar .pb-center .pb-controls #pbRateMod.pm-flash{ box-shadow:0 0 0 3px rgba(126,215,255,.28) !important; }
+html body #pbRateMod #pbRatePill{
+  height:32px !important; min-width:56px !important; width:auto !important; max-width:none !important;
+  padding:0 11px !important; border:none !important; border-radius:999px !important; background:transparent !important;
+  font-size:12px !important; font-weight:700 !important; color:#e3ecff !important; letter-spacing:.2px;
+  white-space:nowrap !important; flex:none !important; cursor:pointer !important; text-align:center !important;
+  font-variant-numeric:tabular-nums;
+}
+html body #pbRateMod.pm-active #pbRatePill{ color:#ff9ec4 !important; }
+html body #pbRateMod .prm-body{
+  display:flex !important; align-items:center !important; gap:6px !important; padding-right:9px !important;
+  white-space:nowrap !important; flex:none !important; opacity:0 !important; pointer-events:none !important;
+  transition:opacity .26s cubic-bezier(.22,.8,.26,1) !important;
+}
+html body #pbRateMod.pm-open .prm-body{ opacity:1 !important; pointer-events:auto !important; }
+html body #pbRateMod .prm-dir{
+  height:24px !important; padding:0 8px !important; border-radius:999px !important; font-size:11px !important; font-weight:600 !important;
+  background:rgba(255,255,255,.08) !important; color:#d7e4ff !important; border:1px solid rgba(255,255,255,.12) !important; cursor:pointer !important;
+}
+html body #pbRateMod .prm-dir.rev{ background:rgba(251,114,153,.24) !important; border-color:rgba(251,114,153,.55) !important; color:#ffd2e2 !important; }
+html body #pbRateMod .prm-chips{ display:inline-flex !important; align-items:center !important; gap:3px !important; }
+html body #pbRateMod .prm-chips button{
+  height:23px !important; min-width:28px !important; padding:0 5px !important; border-radius:7px !important;
+  font-size:10.5px !important; font-weight:600 !important; background:rgba(255,255,255,.06) !important; color:#cfd9f2 !important;
+  border:1px solid rgba(255,255,255,.1) !important; cursor:pointer !important; font-variant-numeric:tabular-nums;
+}
+html body #pbRateMod .prm-chips button.on{
+  background:rgba(35,173,229,.28) !important; border-color:rgba(126,231,255,.55) !important; color:#eafaff !important;
+}
+html body #pbRateMod #pbRateSlider{
+  width:84px !important; min-width:84px !important; height:4px !important; margin:0 2px 0 1px !important; flex:none !important;
+  accent-color:#fb7299 !important; cursor:pointer !important; position:static !important;
+}

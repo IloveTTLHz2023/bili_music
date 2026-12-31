@@ -1,0 +1,58 @@
+
+@media (min-width:821px){
+  html body #stage > .now-card:not(.pm-pure-mode){ grid-template-columns:clamp(330px, 27vw, 380px) minmax(0, 1fr) !important; }
+}
+html body #stage .now-card .now-actions.now-actions{
+  display:grid !important; grid-template-columns:repeat(6, minmax(0, 1fr)) !important;
+  grid-auto-flow:dense !important; gap:6px !important; width:100% !important;
+}
+html body #stage .now-card .now-actions > button,
+html body #stage .now-card .now-actions > a,
+html body #stage .now-card .now-actions #btnBigPlay,
+html body #stage .now-card .now-actions #btnKtv{
+  grid-column:span 1 !important; order:10;
+  display:inline-flex !important; flex-direction:row !important; align-items:center !important; justify-content:center !important;
+  gap:4px !important; width:100% !important; height:31px !important; min-height:31px !important; max-height:31px !important;
+  padding:0 3px !important; margin:0 !important; border-radius:9px !important; font-size:11px !important; font-weight:600 !important;
+  background:rgba(26,34,56,.94) !important; background-image:none !important; color:#eef4ff !important;
+  border:1px solid rgba(140,175,235,.26) !important; text-shadow:none !important; box-shadow:none !important;
+}
+html body #stage .now-card .now-actions svg.ic,
+html body #stage .now-card .now-actions.now-actions svg.ic{
+  display:inline-block !important; width:13px !important; height:13px !important; flex:none !important;
+}
+html body #stage .now-card .now-actions .btn-label{ font-size:11px !important; white-space:nowrap !important; }
+
+/* 两个重点主按钮：跨 2 列、更高更大、鲜明主色渐变，第一行并排突出 */
+html body #stage .now-card .now-actions #btnBigPlay#btnBigPlay{
+  grid-column:span 2 !important; order:1 !important; height:37px !important; min-height:37px !important; max-height:37px !important;
+  font-size:12.5px !important; font-weight:800 !important; border-radius:11px !important;
+  background:linear-gradient(135deg, #fb7299, #9a6cff) !important; color:#ffffff !important;
+  border:1px solid rgba(255,160,195,.7) !important; box-shadow:0 6px 18px rgba(251,114,153,.25) !important;
+}
+html body #stage .now-card .now-actions #btnKtv#btnKtv{
+  grid-column:span 2 !important; order:2 !important; height:37px !important; min-height:37px !important; max-height:37px !important;
+  font-size:12.5px !important; font-weight:800 !important; border-radius:11px !important;
+  background:linear-gradient(135deg, rgba(255,88,150,.95), rgba(255,158,98,.95)) !important; color:#fff !important;
+  border:1px solid rgba(255,170,190,.75) !important; box-shadow:0 6px 18px rgba(255,120,150,.22) !important;
+}
+html body #stage .now-card .now-actions #btnBigPlay svg.ic,
+html body #stage .now-card .now-actions #btnKtv svg.ic{ width:15px !important; height:15px !important; color:#fff !important; }
+
+/* 第一行剩余两格放「下载」「MV」，第二行六格依次排开 */
+html body #stage .now-card .now-actions #btnDlCenter{ order:3 !important; }
+html body #stage .now-card .now-actions #btnMv{ order:4 !important; }
+
+/* 语义图标色（底框统一、文字高亮清晰，图标承担区分度） */
+#btnBigFxStage svg.ic{ color:#c49bff !important; }   /* 全屏紫 */
+#btnDlCenter svg.ic{ color:#6ce0ff !important; }     /* 下载青 */
+#btnReshuffle svg.ic{ color:#ffc96b !important; }    /* 洗牌金 */
+#linkBili svg.ic{ color:#ff9ec4 !important; }        /* B站粉 */
+#btnLyric svg.ic{ color:#7ec8ff !important; }        /* 歌词蓝 */
+#btnInst svg.ic{ color:#7bf0c8 !important; }         /* 伴奏青绿 */
+#btnAccomp svg.ic{ color:#f2d06b !important; }       /* 搜伴奏黄 */
+#btnMv svg.ic{ color:#b79aff !important; }           /* MV 淡紫 */
+
+html body #stage .now-card .now-actions #btnLyric.pm-lyr-on{
+  border-color:rgba(91,209,255,.55) !important; background:rgba(91,209,255,.14) !important;
+}

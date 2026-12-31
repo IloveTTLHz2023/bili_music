@@ -1,0 +1,12 @@
+
+.bm-pl-wrap{ display:flex; align-items:center; gap:5px; margin:1px 0; }
+.bm-pl-wrap > .folder, .bm-pl-wrap > .mode-btn{ flex:1 1 auto !important; min-width:0 !important; width:auto !important; margin:0 !important; }
+.bm-pl-rep{
+  flex:0 0 auto; border:1px solid rgba(251,114,153,0.42); background:rgba(251,114,153,0.16); color:#ffc4d8;
+  font-size:11px; font-weight:600; line-height:1.2; padding:4px 8px; border-radius:8px; cursor:pointer; white-space:nowrap;
+  transition:background .15s, color .15s, transform .1s;
+}
+.bm-pl-rep:hover{ background:rgba(251,114,153,0.36); color:#fff; }
+.bm-pl-rep:active{ transform:scale(.95); }
+.bm-rt-rep{ font-size:10.5px !important; padding:4px 6px !important; }
+.bm-local-pl-list{ display:flex; flex-direction:column; gap:2px; }

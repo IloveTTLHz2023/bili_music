@@ -1,0 +1,4 @@
+
+/* W22 合入后补修：#fxStage 是 overflow:hidden 滚动容器，内部按钮 focus / scrollIntoView 会把舞台 scrollTop 滚走 ~203px，
+   导致绝对定位封面与外框环一起被顶出屏幕。overflow:clip 彻底禁止滚动 + scroll 事件归零兜底。 */
+html body #fxStage, html body #fxStage#fxStage { overflow: clip !important; overflow-x: clip !important; overflow-y: clip !important; overscroll-behavior: none !important; }

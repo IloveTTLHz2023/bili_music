@@ -1,0 +1,586 @@
+
+/* ============================================================
+   0) 通用：卡片 chrome 在工作区未启用时全部隐藏/让位
+   ============================================================ */
+html body #stage .now-card:not(.bm-w6-ws) #bmW6Ctl,
+html body #stage .now-card:not(.bm-w6-ws) #bmW6Ctl > .bm-w6-body,
+html body #stage .now-card:not(.bm-w6-ws) #bmW6Que,
+html body #stage .now-card:not(.bm-w6-ws) #bmW6Que > .bm-w6-body,
+html body #stage .now-card:not(.bm-w6-ws) #bmW6CmHost{ display:contents !important; }
+html body #stage .now-card:not(.bm-w6-ws) .bm-w6-head,
+html body #stage .now-card:not(.bm-w6-ws) .bm-w6-rs,
+html body #stage .now-card:not(.bm-w6-ws) .bm-w6-split{ display:none !important; }
+html body.bm-w6-ws #cmMask{ display:none !important; }
+
+/* ============================================================
+   1) 舞台与 .now-card 变成工作区
+   ============================================================ */
+html body #stage#stage#stage#stage#stage.stage{
+  padding:12px 16px 12px !important;
+  overflow:hidden !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  justify-content:flex-start !important;
+  box-sizing:border-box !important;
+}
+html body #stage#stage#stage#stage#stage #pmBar{ flex:0 0 auto !important; margin-bottom:8px !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws{
+  position:relative !important;
+  display:grid !important;
+  grid-template-columns:var(--w6-w1, 336px) 12px minmax(0, 1fr) 12px var(--w6-w3, 380px) !important;
+  grid-template-rows:minmax(0, 1fr) !important;
+  column-gap:0 !important; row-gap:0 !important;
+  width:100% !important; max-width:100% !important;
+  height:auto !important; min-height:0 !important; max-height:none !important;
+  flex:1 1 0 !important;
+  padding:0 !important; margin:0 !important;
+  box-sizing:border-box !important;
+  border:none !important; border-radius:0 !important;
+  background:transparent !important; background-image:none !important;
+  box-shadow:none !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  overflow:visible !important;
+  align-items:stretch !important; align-content:stretch !important; justify-content:normal !important;
+  transition:none !important;
+  gap:0 !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws::before{ display:none !important; }
+
+/* 卡片共同外观：统一圆角 / 边框 / 背景 / 阴影（不引入重模糊，遵守 bm-perf-guard） */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl,
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que{
+  position:relative !important;
+  display:flex !important;
+  flex-direction:column !important;
+  min-width:0 !important; min-height:0 !important;
+  box-sizing:border-box !important;
+  overflow:hidden !important;
+  border-radius:16px !important;
+  border:1px solid rgba(150,180,230,.16) !important;
+  background:rgba(17, 22, 36, calc(.86 * var(--pm-card-alpha, .85))) !important;
+  box-shadow:0 10px 28px rgba(0,0,0,.22) !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  transition:none !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl{
+  grid-column:var(--w6-col-ctl, 1) !important; grid-row:1 !important;
+  align-self:start !important;
+  height:var(--w6-h-ctl, 100%) !important;
+  z-index:2 !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que{
+  grid-column:var(--w6-col-que, 5) !important; grid-row:1 !important;
+  align-self:start !important;
+  height:var(--w6-h-que, 100%) !important;
+  z-index:2 !important;
+}
+/* 竖屏 / 窄窗：单列堆叠（每卡全宽，顺序由 --w6-ord-* 控制，高度由 --w6-h-* 控制） */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port{
+  display:flex !important;
+  flex-direction:column !important;
+  flex-wrap:nowrap !important;
+  gap:12px !important;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  padding:0 !important;
+  align-items:stretch !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port #bmW6Ctl,
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port #bmW6Que{
+  flex:0 0 auto !important;
+  width:100% !important; max-width:100% !important;
+  grid-column:auto !important; grid-row:auto !important;
+  align-self:stretch !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port #bmW6Ctl{ order:var(--w6-ord-ctl, 0) !important; height:var(--w6-h-ctl, 320px) !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port #bmW6Que{ order:var(--w6-ord-que, 2) !important; height:var(--w6-h-que, 280px) !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port #lyricBox.lyric-box:not(.hidden):not(.lyric-text-only-off){
+  order:var(--w6-ord-lyr, 1) !important;
+  flex:0 0 auto !important;
+  width:100% !important; max-width:100% !important;
+  height:var(--w6-h-lyr, 380px) !important;
+  grid-column:auto !important; grid-row:auto !important;
+  align-self:stretch !important;
+}
+
+/* 列间 splitter（正好占满 12px 间隙，视觉上不额外占宽） */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-split{
+  position:relative !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  width:100% !important; height:100% !important;
+  min-width:0 !important;
+  cursor:col-resize !important;
+  touch-action:none !important;
+  user-select:none !important;
+  z-index:6 !important;
+  align-self:stretch !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Split1{ grid-column:2 !important; grid-row:1 !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Split2{ grid-column:4 !important; grid-row:1 !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-split::before{
+  content:""; display:block; width:2px; height:44px; border-radius:2px;
+  background:rgba(160,190,240,.16);
+  transition:background .15s ease, height .15s ease;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-split:hover::before,
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-split.bm-w6-drag::before{
+  background:rgba(95,214,255,.68); height:84px;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port .bm-w6-split{ display:none !important; }
+
+/* ============================================================
+   2) slim 卡片头 / 拖动把手 / 低调小按钮 / 标签页 / 右下高度手柄
+   ============================================================ */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-head{
+  flex:0 0 auto !important;
+  display:flex !important; align-items:center !important;
+  height:30px !important; min-height:30px !important; max-height:30px !important;
+  gap:5px !important;
+  padding:0 5px 0 3px !important;
+  margin:0 !important;
+  box-sizing:border-box !important;
+  border-bottom:1px solid rgba(255,255,255,.065) !important;
+  background:rgba(255,255,255,.022) !important;
+  user-select:none !important;
+  position:relative !important; z-index:4 !important;
+  overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-grip{
+  flex:none !important;
+  width:22px !important; height:22px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:6px !important;
+  cursor:grab !important; touch-action:none !important;
+  color:rgba(205,220,248,.5) !important;
+  font-size:12px !important; line-height:1 !important; letter-spacing:-2px !important;
+  opacity:.55 !important;
+  transition:opacity .15s ease, background .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-head:hover .bm-w6-grip{ opacity:.95 !important; background:rgba(255,255,255,.06) !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-grip:active{ cursor:grabbing !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-title{
+  flex:0 1 auto !important; min-width:0 !important;
+  font-size:11.5px !important; font-weight:700 !important; letter-spacing:.3px !important;
+  color:rgba(225,235,255,.68) !important;
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+  pointer-events:none !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-sp{ flex:1 1 auto !important; min-width:0 !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-mini{
+  flex:none !important;
+  height:20px !important; min-height:20px !important; max-height:20px !important;
+  padding:0 6px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:6px !important;
+  border:1px solid rgba(160,190,240,.14) !important;
+  background:transparent !important;
+  color:rgba(210,225,250,.55) !important;
+  font-size:10.5px !important; font-weight:600 !important; line-height:1 !important;
+  white-space:nowrap !important; cursor:pointer !important;
+  opacity:.55 !important;
+  transition:opacity .15s ease, color .15s ease, border-color .15s ease, background .15s ease !important;
+  box-shadow:none !important; text-shadow:none !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-head:hover .bm-w6-mini,
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-mini:hover,
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-mini:focus-visible{
+  opacity:1 !important; color:rgba(235,243,255,.92) !important;
+  border-color:rgba(160,190,240,.32) !important; background:rgba(255,255,255,.05) !important;
+}
+/* 队列 / 评论 标签 */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-tabs{
+  flex:none !important; display:inline-flex !important; align-items:center !important; gap:2px !important;
+  height:22px !important; padding:1px !important; margin-left:4px !important;
+  border-radius:8px !important;
+  background:rgba(255,255,255,.045) !important;
+  border:1px solid rgba(255,255,255,.06) !important;
+  box-sizing:border-box !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-tab{
+  height:18px !important; min-height:18px !important; padding:0 8px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:6px !important; border:1px solid transparent !important;
+  background:transparent !important;
+  color:rgba(200,215,245,.56) !important;
+  font-size:10.5px !important; font-weight:600 !important; line-height:1 !important;
+  cursor:pointer !important; white-space:nowrap !important;
+  opacity:1 !important;
+  transition:background .15s ease, color .15s ease, border-color .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-tab:hover{ color:#eaf4ff !important; background:rgba(255,255,255,.07) !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-tab.on{
+  background:rgba(35,173,229,.22) !important; border-color:rgba(35,173,229,.48) !important; color:#e6f8ff !important;
+}
+/* 右下角高度手柄 */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-rs{
+  position:absolute !important;
+  right:2px !important; bottom:2px !important;
+  width:16px !important; height:16px !important;
+  z-index:9 !important;
+  cursor:ns-resize !important;
+  touch-action:none !important;
+  opacity:.35 !important;
+  color:rgba(200,220,255,.85) !important;
+  transition:opacity .15s ease !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-rs::after{
+  content:""; position:absolute; right:4px; bottom:4px; width:7px; height:7px;
+  border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; border-radius:0 0 2px 0;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-card:hover .bm-w6-rs,
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-rs:hover{ opacity:.9 !important; }
+/* 拖拽落点高亮 */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-card.bm-w6-dragging{ opacity:.72 !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-card.bm-w6-drop{
+  outline:2px dashed rgba(251,114,153,.9) !important;
+  outline-offset:-3px !important;
+}
+html body.bm-w6-dragging-any, html body.bm-w6-dragging-any *{
+  user-select:none !important; -webkit-user-select:none !important;
+}
+
+/* ============================================================
+   3) 左卡：唱片 / 信息 / hover 10 键
+   ============================================================ */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl .bm-w6-body{
+  flex:1 1 auto !important; min-height:0 !important; min-width:0 !important;
+  display:flex !important; flex-direction:column !important;
+  align-items:center !important; justify-content:flex-start !important;
+  padding:8px 12px 12px !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  box-sizing:border-box !important;
+  scrollbar-width:none !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl .bm-w6-body::-webkit-scrollbar{ display:none !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage{
+  flex:none !important;
+  margin:auto auto 6px auto !important;
+  align-self:center !important;
+  justify-self:center !important;
+  max-width:100% !important;
+  aspect-ratio:1 / 1 !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox{
+  flex:none !important;
+  width:100% !important; max-width:100% !important; min-width:0 !important;
+  align-self:stretch !important;
+  margin:0 0 auto 0 !important;
+  display:flex !important; flex-direction:column !important;
+  align-items:stretch !important; justify-content:flex-start !important;
+  height:auto !important; max-height:none !important;
+  overflow:visible !important;
+}
+/* 竖屏单列：左卡内部改为“封面在左 / 信息在右”的横排，避免卡片过高 */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port #bmW6Ctl .bm-w6-body{
+  flex-direction:row !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:14px !important;
+  padding:8px 12px !important;
+  flex-wrap:wrap !important;
+  align-content:center !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port #bmW6Ctl #coverStage.cover-stage{
+  margin:0 !important;
+  align-self:center !important;
+  flex:0 0 auto !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws.bm-w6-port #bmW6Ctl #pmLeftMetaBox#pmLeftMetaBox{
+  flex:1 1 280px !important;
+  width:auto !important; max-width:none !important;
+  align-self:center !important;
+  margin:0 !important;
+}
+
+/* ============================================================
+   4) 中卡：#lyricBox 本身即卡片（保持父级链不变，歌词铺满整卡）
+   ============================================================ */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box:not(.hidden):not(.lyric-text-only-off){
+  grid-column:var(--w6-col-lyr, 3) !important;
+  grid-row:1 !important;
+  align-self:start !important; justify-self:stretch !important;
+  display:flex !important; flex-direction:column !important;
+  width:100% !important; min-width:0 !important; max-width:100% !important;
+  height:var(--w6-h-lyr, 100%) !important;
+  min-height:0 !important; max-height:none !important;
+  margin:0 !important;
+  padding:0 !important;
+  box-sizing:border-box !important;
+  border-radius:16px !important;
+  border:1px solid rgba(150,180,230,.16) !important;
+  background:rgba(12, 16, 28, calc(.86 * var(--pm-lyr-bg-alpha, var(--pm-card-alpha, .85)))) !important;
+  box-shadow:0 10px 28px rgba(0,0,0,.22) !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  overflow:hidden !important;
+  position:relative !important;
+  z-index:2 !important;
+  transition:none !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox #lyricList.lyric-list{
+  flex:1 1 auto !important;
+  min-height:0 !important;
+  height:auto !important;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  padding:6px 14px 8px !important;
+  box-sizing:border-box !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox #lyricFoot.lyric-foot{
+  flex:0 0 auto !important;
+  padding:4px 8px 6px !important;
+  margin:0 !important;
+  gap:5px !important;
+  border-top:1px solid rgba(255,255,255,.06) !important;
+  box-sizing:border-box !important;
+  position:relative !important;
+  z-index:3 !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox #songIdBanner{
+  flex:0 0 auto !important;
+  margin:5px auto 0 !important;
+}
+/* 歌词卡自己的头（#lyricBox 子节点，随卡片一起显隐） */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox > .bm-w6-head{ border-radius:15px 15px 0 0 !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox > .bm-w6-rs{ bottom:1px !important; right:1px !important; }
+
+/* ============================================================
+   5) 右卡：队列面板（虚拟列表保持 3 行以上可见 + 内部滚动）+ 评论标签
+   ============================================================ */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que .bm-w6-body{
+  flex:1 1 auto !important; min-height:0 !important; min-width:0 !important;
+  display:flex !important; flex-direction:column !important;
+  position:relative !important;
+  overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue{
+  flex:1 1 auto !important;
+  height:auto !important; min-height:0 !important; max-height:none !important;
+  width:100% !important; max-width:100% !important;
+  margin:0 !important;
+  padding:0 !important;
+  display:flex !important; flex-direction:column !important;
+  border:none !important; border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  overflow:hidden !important;
+  box-sizing:border-box !important;
+  transition:none !important;
+  visibility:visible !important; opacity:1 !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-head{
+  flex:0 0 auto !important;
+  height:30px !important; min-height:30px !important; max-height:30px !important;
+  padding:0 7px !important; gap:5px !important;
+  border-bottom:1px solid rgba(255,255,255,.055) !important;
+  background:rgba(255,255,255,.015) !important;
+  border-radius:0 !important;
+  box-sizing:border-box !important;
+  overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-title{ font-size:11.5px !important; font-weight:700 !important; color:rgba(225,235,255,.78) !important; flex:none !important; white-space:nowrap !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-sub{ flex:1 1 auto !important; min-width:0 !important; font-size:10.5px !important; color:rgba(160,180,215,.7) !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-hbtn{
+  flex:none !important;
+  height:22px !important; min-height:22px !important; max-height:22px !important;
+  padding:0 6px !important;
+  border-radius:6px !important;
+  font-size:10.5px !important; font-weight:600 !important; line-height:1 !important;
+  border:1px solid rgba(160,190,240,.16) !important;
+  background:rgba(255,255,255,.04) !important;
+  color:rgba(215,230,250,.72) !important;
+  white-space:nowrap !important;
+  box-shadow:none !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-hbtn:hover{
+  background:rgba(91,209,255,.18) !important; border-color:rgba(91,209,255,.45) !important; color:#fff !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-list{
+  flex:1 1 0px !important;
+  height:0px !important;
+  min-height:0 !important; max-height:none !important;
+  display:flex !important; flex-direction:column !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  padding:4px 6px 6px !important;
+  box-sizing:border-box !important;
+  overscroll-behavior:contain !important;
+}
+/* 行：窄卡改成「缩略图 + 歌名 / UP主 / 互动数据」三行紧凑网格，仍保持虚拟列表 ROW_H=58（56 + 2 间距） */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row{
+  flex:0 0 56px !important;
+  height:56px !important; min-height:56px !important; max-height:56px !important;
+  margin:0 0 2px 0 !important;
+  padding:4px 7px !important;
+  display:grid !important;
+  grid-template-columns:38px minmax(0, 1fr) !important;
+  grid-template-areas:"th t" "th meta" "th stats" !important;
+  grid-template-rows:auto auto auto !important;
+  column-gap:8px !important; row-gap:0px !important;
+  align-content:center !important; align-items:center !important;
+  box-sizing:border-box !important;
+  border-radius:10px !important;
+  background:rgba(255,255,255,.03) !important;
+  border:1px solid rgba(255,255,255,.04) !important;
+  overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row.cur{
+  background:rgba(251,114,153,.15) !important; border-color:rgba(251,114,153,.4) !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-idx{ display:none !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-th{
+  grid-area:th !important;
+  width:36px !important; height:36px !important; min-width:36px !important; max-width:36px !important;
+  border-radius:8px !important; align-self:center !important;
+  object-fit:cover !important; background:#1b2438 !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-mid{
+  display:contents !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-t{
+  grid-area:t !important;
+  display:block !important; width:100% !important; min-width:0 !important;
+  align-self:end !important;
+  color:#f0f5ff !important; font-size:12.5px !important; font-weight:600 !important; line-height:1.28 !important;
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+  margin:0 !important; padding:0 !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-meta{
+  grid-area:meta !important;
+  display:block !important; width:100% !important; min-width:0 !important;
+  color:#a9bade !important; font-size:10.5px !important; line-height:1.22 !important;
+  margin:0 !important; padding:0 !important;
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-stats{
+  grid-area:stats !important;
+  display:inline-flex !important; align-items:center !important; justify-content:flex-start !important;
+  gap:6px !important;
+  width:100% !important; max-width:100% !important; min-width:0 !important;
+  height:auto !important;
+  margin:0 !important; padding:0 !important;
+  align-self:start !important;
+  overflow:hidden !important; white-space:nowrap !important;
+  line-height:1 !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-st{
+  font-size:10px !important; gap:2px !important; flex:none !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-ic,
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-ic svg{
+  width:10px !important; height:10px !important; min-width:10px !important; max-width:10px !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue#pmStageQueue .psq-row .psq-stats .psq-sv{ font-size:10px !important; }
+/* pm-sq-min：旧「收起」只保留标题栏；列表由旧规则隐藏，卡片仍保留 */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que #pmStageQueue.pm-sq-min #psqList{ display:none !important; }
+
+/* ============================================================
+   6) 评论区接入右卡「评论」标签（移动原 #cmDrawer，不复制任何 id）
+   ============================================================ */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost{
+  display:none !important;
+  flex:1 1 auto !important; min-height:0 !important; min-width:0 !important;
+  position:relative !important;
+  overflow:hidden !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm-w6-tab-comments #bmW6CmHost{
+  display:flex !important; flex-direction:column !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que.bm-w6-tab-comments #pmStageQueue#pmStageQueue{
+  display:none !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer{
+  position:relative !important;
+  inset:auto !important; top:auto !important; left:auto !important; right:auto !important; bottom:auto !important;
+  width:100% !important; max-width:100% !important; height:100% !important; max-height:none !important; min-height:0 !important;
+  margin:0 !important;
+  transform:none !important; transition:none !important;
+  z-index:2 !important;
+  display:flex !important; flex-direction:column !important;
+  border:none !important; border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  pointer-events:auto !important;
+  overflow:hidden !important;
+  box-sizing:border-box !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-head{
+  flex:0 0 auto !important;
+  padding:5px 7px 5px 10px !important;
+  gap:6px !important;
+  min-height:0 !important;
+  border-bottom:1px solid rgba(255,255,255,.06) !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-head h3{ font-size:12px !important; margin:0 !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-count{ font-size:10.5px !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-icon{
+  height:26px !important; min-height:26px !important; width:28px !important; border-radius:7px !important;
+  padding:0 6px !important; font-size:10.5px !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-video{ display:none !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-tabs{ padding:4px 8px 2px !important; gap:4px !important; flex:0 0 auto !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-tab{ padding:3px 9px !important; font-size:11px !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-list{
+  flex:1 1 0px !important; min-height:0 !important; height:auto !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  padding:2px 0 6px !important;
+  box-sizing:border-box !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-foot{
+  flex:0 0 auto !important;
+  padding:6px 8px 7px !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-input-row{ gap:6px !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer #cmInput{
+  min-height:32px !important; max-height:80px !important;
+  padding:6px 9px !important; font-size:12px !important; line-height:1.45 !important;
+  border-radius:9px !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer #cmSend{
+  padding:7px 12px !important; font-size:12px !important; border-radius:9px !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-item{ padding:8px 10px 7px 11px !important; }
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6CmHost #cmDrawer .cm-text{ font-size:12.5px !important; line-height:1.55 !important; }
+
+/* ============================================================
+   7) 原有右上控制条（纯享/缩放/透明度/清净舞台）挪到工作区顶部居中，避免遮挡卡片头按钮
+   ============================================================ */
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmCardViewCtl#bmCardViewCtl{
+  left:50% !important; right:auto !important; top:2px !important;
+  transform:translateX(-50%) !important;
+  max-width:calc(100% - 16px) !important;
+  z-index:35 !important;
+}
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmCardViewCtl#bmCardViewCtl.cv-show,
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmCardViewCtl#bmCardViewCtl:hover,
+html body #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmCardViewCtl#bmCardViewCtl.cv-hold{
+  transform:translateX(-50%) !important;
+}
+
+/* 浅色主题下的卡片底色与边框 */
+html body[data-lum="light"] #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl,
+html body[data-lum="light"] #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que{
+  border-color:rgba(20,50,90,.14) !important;
+  background:rgba(255,255,255, calc(.62 + .3 * var(--pm-card-alpha, .85))) !important;
+  box-shadow:0 8px 24px rgba(20,40,80,.12) !important;
+}
+html body[data-lum="light"] #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box{
+  border-color:rgba(20,50,90,.14) !important;
+  background:rgba(255,255,255, calc(.66 + .28 * var(--pm-lyr-bg-alpha, var(--pm-card-alpha, .85)))) !important;
+  box-shadow:0 8px 24px rgba(20,40,80,.12) !important;
+}
+html body[data-lum="light"] #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-head{
+  border-bottom-color:rgba(20,50,90,.08) !important;
+  background:rgba(20,50,90,.025) !important;
+}
+html body[data-lum="light"] #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-title{ color:rgba(25,45,75,.78) !important; }
+html body[data-lum="light"] #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-mini,
+html body[data-lum="light"] #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .bm-w6-grip{ color:rgba(25,45,75,.6) !important; }
+
+/* 性能节流态：去掉阴影 */
+html body.bm-perf-hot #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl,
+html body.bm-perf-hot #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Que,
+html body.bm-perf-hot #stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box{ box-shadow:none !important; }

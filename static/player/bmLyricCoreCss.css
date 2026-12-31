@@ -1,0 +1,43 @@
+
+/* ================= BmLyricCore 统一歌词内核共享美术变量与背景大歌词视图 ================= */
+:root{
+  --uni-accent:#5ef2ff; --uni-fs:44px; --uni-next-fs:25px; --uni-sw:2.5px; --uni-sc:#0a1020;
+  --uni-phon-color:rgba(225,238,255,.92); --uni-tr-color:#9fe8ff; --uni-base:#ffffff; --uni-next:#d4def2;
+}
+#bgLyric.bg-lyric-rich{
+  flex-direction:column !important; align-items:center !important; justify-content:center !important;
+  text-align:center !important; font-family:var(--bm-font-lyr, 'Segoe UI','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif) !important;
+  background:none !important; -webkit-text-fill-color:initial !important; color:var(--uni-base,#fff) !important;
+  opacity:.86 !important; line-height:1.25 !important; letter-spacing:.01em !important; pointer-events:none !important;
+}
+#bgLyric.bg-lyric-rich .bgl-box{ display:flex; flex-direction:column; align-items:center; justify-content:center; max-width:92vw; text-align:center; }
+#bgLyric.bg-lyric-rich .bgl-phon{
+  font-size:clamp(14px, calc(var(--uni-fs,44px) * 0.46), 38px); font-weight:600; line-height:1.3;
+  color:var(--uni-phon-color, rgba(225,238,255,.92)) !important; -webkit-text-fill-color:var(--uni-phon-color, rgba(225,238,255,.92)) !important;
+  text-shadow:0 2px 14px rgba(0,0,0,.65); margin-bottom:6px;
+}
+#bgLyric.bg-lyric-rich .bgl-cur{
+  position:relative; display:inline-block; max-width:92vw; word-break:break-word; white-space:normal;
+  font-size:clamp(30px, calc(var(--uni-fs,44px) * 1.35), 110px); font-weight:900;
+  -webkit-text-stroke:var(--uni-sw,2.5px) var(--uni-sc,#0a1020); paint-order:stroke;
+}
+#bgLyric.bg-lyric-rich .bgl-b{ color:var(--uni-base,#fff); display:block; }
+#bgLyric.bg-lyric-rich .bgl-f{
+  position:absolute; left:0; top:0; right:0; bottom:0; display:block; pointer-events:none;
+  color:transparent !important; -webkit-text-fill-color:transparent !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  background-image:linear-gradient(90deg, var(--uni-accent,#5ef2ff) 0%, var(--uni-accent,#5ef2ff) calc(var(--p,0%) - 0.4%), transparent var(--p,0%)) !important;
+}
+#bgLyric.bg-lyric-rich .bgl-tr{
+  font-size:clamp(15px, calc(var(--uni-fs,44px) * 0.52), 42px); font-weight:600; margin-top:8px;
+  color:var(--uni-tr-color,#9fe8ff) !important; -webkit-text-fill-color:var(--uni-tr-color,#9fe8ff) !important;
+  text-shadow:0 2px 12px rgba(0,0,0,.6);
+}
+#bgLyric.bg-lyric-rich .bgl-next{
+  font-size:clamp(16px, calc(var(--uni-fs,44px) * 0.56), 46px); font-weight:700; margin-top:12px;
+  color:var(--uni-next,#d4def2) !important; -webkit-text-fill-color:var(--uni-next,#d4def2) !important;
+  opacity:.85; text-shadow:0 2px 12px rgba(0,0,0,.6);
+}
+/* 舞台各视图的注音与译文颜色统一引用 --uni-*（保留原有扫色结构不动） */
+#fxStage .fxs-univ-phon{ color:var(--uni-phon-color, rgba(225,238,255,.92)); }
+#fxStage .fxs-univ-tr{ color:var(--uni-tr-color, #9fe8ff); }

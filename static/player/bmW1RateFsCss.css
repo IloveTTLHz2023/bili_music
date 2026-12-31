@@ -1,0 +1,152 @@
+
+/* ===== W1 倍速统一收敛到底栏 #pbRateMod + 调速/画面滑条与恢复默认修复 ===== */
+/* 1) 彻底封死旧独立播放速度面板、悬浮小胶囊与旧底栏占位按钮（永不弹出、不占高度） */
+html body #bmTempoBar#bmTempoBar#bmTempoBar,
+html body #bmTempoPill#bmTempoPill#bmTempoPill,
+html body #btnQRev#btnQRev#btnQRev,
+html body #btnQRate#btnQRate#btnQRate{
+  display:none !important; visibility:hidden !important; opacity:0 !important;
+  pointer-events:none !important; height:0 !important; max-height:0 !important; min-height:0 !important;
+  padding:0 !important; margin:0 !important; border:none !important; overflow:hidden !important;
+}
+
+/* 2) 底栏唯一内联倍速模块：胶囊尺寸恒定不推挤邻钮，悬停展开体锚定在模块内部上方 */
+html body .playerbar .pb-center .pb-controls #pbRateMod#pbRateMod,
+html body .playerbar .pb-controls #pbRateMod#pbRateMod{
+  position:relative !important; order:8 !important; flex:none !important; align-self:center !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  width:auto !important; min-width:60px !important; max-width:none !important; height:34px !important;
+  margin:0 0 0 2px !important; padding:0 !important; overflow:visible !important;
+  border-radius:999px !important; background:rgba(255,255,255,.065) !important;
+  border:1px solid rgba(255,255,255,.15) !important; box-sizing:border-box !important;
+  transition:background .18s ease, border-color .18s ease !important;
+}
+html body .playerbar .pb-controls #pbRateMod#pbRateMod.pm-open,
+html body .playerbar .pb-center .pb-controls #pbRateMod#pbRateMod.pm-open{
+  background:rgba(28,36,58,.96) !important; border-color:rgba(126,215,255,.5) !important;
+  max-width:none !important; width:auto !important; overflow:visible !important;
+}
+html body .playerbar .pb-controls #pbRateMod#pbRateMod.pm-active{ border-color:rgba(251,114,153,.48) !important; }
+html body #pbRateMod#pbRateMod #pbRatePill#pbRatePill{
+  height:32px !important; min-width:58px !important; width:auto !important; max-width:none !important;
+  padding:0 11px !important; margin:0 !important; border:none !important; border-radius:999px !important;
+  background:transparent !important; font-size:12px !important; font-weight:700 !important; color:#e3ecff !important;
+  letter-spacing:.2px; white-space:nowrap !important; flex:none !important; cursor:pointer !important;
+  text-align:center !important; font-variant-numeric:tabular-nums; line-height:32px !important; box-shadow:none !important;
+}
+html body #pbRateMod#pbRateMod.pm-active #pbRatePill#pbRatePill{ color:#ff9ec4 !important; }
+
+html body #pbRateMod#pbRateMod .prm-body{
+  position:absolute !important; bottom:calc(100% + 10px) !important; left:50% !important; right:auto !important; top:auto !important;
+  transform:translateX(-50%) translateY(6px) !important;
+  display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:8px !important;
+  width:max-content !important; min-width:0 !important; max-width:calc(100vw - 16px) !important; max-height:none !important;
+  padding:10px 12px !important; margin:0 !important; box-sizing:border-box !important;
+  background:linear-gradient(135deg, rgba(20,28,48,.98), rgba(14,20,36,.98)) !important;
+  border:1px solid rgba(126,215,255,.36) !important; border-radius:14px !important;
+  box-shadow:0 16px 42px rgba(0,0,0,.58) !important;
+  backdrop-filter:blur(16px) saturate(130%) !important; -webkit-backdrop-filter:blur(16px) saturate(130%) !important;
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transition:opacity .16s ease, transform .16s ease, visibility 0s linear .16s !important;
+  z-index:135000 !important; white-space:nowrap !important; overflow:visible !important;
+}
+html body #pbRateMod#pbRateMod.pm-open .prm-body{
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  transform:translateX(-50%) translateY(0) !important;
+  transition:opacity .16s ease, transform .16s ease, visibility 0s linear 0s !important;
+}
+html body #pbRateMod#pbRateMod.pm-open::after{
+  content:'' !important; position:absolute !important; left:-28px !important; right:-28px !important;
+  bottom:100% !important; height:12px !important; background:transparent !important; pointer-events:auto !important; z-index:1 !important;
+}
+html body #pbRateMod .prm-row{
+  display:flex !important; align-items:center !important; gap:8px !important; flex-wrap:nowrap !important;
+  width:100% !important; min-height:26px !important; pointer-events:auto !important;
+}
+html body #pbRateMod .prm-dir{
+  height:26px !important; min-width:48px !important; padding:0 10px !important; border-radius:999px !important;
+  font-size:11.5px !important; font-weight:700 !important; line-height:24px !important; cursor:pointer !important;
+  background:rgba(91,209,255,.14) !important; color:#cfefff !important; border:1px solid rgba(91,209,255,.32) !important;
+  flex:none !important; margin:0 !important;
+}
+html body #pbRateMod .prm-dir.rev{
+  background:linear-gradient(135deg, rgba(255,107,157,.32), rgba(196,92,255,.32)) !important;
+  border-color:rgba(255,107,157,.62) !important; color:#ffd6e6 !important;
+}
+html body #pbRateMod #pbRateSlider#pbRateSlider{
+  -webkit-appearance:none !important; appearance:none !important;
+  width:126px !important; min-width:126px !important; max-width:126px !important; height:22px !important;
+  margin:0 !important; padding:0 !important; flex:none !important; position:relative !important;
+  background:transparent !important; border:none !important; outline:none !important; box-shadow:none !important;
+  cursor:pointer !important; pointer-events:auto !important;
+}
+html body #pbRateMod #pbRateSlider#pbRateSlider::-webkit-slider-runnable-track{
+  height:5px !important; border-radius:99px !important; border:none !important;
+  background:linear-gradient(to right, #fb7299 0 var(--p,0%), rgba(255,255,255,.18) var(--p,0%) 100%) !important;
+}
+html body #pbRateMod #pbRateSlider#pbRateSlider::-webkit-slider-thumb{
+  -webkit-appearance:none !important; appearance:none !important; width:14px !important; height:14px !important;
+  margin-top:-4.5px !important; border-radius:50% !important; background:#ff8fc2 !important;
+  border:2px solid #fff !important; box-shadow:0 1px 6px rgba(0,0,0,.5) !important; cursor:grab !important;
+}
+html body #pbRateMod .prm-val{
+  min-width:46px !important; width:46px !important; flex:none !important; text-align:right !important;
+  font-size:12px !important; font-weight:700 !important; color:#ff9ec4 !important; font-variant-numeric:tabular-nums;
+}
+html body #pbRateMod .prm-reset, html body #pbRateMod .prm-pitch{
+  height:26px !important; padding:0 9px !important; border-radius:8px !important; font-size:11.5px !important; font-weight:600 !important;
+  background:rgba(255,255,255,.07) !important; color:#dfe9ff !important; border:1px solid rgba(255,255,255,.15) !important;
+  cursor:pointer !important; flex:none !important; margin:0 !important; line-height:24px !important; white-space:nowrap !important;
+}
+html body #pbRateMod .prm-reset:hover, html body #pbRateMod .prm-pitch:hover{ background:rgba(126,215,255,.18) !important; border-color:rgba(126,215,255,.45) !important; }
+html body #pbRateMod .prm-pitch.on{
+  background:rgba(94,224,196,.18) !important; border-color:rgba(94,224,196,.45) !important; color:#8cf7e2 !important;
+}
+html body #pbRateMod .prm-chips{ display:inline-flex !important; align-items:center !important; gap:4px !important; flex:1 1 auto !important; }
+html body #pbRateMod .prm-chips button{
+  height:25px !important; min-width:34px !important; padding:0 6px !important; border-radius:8px !important; margin:0 !important;
+  font-size:11px !important; font-weight:600 !important; line-height:23px !important;
+  background:rgba(255,255,255,.06) !important; color:#cfd9f2 !important; border:1px solid rgba(255,255,255,.11) !important;
+  cursor:pointer !important; font-variant-numeric:tabular-nums; white-space:nowrap !important;
+}
+html body #pbRateMod .prm-chips button.on{
+  background:rgba(35,173,229,.28) !important; border-color:rgba(126,231,255,.6) !important; color:#eafaff !important;
+}
+
+/* 3) 面板滑条：恢复可用宽度（防被注入数字框挤成 0px）与足够高度的点击/拖拽热区，不改可见滑轨高度 */
+/* 透明度面板：原版注入 58px 数字框 + 微调箭头后把 flex 滑条挤成 0px 宽；收起多余数字框与小箭头，保留 ↺ 恢复默认 */
+/* 仅在「新版透明度与毛玻璃面板（bm-w1-alpha-glass）」未接管时生效，避免与 wave2 的 mod_alpha_glass_final 面板样式互相打架 */
+html body:not(.bm-w1-alpha-glass) #bmCardAlphaPop#bmCardAlphaPop{ width:336px !important; }
+html body:not(.bm-w1-alpha-glass) #bmCardAlphaPop.on .pa-row > span:first-child{ flex:0 0 90px !important; width:90px !important; }
+html body:not(.bm-w1-alpha-glass) #bmCardAlphaPop.on .pa-row input[type=range][data-pa]{
+  flex:1 1 60px !important; min-width:60px !important; width:auto !important; max-width:none !important;
+  height:22px !important; margin:0 !important; cursor:pointer !important; pointer-events:auto !important;
+}
+html body:not(.bm-w1-alpha-glass) #bmCardAlphaPop .pa-row .bm-num-box{ display:none !important; }
+html body:not(.bm-w1-alpha-glass) #bmCardAlphaPop .pa-row .bm-num-spin{ display:none !important; }
+html body:not(.bm-w1-alpha-glass) #bmCardAlphaPop .pa-row .bm-num-tools{ flex:0 0 auto !important; margin-left:0 !important; gap:0 !important; }
+html body:not(.bm-w1-alpha-glass) #bmCardAlphaPop .pa-row .pa-val{ flex:0 0 40px !important; width:40px !important; }
+
+/* input.rng 系列（外观/歌词/模糊滑条）：用 content-box 裁切背景保持 4px 视觉滑轨，同时把上下点击热区扩到 22px */
+html body #lookPop input.rng[type=range],
+html body #themePop input.rng[type=range],
+html body #fontSetPop input.rng[type=range],
+html body #fxBlurPop input.rng[type=range],
+html body #fxsLyrTools input.rng[type=range],
+html body #lyricCatPop input.rng[type=range]{
+  height:22px !important; padding:9px 0 !important; box-sizing:border-box !important;
+  background-clip:content-box !important; background-origin:content-box !important;
+}
+html body #fxsLyrTools.open input.rng[type=range],
+html body #lyricCatPop input.rng[type=range]{ pointer-events:auto !important; }
+
+/* 恢复默认小按钮：确保可点击且不被遮挡 */
+html body #bmCardAlphaPop.on .bm-num-def,
+html body #lookPop .bm-num-def,
+html body #themePop .bm-num-def,
+html body #fontSetPop .bm-num-def,
+html body #fxsLyrTools.open .bm-num-def,
+html body #lyricCatPop .bm-num-def,
+html body #fxBlurPop .bm-num-def{
+  position:relative !important; z-index:2 !important; pointer-events:auto !important; cursor:pointer !important;
+}

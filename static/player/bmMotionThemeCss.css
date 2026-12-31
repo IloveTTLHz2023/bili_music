@@ -1,0 +1,376 @@
+
+/* ==========================================================================
+   W14-M 1) 统一动效令牌（--bm-ease / --bm-dur-fast|base|slow）
+   所有新增过渡只使用这组令牌；总开关/精简/关闭由 JS 改写这些变量（0ms 即无过渡）。
+   不新增任何 requestAnimationFrame，不改 rAF 泵 / bmPerfGuard。
+   ========================================================================== */
+:root{
+  --bm-ease: cubic-bezier(.22,.72,.24,1);
+  --bm-ease-out: cubic-bezier(.16,1,.3,1);
+  --bm-ease-in: cubic-bezier(.5,0,.75,0);
+  --bm-dur-fast: 140ms;
+  --bm-dur-base: 240ms;
+  --bm-dur-slow: 360ms;
+}
+
+/* ---------- 1.1 首页唱片卡片：收起↔展开（封面平滑放大/缩小 + 悬停轻放大） ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage{
+  transition: width var(--bm-dur-slow) var(--bm-ease), height var(--bm-dur-slow) var(--bm-ease), transform var(--bm-dur-base) var(--bm-ease) !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage #coverWrap.cover-wrap{
+  transition: transform var(--bm-dur-base) var(--bm-ease), filter var(--bm-dur-base) var(--bm-ease) !important;
+}
+/* 封面悬停轻微放大（整块封面/唱片一起缩放，黑胶旋转动画保留） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage:hover{
+  transform: scale(1.025) !important;
+}
+html body.bm-mo-reduced #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage:hover,
+html body.bm-mo-off #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl #coverStage.cover-stage:hover{
+  transform: none !important;
+}
+
+@keyframes bmMoRevealIn{
+  from{ opacity:0; transform: translateY(10px) scale(.985); }
+  to{ opacity:1; transform: translateY(0) scale(1); }
+}
+@keyframes bmMoRevealOut{
+  from{ opacity:1; transform: translateY(0) scale(1); }
+  to{ opacity:0; transform: translateY(8px) scale(.985); }
+}
+@keyframes bmMoRevealInReduced{ from{ opacity:0; } to{ opacity:1; } }
+@keyframes bmMoRevealOutReduced{ from{ opacity:1; } to{ opacity:0; } }
+@keyframes bmMoStageIn{
+  from{ opacity:0; transform: scale(.965); }
+  to{ opacity:1; transform: scale(1); }
+}
+@keyframes bmMoKeyIn{
+  from{ opacity:0; transform: translateY(6px); }
+  to{ opacity:1; transform: translateY(0); }
+}
+
+/* 展开：信息/互动条/10 键整块平滑淡入上浮（子按钮随父级一起过渡，避免凭空出现） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-reveal > .bm-w6-body > #pmLeftMetaBox#pmLeftMetaBox{
+  animation: bmMoRevealIn var(--bm-dur-base) var(--bm-ease) both !important;
+}
+/* 收起离开态（JS 在 c9-reveal 移除瞬间临时加 .bm-mo-leaving，延时后再释放布局） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.bm-mo-leaving:not(.c9-reveal) > .bm-w6-body > :not(#coverStage){
+  display: flex !important;
+}
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.bm-mo-leaving:not(.c9-reveal) > .bm-w6-body > #pmLeftMetaBox#pmLeftMetaBox{
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: space-between !important;
+  flex: 1 1 auto !important;
+  width: 100% !important; max-width: 100% !important; min-width: 0 !important;
+  height: auto !important; min-height: 0 !important; max-height: none !important;
+  margin: 0 !important; padding: 0 !important;
+  gap: 5px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  animation: bmMoRevealOut var(--bm-dur-base) var(--bm-ease) both !important;
+  pointer-events: none !important;
+}
+/* 精简：只做淡入淡出，不做位移/缩放 */
+html body.bm-mo-reduced #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-reveal > .bm-w6-body > #pmLeftMetaBox#pmLeftMetaBox{
+  animation-name: bmMoRevealInReduced !important;
+}
+html body.bm-mo-reduced #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.bm-mo-leaving:not(.c9-reveal) > .bm-w6-body > #pmLeftMetaBox#pmLeftMetaBox{
+  animation-name: bmMoRevealOutReduced !important;
+}
+html body.bm-mo-off .now-card.now-card.bm-w6-ws #bmW6Ctl.bm-mo-leaving > .bm-w6-body > #pmLeftMetaBox#pmLeftMetaBox,
+html body.bm-mo-off #bmW6Ctl > .bm-w6-body > #pmLeftMetaBox#pmLeftMetaBox{
+  animation: none !important;
+}
+
+/* ---------- 1.2 卡片显隐/换位：flex-grow + opacity + display(allow-discrete) 完整过渡 ---------- */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Ctl,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Que,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box{
+  transition: flex-grow var(--bm-dur-base) var(--bm-ease), opacity var(--bm-dur-fast) var(--bm-ease) !important;
+}
+/* 隐藏态：宽度收回 0 + 透明；最终 display:none 仍由 W9G 原规则给出（allow-discrete 延迟到过渡结束才隐藏） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Ctl.c9-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Que.c9-off,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box.c9-off{
+  flex-grow: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+@supports (transition-behavior: allow-discrete){
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Ctl,
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Que,
+  html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box{
+    transition: flex-grow var(--bm-dur-base) var(--bm-ease), opacity var(--bm-dur-fast) var(--bm-ease), display var(--bm-dur-base) linear allow-discrete !important;
+  }
+}
+/* 重新显示时的起始态（JS 在 c9-off 移除瞬间临时加 .bm-mo-entering 并强制回流，再释放以触发 0→目标过渡） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Ctl.bm-mo-entering,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws > #bmW6Que.bm-mo-entering,
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box.bm-mo-entering{
+  flex-grow: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+/* 十键/按钮整排出现消失：弹出时逐项轻微上浮（不依赖 rAF） */
+html body #stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws #bmW6Ctl.c9-reveal #pmLeftMetaBox .now-actions.now-actions{
+  animation: bmMoRevealIn var(--bm-dur-base) var(--bm-ease) both !important;
+}
+
+/* ---------- 1.3 全屏舞台打开：封面/整屏放大进入 ---------- */
+html body #fxStage.on{
+  animation: bmMoStageIn var(--bm-dur-base) var(--bm-ease) both !important;
+}
+
+/* ---------- 1.4 弹层开合：统一曲线 + 淡入/微位移，支持显示/隐藏双向过渡 ---------- */
+@supports (transition-behavior: allow-discrete){
+  html body #bmW10SetPanel#bmW10SetPanel,
+  html body #bmW10SetMask#bmW10SetMask,
+  html body #bmW10MorePop#bmW10MorePop,
+  html body #lookPop#lookPop,
+  html body #themePop#themePop,
+  html body #fontSetPop#fontSetPop,
+  html body #sysSetPop#sysSetPop,
+  html body #bmCardAlphaPop#bmCardAlphaPop#bmCardAlphaPop,
+  html body #bmW2UnifiedPanel#bmW2UnifiedPanel,
+  html body #bmW9LayoutPop#bmW9LayoutPop#bmW9LayoutPop,
+  html body #sharePop#sharePop,
+  html body #episodePop#episodePop{
+    opacity: 1;
+    transition: opacity var(--bm-dur-base) var(--bm-ease), transform var(--bm-dur-base) var(--bm-ease), display var(--bm-dur-base) linear allow-discrete !important;
+  }
+  html body #bmW10SetPanel#bmW10SetPanel[hidden],
+  html body #bmW10SetMask#bmW10SetMask[hidden],
+  html body #bmW10MorePop#bmW10MorePop[hidden],
+  html body #lookPop#lookPop.hidden,
+  html body #themePop#themePop.hidden,
+  html body #fontSetPop#fontSetPop.hidden,
+  html body #sysSetPop#sysSetPop.hidden,
+  html body #bmCardAlphaPop#bmCardAlphaPop#bmCardAlphaPop:not(.on),
+  html body #bmW2UnifiedPanel#bmW2UnifiedPanel[hidden],
+  html body #bmW9LayoutPop#bmW9LayoutPop#bmW9LayoutPop:not(.on),
+  html body #sharePop#sharePop.hidden,
+  html body #episodePop#episodePop.hidden{
+    opacity: 0 !important;
+    transform: translateY(-8px) scale(.985) !important;
+    pointer-events: none !important;
+    transition: opacity var(--bm-dur-base) var(--bm-ease), transform var(--bm-dur-base) var(--bm-ease), display var(--bm-dur-base) linear allow-discrete !important;
+  }
+}
+@starting-style{
+  html body #bmW10SetPanel#bmW10SetPanel:not([hidden]),
+  html body #bmW10MorePop#bmW10MorePop:not([hidden]),
+  html body #lookPop#lookPop:not(.hidden),
+  html body #themePop#themePop:not(.hidden),
+  html body #fontSetPop#fontSetPop:not(.hidden),
+  html body #sysSetPop#sysSetPop:not(.hidden),
+  html body #bmCardAlphaPop#bmCardAlphaPop#bmCardAlphaPop.on,
+  html body #bmW2UnifiedPanel#bmW2UnifiedPanel:not([hidden]),
+  html body #bmW9LayoutPop#bmW9LayoutPop#bmW9LayoutPop.on,
+  html body #sharePop#sharePop:not(.hidden),
+  html body #episodePop#episodePop:not(.hidden){
+    opacity: 0;
+    transform: translateY(-8px) scale(.985);
+  }
+  html body #bmW10SetMask#bmW10SetMask:not([hidden]){ opacity: 0; }
+}
+
+/* ---------- 1.5 通用按钮/胶囊反馈过渡（统一缓动） ---------- */
+html body .btn-primary,
+html body .btn-ghost,
+html body .icon-btn,
+html body .mv-btn,
+html body .look-chip,
+html body .kw-tab,
+html body .bm-mt-segbtn,
+html body #bmW10SetPanel .w10-btn,
+html body #bmW10SetPanel .w10-navb,
+html body #bmW10SetPanel .w10-showbtn,
+html body #bmW10SetPanel .w10-hbtn,
+html body #bmW10SetPanel .w10-more-item,
+html body #bmPhSec .bm-ph-btn,
+html body #bmPhSec .bm-ph-tier,
+html body #bmCardAlphaPop button.bm-w1-mode,
+html body #bmCardAlphaPop button.pa-p{
+  transition: background-color var(--bm-dur-fast) var(--bm-ease), border-color var(--bm-dur-fast) var(--bm-ease), color var(--bm-dur-fast) var(--bm-ease), transform var(--bm-dur-fast) var(--bm-ease), box-shadow var(--bm-dur-fast) var(--bm-ease), filter var(--bm-dur-fast) var(--bm-ease) !important;
+}
+html body #stage#stage#stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > button,
+html body #stage#stage#stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > a{
+  transition: background-color var(--bm-dur-fast) var(--bm-ease), border-color var(--bm-dur-fast) var(--bm-ease), color var(--bm-dur-fast) var(--bm-ease), transform var(--bm-dur-fast) var(--bm-ease), box-shadow var(--bm-dur-fast) var(--bm-ease), filter var(--bm-dur-fast) var(--bm-ease) !important;
+}
+
+/* ==========================================================================
+   W14-M 2) 透明度作用域修正（W1Alpha 接管增强）
+   · 文字不透明度：JS 覆盖界面所有含直系文本的元素；歌词与按钮内文字绝不参与
+   · 按钮不透明度：W1Alpha 负责卡片按钮；本片段补齐底栏/顶栏/侧栏/队列/面板/弹层所有按钮
+   ========================================================================== */
+/* 卡片内 10 键 / 功能按钮：用类 + CSS 变量控制整排透明度（W2UiFix 会清 inline，类规则不受影响） */
+html body.bm-mt-btn-on #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .now-actions.now-actions > button,
+html body.bm-mt-btn-on #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card.bm-w6-ws .now-actions.now-actions > a,
+html body.bm-mt-btn-on #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card:not(.bm-w6-ws) button,
+html body.bm-mt-btn-on #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card:not(.bm-w6-ws) .now-actions > a,
+html body.bm-mt-btn-on #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card .chip{
+  opacity: var(--bm-mt-btn-op, 1) !important;
+}
+/* 透明度/歌词相关悬浮控件保持可见（与原 W1Alpha 排除项一致） */
+html body.bm-mt-btn-on #bmCardViewCtl,
+html body.bm-mt-btn-on #bmCardViewCtl *,
+html body.bm-mt-btn-on #bmCleanBgPill,
+html body.bm-mt-btn-on #bmLyricRestorePill{
+  opacity: 1 !important;
+}
+/* 按钮内文字：任何情况下不继承文字不透明度（按钮自身透明度由按钮通道控制） */
+html body.bm-mt-alpha-scope button,
+html body.bm-mt-alpha-scope button *,
+html body.bm-mt-alpha-scope a.btn,
+html body.bm-mt-alpha-scope a.btn *,
+html body.bm-mt-alpha-scope [role="button"],
+html body.bm-mt-alpha-scope [role="button"] *{
+  --bm-mt-btn-text-op: 1;
+}
+
+/* ==========================================================================
+   W14-M 3) 情绪色 / 播放按钮统一 + 反色可读 + 遮罩反色 + 背景层
+   ========================================================================== */
+html body #bmMtBgLayer#bmMtBgLayer{
+  position: fixed !important; inset: 0 !important;
+  width: 100vw !important; height: 100vh !important;
+  z-index: 0 !important; pointer-events: none !important;
+  opacity: 0; background: transparent;
+  transition: opacity var(--bm-dur-base) var(--bm-ease) !important;
+}
+/* 纯色遮罩允许看到后面的视频与特效：解除 W1Alpha 在 solid 模式隐藏 #bgFx 的限制 */
+html body.bm-w1-mode-solid #bgFx{
+  opacity: 1 !important;
+}
+/* 所有播放按钮统一按首页标准：情绪色（或固定色）渐变 + 反色高对比符号 + 内高光/反射描边 */
+html body.bm-pt-unified #btnPlay.play-btn,
+html body.bm-pt-unified #btnBigPlay,
+html body.bm-pt-unified #btnBigPlay.btn-primary,
+html body.bm-pt-unified #fxsPlay.fxs-play,
+html body.bm-pt-unified #btnMvPlay.mv-btn,
+html body.bm-pt-unified #btnToggle.btn.pink,
+html body.bm-pt-unified #fpPlayAll.btn-primary,
+html body.bm-pt-unified #bmePlayAll.bme-hbtn.pri,
+html body.bm-pt-unified #pmOpPlay.pmm-btn.primary{
+  background: linear-gradient(135deg, rgb(var(--bm-play-a, 251,114,153)) 0%, rgb(var(--bm-play-b, 35,173,229)) 100%) !important;
+  background-image: linear-gradient(135deg, rgb(var(--bm-play-a, 251,114,153)) 0%, rgb(var(--bm-play-b, 35,173,229)) 100%) !important;
+  background-color: rgb(var(--bm-play-a, 251,114,153)) !important;
+  color: var(--bm-play-ink, #ffffff) !important;
+  -webkit-text-fill-color: var(--bm-play-ink, #ffffff) !important;
+  border: 1px solid rgba(255,255,255,.26) !important;
+  box-shadow: 0 8px 24px rgba(var(--bm-play-a, 251,114,153), .42), inset 0 1px 0 rgba(255,255,255,.42), inset 0 -9px 14px rgba(0,0,0,.16) !important;
+  text-shadow: 0 1px 1px rgba(0,0,0,.30) !important;
+  transition: transform var(--bm-dur-fast) var(--bm-ease), filter var(--bm-dur-fast) var(--bm-ease), box-shadow var(--bm-dur-fast) var(--bm-ease) !important;
+}
+html body.bm-pt-unified #btnPlay.play-btn svg,
+html body.bm-pt-unified #btnPlay.play-btn svg.ic,
+html body.bm-pt-unified #btnPlay.play-btn svg .ic,
+html body.bm-pt-unified #btnBigPlay svg,
+html body.bm-pt-unified #btnBigPlay svg.ic,
+html body.bm-pt-unified #fxsPlay.fxs-play svg,
+html body.bm-pt-unified #fxsPlay.fxs-play svg.ic,
+html body.bm-pt-unified #btnBigPlay span,
+html body.bm-pt-unified #btnMvPlay.mv-btn,
+html body.bm-pt-unified #btnToggle.btn.pink,
+html body.bm-pt-unified #fpPlayAll,
+html body.bm-pt-unified #bmePlayAll,
+html body.bm-pt-unified #pmOpPlay{
+  color: var(--bm-play-ink, #ffffff) !important;
+  -webkit-text-fill-color: var(--bm-play-ink, #ffffff) !important;
+}
+html body.bm-pt-unified #btnPlay.play-btn svg.ic,
+html body.bm-pt-unified #btnBigPlay svg.ic,
+html body.bm-pt-unified #fxsPlay.fxs-play svg.ic{
+  filter: drop-shadow(0 1px 1.2px rgba(0,0,0,.46)) drop-shadow(0 -1px 0 rgba(255,255,255,.24)) !important;
+}
+html body.bm-pt-unified #btnPlay.play-btn svg use,
+html body.bm-pt-unified #btnBigPlay svg use,
+html body.bm-pt-unified #fxsPlay.fxs-play svg use{
+  fill: currentColor !important;
+  color: inherit !important;
+}
+html body.bm-pt-unified #btnPlay.play-btn:hover,
+html body.bm-pt-unified #btnBigPlay:hover,
+html body.bm-pt-unified #fxsPlay.fxs-play:hover,
+html body.bm-pt-unified #btnMvPlay.mv-btn:hover,
+html body.bm-pt-unified #btnToggle.btn.pink:hover{
+  filter: brightness(1.08) saturate(1.05) !important;
+  transform: scale(1.06) !important;
+}
+html body.bm-pt-unified #btnPlay.play-btn:active,
+html body.bm-pt-unified #btnBigPlay:active,
+html body.bm-pt-unified #fxsPlay.fxs-play:active,
+html body.bm-pt-unified #btnMvPlay.mv-btn:active,
+html body.bm-pt-unified #btnToggle.btn.pink:active{
+  transform: scale(.96) !important;
+}
+/* 首页主播放按钮（唱片卡 10 键矩阵）历史规则极多，用高优先级 + 专属反色符号规则压过它们 */
+html body.bm-pt-unified #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > button#btnBigPlay#btnBigPlay,
+html body.bm-pt-unified #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card:not(.bm-w6-ws) .now-actions.now-actions > button#btnBigPlay#btnBigPlay{
+  background: linear-gradient(135deg, rgb(var(--bm-play-a, 251,114,153)) 0%, rgb(var(--bm-play-b, 35,173,229)) 100%) !important;
+  background-image: linear-gradient(135deg, rgb(var(--bm-play-a, 251,114,153)) 0%, rgb(var(--bm-play-b, 35,173,229)) 100%) !important;
+  background-color: rgb(var(--bm-play-a, 251,114,153)) !important;
+  color: var(--bm-play-ink, #ffffff) !important;
+  -webkit-text-fill-color: var(--bm-play-ink, #ffffff) !important;
+  border-color: rgba(255,255,255,.26) !important;
+  box-shadow: 0 8px 24px rgba(var(--bm-play-a, 251,114,153), .42), inset 0 1px 0 rgba(255,255,255,.42), inset 0 -9px 14px rgba(0,0,0,.16) !important;
+  text-shadow: 0 1px 1px rgba(0,0,0,.30) !important;
+}
+html body.bm-pt-unified #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > button#btnBigPlay#btnBigPlay > svg.ic,
+html body.bm-pt-unified #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > button#btnBigPlay#btnBigPlay > svg,
+html body.bm-pt-unified #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > button#btnBigPlay#btnBigPlay > span{
+  color: var(--bm-play-ink, #ffffff) !important;
+  -webkit-text-fill-color: var(--bm-play-ink, #ffffff) !important;
+}
+html body.bm-pt-unified #stage#stage#stage#stage#stage#stage#stage#stage#stage#stage#stage .now-card.now-card .now-actions.now-actions > button#btnBigPlay#btnBigPlay > svg.ic{
+  fill: currentColor !important;
+  filter: drop-shadow(0 1px 1.2px rgba(0,0,0,.46)) drop-shadow(0 -1px 0 rgba(255,255,255,.22)) !important;
+}
+/* 精简/关闭模式不做额外缩放反馈 */
+html body.bm-mo-reduced.bm-pt-unified #btnPlay.play-btn:hover,
+html body.bm-mo-off.bm-pt-unified #btnPlay.play-btn:hover,
+html body.bm-mo-reduced.bm-pt-unified #fxsPlay.fxs-play:hover,
+html body.bm-mo-off.bm-pt-unified #fxsPlay.fxs-play:hover{
+  transform: none !important;
+}
+
+/* ---------- 3.1 本片段注入的设置控件样式（设置中心 / 外观面板 / 性能面板） ---------- */
+html body .bm-mt-card .bm-mt-wrap,
+html body #bmMtLookSec .bm-mt-wrap,
+html body #bmMtSetCard .bm-mt-wrap{ display: flex; flex-direction: column; gap: 7px; width: 100%; }
+html body .bm-mt-row{
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  padding: 4px 0; font-size: 11.5px; color: #dbe7fa; line-height: 1.4;
+}
+html body .bm-mt-lb{ flex: 0 0 92px; min-width: 78px; font-weight: 700; color: #cfeeff; font-size: 11.5px; }
+html body .bm-mt-seg{ display: inline-flex; gap: 4px; flex-wrap: wrap; }
+html body .bm-mt-segbtn{
+  appearance: none; -webkit-appearance: none;
+  padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+  border: 1px solid rgba(160,190,240,.24); background: rgba(255,255,255,.05); color: #d5e3fa;
+  cursor: pointer; white-space: nowrap;
+}
+html body .bm-mt-segbtn:hover{ background: rgba(94,242,255,.13); border-color: rgba(94,242,255,.46); color: #fff; }
+html body .bm-mt-segbtn.on{ background: rgba(94,242,255,.22); border-color: rgba(94,242,255,.72); color: #ffffff; }
+html body .bm-mt-sel{
+  background: rgba(12,22,40,.88); border: 1px solid rgba(120,170,255,.38); border-radius: 8px;
+  color: #eaf3ff; font-family: inherit; font-size: 11.5px; padding: 3px 6px; max-width: 190px; outline: none; cursor: pointer;
+}
+html body .bm-mt-sel option{ background: #131b2e; color: #e6f0ff; }
+html body .bm-mt-color{
+  width: 34px; height: 24px; padding: 0; border: 1px solid rgba(140,180,255,.42); border-radius: 6px;
+  background: transparent; cursor: pointer; flex: none;
+}
+html body .bm-mt-range{ width: 112px; height: 18px; accent-color: #5bd1ff; cursor: pointer; flex: none; }
+html body .bm-mt-num{ display: inline-block; min-width: 38px; font-size: 11px; color: #9fe8ff; font-variant-numeric: tabular-nums; font-weight: 600; }
+html body .bm-mt-note{ font-size: 10.5px; line-height: 1.55; color: #93a8ca; margin-top: 2px; }
+html body #bmMtLookSec#bmMtLookSec{ margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+html body #bmMtLookSec .look-title{ color: #8fd8ff; }
+html body #bmMtLookSec .bm-mt-lb{ color: #b9dcff; }
+html body #bmMtLookSec .bm-mt-note{ color: #8fa3c6; }
+html body #bmPhMotionGroup#bmPhMotionGroup .bm-ph-reason{ color: #a9c0e0; }
+html body #bmMtSetCard#bmMtSetCard .w10-hint{ margin-top: 6px; }

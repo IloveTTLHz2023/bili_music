@@ -1,0 +1,6 @@
+
+/* 全屏舞台（#fxStage.on，全屏不透明背景 z-index:80）完全盖住首页背景视频（#bgVideo z-index:0）时：
+   底层视频画面根本不可见，隐藏其图层合成即可省掉整屏视频的合成与滤镜开销；不改动 blur/brightness/opacity 参数，关闭舞台即刻恢复。 */
+html body.bm-w26-stage-on #bgVideo{
+  visibility: hidden !important;
+}

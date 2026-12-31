@@ -1,0 +1,77 @@
+
+/* ============================================================
+   [W3-FS 全屏/屏保统一修复片段]
+   1) 全屏右上角不再裸露功能三钮，入口统一收进底部播放控制条
+   2) 全屏（含原生 Fullscreen / 自定义舞台 / 屏保）下弹窗始终位于舞台上方
+   3) 首页歌词隐藏/显示与全屏歌词同步；KTV 错行双排补齐内描边、多语言/音标/特效同构
+   —— 只覆盖必要选择器，带 W3 前缀，不改 W2/FX/Toolbar/MP 模块
+   ============================================================ */
+
+/* 1) 右上角旧三钮工具组彻底隐藏（入口已并入底部 .fxs-tools） */
+html body #fxStage .bm-fx-tools,
+html body #fxStage .bm-fx-top-tools,
+html body #fxStage #bmFxTopTools{
+  display:none !important; visibility:hidden !important; pointer-events:none !important;
+}
+/* 底部播放菜单：调音/列表/分P 与原有胶囊保持统一尺寸与样式 */
+html body #fxStage #fxsDock .fxs-tools #fxsDockMixerBtn,
+html body #fxStage #fxsDock .fxs-tools #fxsDockEpBtn,
+html body #fxStage #fxsDock .fxs-tools #fxsQueueBtn{
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  flex:none !important; white-space:nowrap !important; min-height:28px !important;
+  padding:5px 10px !important; border-radius:999px !important; line-height:1.2 !important;
+  font-size:11.5px !important; font-weight:600 !important;
+  background:rgba(255,255,255,.08) !important; border:1px solid rgba(255,255,255,.16) !important;
+  color:#eef4ff !important; cursor:pointer !important;
+}
+html body #fxStage #fxsDock .fxs-tools #fxsDockMixerBtn:hover,
+html body #fxStage #fxsDock .fxs-tools #fxsDockEpBtn:hover,
+html body #fxStage #fxsDock .fxs-tools #fxsQueueBtn:hover{
+  background:rgba(255,255,255,.16) !important; border-color:rgba(140,215,255,.45) !important;
+}
+html body #fxStage #fxsDock .fxs-tools #fxsDockMixerBtn.on{ background:rgba(35,173,229,.26) !important; border-color:rgba(126,231,255,.62) !important; color:#e8fbff !important; }
+
+/* 2) 调音台 / 选集弹层：无论挂载在 body 还是全屏宿主内，都固定在舞台最上层 */
+html body #fxStage #mixerPop:not(.hidden),
+html body #mixerPop.bm-w3-fs-pop:not(.hidden){
+  position:fixed !important;
+  top:54px !important; right:16px !important; left:auto !important; bottom:auto !important;
+  transform:none !important;
+  width:min(392px, calc(100vw - 24px)) !important; max-width:calc(100vw - 24px) !important;
+  max-height:calc(100dvh - 120px) !important; overflow-y:auto !important; overflow-x:hidden !important;
+  z-index:2147483200 !important; pointer-events:auto !important;
+  background:rgba(15,19,31,.97) !important; border:1px solid rgba(35,173,229,.38) !important;
+  border-radius:16px !important; box-shadow:0 20px 60px rgba(0,0,0,.62) !important;
+  color:#eef1f8 !important;
+}
+html body #fxStage #episodePop.share-pop:not(.hidden),
+html body #episodePop.share-pop.bm-w3-fs-pop:not(.hidden){
+  position:fixed !important; inset:0 !important;
+  z-index:2147483210 !important; pointer-events:auto !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+}
+html body #fxStage #episodePop.share-pop:not(.hidden) .share-card,
+html body #episodePop.share-pop.bm-w3-fs-pop:not(.hidden) .share-card{
+  position:relative !important; z-index:1 !important; pointer-events:auto !important;
+  max-height:min(80dvh, 680px) !important;
+}
+@media (max-width:680px){
+  html body #fxStage #mixerPop:not(.hidden),
+  html body #mixerPop.bm-w3-fs-pop:not(.hidden){
+    top:48px !important; right:8px !important; width:calc(100vw - 16px) !important; max-width:calc(100vw - 16px) !important;
+  }
+}
+
+/* 3) 首页隐藏歌词时，全屏背景歌词同步隐藏（显示后由 BmLyricCore 当前状态立即恢复，不卡旧句） */
+html body #fxStage.bm-w3-home-lyr-off #fxStageText{
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+}
+
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-row .fxs-univ-textwrap */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-row .fxs-univ-b, html b */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-row .fxs-univ-b */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-row .fxs-univ-f */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-row .fxs-lr-istroke */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap .bk2-row .fxs-univ-phon, htm */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap #bk2RowB #bk2BaseB */
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage.bm-ktv2-on #bmKtv2Wrap #bk2RowB .fxs-lr-istroke */

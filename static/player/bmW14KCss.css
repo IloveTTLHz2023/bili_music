@@ -1,0 +1,231 @@
+
+/* ===================== 1) K 歌窗整体：顶栏收敛 + 底部重排 ===================== */
+html body #mvWin.uk-active #mvBar{ height:36px; }
+html body #mvWin.uk-active #mvBar #btnMvPlay,
+html body #mvWin.uk-active #mvBar #btnMvQ,
+html body #mvWin.uk-active #mvBar #btnMvMixer,
+html body #mvWin.uk-active #mvBar #btnMvQueue,
+html body #mvWin.uk-active #mvBar #btnMvEp{ display:none !important; }
+html body #mvWin.uk-active #mvTools,
+html body #mvWin.uk-active #mvToolsPill,
+html body #mvWin.uk-active #btnKtvFloatClose{ display:none !important; }
+html body #mvWin.kv14-on #mvQPop.mv-qpop{ display:none !important; }
+
+/* 底部播放栏（flex 子项，位于 mvBody 之下） */
+html body #mvWin #kv14Dock{
+  flex:none; position:relative; z-index:44; display:none; flex-direction:column; gap:1px;
+  padding:4px 26px 8px 26px; box-sizing:border-box;
+  background:linear-gradient(180deg, rgba(16,20,34,.90) 0%, rgba(8,11,19,.985) 60%);
+  border-top:1px solid rgba(251,114,153,.26);
+  box-shadow:0 -10px 28px rgba(0,0,0,.45);
+  font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+}
+html body #mvWin.uk-active #kv14Dock{ display:flex; }
+
+#kv14Prog{ height:18px; display:flex; align-items:center; gap:8px; }
+#kv14ProgBar{
+  flex:1; min-width:60px; height:5px; border-radius:99px; background:rgba(255,255,255,.13);
+  overflow:hidden; cursor:pointer; position:relative; transition:height .12s ease;
+}
+#kv14ProgBar:hover{ height:7px; }
+#kv14ProgFill{ height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,#23ade5,#fb7299); }
+.kv14-tm{ font-size:10.5px; color:#a9b6d2; min-width:34px; text-align:center; font-variant-numeric:tabular-nums; letter-spacing:.2px; }
+.kv14-tm.dur{ color:#8593b0; }
+
+html body #mvWin #kv14Dock .kv14-row{
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center;
+  column-gap:10px; min-height:62px;
+}
+html body #mvWin #kv14Dock .kv14-side{ display:flex; align-items:center; gap:5px; flex-wrap:wrap; min-width:0; }
+html body #mvWin #kv14Dock .kv14-right{ justify-content:flex-end; }
+html body #mvWin #kv14Dock .kv14-center{
+  display:flex; align-items:center; justify-content:center; gap:14px; justify-self:center;
+}
+html body #mvWin #kv14Dock .kv14-b{
+  height:29px; padding:0 10px; border-radius:9px; font-family:inherit; font-size:11.5px; font-weight:700;
+  color:#dbe6fb; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.13);
+  cursor:pointer; white-space:nowrap; line-height:1; transition:background .15s ease, border-color .15s ease, color .15s ease;
+}
+html body #mvWin #kv14Dock .kv14-b:hover{ background:rgba(94,242,255,.16); border-color:rgba(94,242,255,.42); color:#fff; }
+html body #mvWin #kv14Dock .kv14-b.on{
+  background:linear-gradient(135deg, rgba(251,114,153,.34), rgba(94,242,255,.20));
+  border-color:rgba(251,114,153,.62); color:#ffe3ee;
+}
+html body #mvWin #kv14Dock .kv14-nav{
+  width:36px; height:36px; border-radius:50%; display:grid; place-items:center; cursor:pointer;
+  color:#e8eefc; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15);
+  transition:background .15s ease, transform .12s ease;
+}
+html body #mvWin #kv14Dock .kv14-nav:hover{ background:rgba(255,255,255,.2); }
+html body #mvWin #kv14Dock .kv14-nav:active{ transform:scale(.94); }
+html body #mvWin #kv14Dock .kv14-nav svg.ic{ width:17px; height:17px; display:block; }
+/* 播放键：居中、更大、更显眼 */
+html body #mvWin #kv14Dock .kv14-play{
+  width:60px; height:60px; border-radius:50%; display:grid; place-items:center; cursor:pointer;
+  color:#1d0b13;
+  background:radial-gradient(circle at 32% 26%, #ffd3e0 0%, #fb7299 52%, #e04a7e 100%);
+  border:2px solid rgba(255,255,255,.72);
+  box-shadow:0 6px 20px rgba(251,114,153,.58), 0 0 0 4px rgba(251,114,153,.16), inset 0 1px 2px rgba(255,255,255,.6);
+  transition:transform .12s ease, box-shadow .16s ease;
+}
+html body #mvWin #kv14Dock .kv14-play:hover{
+  transform:scale(1.06);
+  box-shadow:0 9px 28px rgba(251,114,153,.74), 0 0 0 5px rgba(251,114,153,.22), inset 0 1px 2px rgba(255,255,255,.6);
+}
+html body #mvWin #kv14Dock .kv14-play:active{ transform:scale(.96); }
+html body #mvWin #kv14Dock .kv14-play svg.ic{ width:28px; height:28px; display:block; }
+
+/* ===================== 2) 窗内设置抽屉（复用原有 K 歌控件） ===================== */
+html body #mvWin #kv14Sheet{
+  position:absolute; left:8px; right:8px; bottom:104px; z-index:60; display:none; flex-direction:column;
+  max-height:min(62%, 420px); border-radius:16px; overflow:hidden;
+  background:rgba(12,16,29,.975); border:1px solid rgba(251,114,153,.32);
+  box-shadow:0 18px 52px rgba(0,0,0,.64); color:#eaf0ff;
+  font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; font-size:12px;
+}
+html body #mvWin #kv14Sheet.kv14-open{ display:flex; }
+html body #mvWin #kv14Sheet .kv14-shead{
+  flex:none; display:flex; align-items:center; gap:6px; padding:8px 10px;
+  border-bottom:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.03);
+}
+html body #mvWin #kv14Sheet .kv14-tab{
+  height:28px; padding:0 12px; border-radius:999px; border:1px solid transparent; background:transparent;
+  color:#aebbd6; font-family:inherit; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;
+}
+html body #mvWin #kv14Sheet .kv14-tab:hover{ color:#fff; background:rgba(255,255,255,.07); }
+html body #mvWin #kv14Sheet .kv14-tab.on{
+  background:rgba(251,114,153,.24); border-color:rgba(251,114,153,.6); color:#ffe2ee;
+}
+html body #mvWin #kv14Sheet .kv14-sp{ flex:1; }
+html body #mvWin #kv14Sheet .kv14-x{
+  width:28px; height:28px; border-radius:9px; border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.06); color:#cfd8ea; font-size:16px; line-height:1; cursor:pointer;
+}
+html body #mvWin #kv14Sheet .kv14-x:hover{ background:rgba(251,114,153,.28); color:#fff; }
+html body #mvWin #kv14Sheet .kv14-sbody{ overflow-y:auto; overscroll-behavior:contain; padding:10px 12px 12px; }
+html body #mvWin #kv14Sheet .kv14-pane{ display:none; }
+html body #mvWin #kv14Sheet .kv14-pane.on{ display:block; }
+html body #mvWin #kv14Sheet .kv14-grp{
+  margin:0 0 10px; padding:8px 10px 9px; border-radius:12px;
+  background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07);
+}
+html body #mvWin #kv14Sheet .kv14-grp:last-child{ margin-bottom:0; }
+html body #mvWin #kv14Sheet .kv14-grp > b{
+  display:block; margin-bottom:7px; font-size:11.5px; font-weight:700; color:#9fe8ff; letter-spacing:.3px;
+}
+html body #mvWin #kv14Sheet .kv14-line{ display:flex; align-items:center; flex-wrap:wrap; gap:7px 10px; font-size:11.5px; color:#c9d6f0; }
+html body #mvWin #kv14Sheet .kv14-line .mv-sep{ display:none; }
+html body #mvWin #kv14Sheet .kv14-line .mv-btn{
+  height:28px; padding:0 10px; border-radius:9px; font-size:11.5px; font-weight:700;
+  color:#dbe6fb; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.13); cursor:pointer;
+}
+html body #mvWin #kv14Sheet .kv14-line .mv-btn.on,
+html body #mvWin #kv14Sheet .kv14-line .mv-btn.primary{
+  background:rgba(251,114,153,.24); border-color:rgba(251,114,153,.6); color:#ffe2ee;
+}
+html body #mvWin #kv14Sheet .kv14-line .mv-lab{ display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:#b9c8e2; }
+html body #mvWin #kv14Sheet .kv14-line .mv-sel{
+  background:#131b2e; color:#e6efff; border:1px solid rgba(255,255,255,.16); border-radius:8px;
+  padding:4px 6px; font-size:11.5px; max-width:190px; outline:none;
+}
+html body #mvWin #kv14Sheet .kv14-line .mv-rng{ width:130px; accent-color:#fb7299; cursor:pointer; }
+html body #mvWin #kv14Sheet .kv14-line .ktv-off-txt{ min-width:52px; }
+/* 复用的 #ukCtrlBar：放进抽屉后改为普通流式布局，始终展开 */
+html body #mvWin #kv14Sheet #ukCtrlBar{
+  position:static !important; max-width:none !important; width:100%; box-sizing:border-box;
+  padding:0 !important; margin:0 !important; background:transparent !important; border:0 !important;
+  box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  justify-content:flex-start !important; align-items:center; gap:6px !important; flex-wrap:wrap;
+}
+html body #mvWin #kv14Sheet #ukCtrlBar.uk-mini{ padding:0 !important; background:transparent !important; }
+html body #mvWin #kv14Sheet #ukCtrlBar.uk-mini .uk-fold-part{ display:inline-flex !important; align-items:center; flex-wrap:wrap; gap:6px; }
+html body #mvWin #kv14Sheet #ukCtrlBar #ukMiniToggle{ display:none !important; }
+html body #mvWin #kv14Sheet #ukCtrlBar .uk-b{ height:26px; padding:0 8px; font-size:11px; font-family:inherit; }
+html body #mvWin #kv14Sheet #ukCtrlBar select.uk-sel{ max-width:150px; background:#131b2e; color:#e6efff; }
+/* 封面手动设置控件 */
+html body #mvWin #kv14Sheet .kv14-ck{ display:inline-flex; align-items:center; gap:5px; cursor:pointer; color:#e4ecff; font-weight:600; }
+html body #mvWin #kv14Sheet .kv14-ck input{ accent-color:#fb7299; width:14px; height:14px; }
+html body #mvWin #kv14Sheet .kv14-row2{ display:flex; align-items:center; gap:9px; margin-top:7px; font-size:11.5px; color:#b9c8e2; }
+html body #mvWin #kv14Sheet .kv14-row2 > span:first-child{ flex:none; width:64px; color:#9fb0cf; }
+html body #mvWin #kv14Sheet .kv14-row2 input[type=range]{ flex:1; min-width:80px; accent-color:#fb7299; cursor:pointer; }
+html body #mvWin #kv14Sheet .kv14-row2 b{ flex:none; width:46px; text-align:right; color:#8fe9ff; font-variant-numeric:tabular-nums; font-size:11.5px; }
+html body #mvWin #kv14Sheet .kv14-tip{ margin-top:8px; font-size:11px; line-height:1.55; color:#8fa4c4; }
+html body #mvWin #kv14Sheet .kv14-b{
+  height:27px; padding:0 10px; border-radius:8px; font-family:inherit; font-size:11.5px; font-weight:700;
+  color:#dbe6fb; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.13); cursor:pointer; white-space:nowrap;
+}
+html body #mvWin #kv14Sheet .kv14-b:hover{ background:rgba(94,242,255,.16); border-color:rgba(94,242,255,.42); color:#fff; }
+
+/* ===================== 3) 窗内清晰度面板（复用 #selMvQ/#selMvA） ===================== */
+html body #mvWin #kv14QualPanel{
+  position:absolute; right:12px; bottom:104px; z-index:62; width:min(320px, calc(100% - 24px));
+  display:flex; flex-direction:column; gap:8px; padding:10px 12px 11px; border-radius:14px;
+  background:rgba(13,18,31,.98); border:1px solid rgba(94,242,255,.30);
+  box-shadow:0 16px 44px rgba(0,0,0,.62); color:#dce8ff; font-size:12px;
+  font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+}
+html body #mvWin #kv14QualPanel.hidden{ display:none !important; }
+html body #mvWin #kv14QualPanel .kv14-qt{ display:flex; align-items:center; justify-content:space-between; font-size:12.5px; font-weight:700; color:#eaf3ff; }
+html body #mvWin #kv14QualPanel .kv14-qx{
+  width:24px; height:24px; border-radius:8px; border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.06); color:#cfd8ea; font-size:14px; line-height:1; cursor:pointer;
+}
+html body #mvWin #kv14QualPanel .kv14-qrow{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11.5px; color:#b9c8e2; }
+html body #mvWin #kv14QualPanel .kv14-qrow span:first-child{ white-space:nowrap; }
+html body #mvWin #kv14QualPanel .mv-sel{
+  max-width:178px; background:#131b2e; color:#e6efff; border:1px solid rgba(255,255,255,.16);
+  border-radius:8px; padding:4px 6px; font-size:11.5px; outline:none;
+}
+html body #mvWin #kv14QualPanel .mvq-tip{ font-size:10.5px; line-height:1.55; color:#8fa0bd; border-top:1px dashed rgba(255,255,255,.10); padding-top:6px; }
+
+/* ===================== 4) 内嵌弹层：调音台 / 选集 / 列表抽屉 ===================== */
+html body #mvWin.kv14-on #mixerPop.kv14-embed:not(.hidden){
+  position:absolute !important; top:44px !important; right:8px !important; left:auto !important; bottom:104px !important;
+  width:min(372px, calc(100% - 16px)) !important; max-width:none !important; max-height:none !important;
+  overflow-y:auto !important; overflow-x:hidden !important; z-index:64 !important; transform:none !important;
+  border-radius:14px !important; background:rgba(13,18,31,.98) !important;
+  border:1px solid rgba(35,173,229,.36) !important; box-shadow:0 18px 48px rgba(0,0,0,.62) !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  animation:none !important; transition:none !important; opacity:1 !important;
+}
+/* 注意：W3 的 html body #episodePop.share-pop.bm-w3-fs-pop:not(.hidden) 优先级很高（会被它拉成全屏），
+   这里用 #mvWin#mvWin + :not(.hidden) 双重提升，确保内嵌在 K 歌窗内而不是盖住整屏 */
+html body #mvWin#mvWin.kv14-on #episodePop.share-pop.kv14-embed:not(.hidden){
+  position:absolute !important; inset:44px 8px 104px !important; z-index:66 !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  background:rgba(4,6,12,.74) !important; border-radius:14px !important; padding:10px !important;
+  overflow:auto !important; transform:none !important;
+  animation:none !important; transition:none !important; opacity:1 !important;
+}
+html body #mvWin#mvWin.kv14-on #episodePop.share-pop.kv14-embed.hidden{ display:none !important; }
+html body #mvWin#mvWin.kv14-on #episodePop.share-pop.kv14-embed:not(.hidden) .share-card{
+  max-height:100% !important; width:min(580px, 100%) !important; box-shadow:0 18px 50px rgba(0,0,0,.62) !important;
+  position:relative !important; z-index:1 !important; pointer-events:auto !important;
+  animation:none !important; transition:none !important; opacity:1 !important;
+}
+html body #mvWin.kv14-on #fxsDrawer.fxs-drawer{
+  position:absolute !important; left:10px !important; right:auto !important;
+  width:min(440px, calc(100% - 20px)) !important; bottom:104px !important;
+  height:min(62%, 390px) !important; z-index:60 !important; border-radius:16px !important;
+  transition:none !important;
+}
+html body #mvWin.kv14-on #fxsDrawer.fxs-drawer.open{ opacity:1 !important; visibility:visible !important; pointer-events:auto !important; transform:none !important; }
+
+/* ===================== 5) 封面手动覆盖：压过自动避让/自动隐藏 ===================== */
+html body #mvWin.kv14-cover-manual #ukCoverBox,
+html body #mvWin.kv14-cover-manual #ukCoverBox.bm-embedded-away,
+html body #mvWin.kv14-cover-manual #ukCoverBox.bm-embedded-back{
+  transition:none !important; animation:none !important;
+  translate:none !important; scale:1 !important; transform:none !important;
+  opacity:1 !important; visibility:visible !important; pointer-events:none !important;
+  z-index:8 !important;
+}
+html body #mvWin.kv14-cover-manual #ukCoverBox.bm-embedded-away{ /* 已被内联 display 接管；这里只兜底可见性 */ }
+
+/* 小窗 / 窄宽自适应 */
+@media (max-width: 900px){
+  html body #mvWin #kv14Dock{ padding-left:12px; padding-right:12px; }
+  html body #mvWin #kv14Dock .kv14-b{ height:26px; padding:0 7px; font-size:11px; }
+  html body #mvWin #kv14Dock .kv14-play{ width:52px; height:52px; }
+  html body #mvWin #kv14Dock .kv14-play svg.ic{ width:24px; height:24px; }
+}

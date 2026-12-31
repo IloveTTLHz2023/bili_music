@@ -1,0 +1,143 @@
+
+/* 旧折叠胶囊 / 旧队列填充面板 / 旧「折叠居中」按钮 永久压制（防止多个折叠脚本叠着跑） */
+html body #bmLyricRestorePill,
+html body #pmLyricOffFill,
+html body #pmFoldCenterBtn{ display:none !important; }
+
+/* ---------------- 大封面悬停简洁模式 ---------------- */
+@media (min-width:821px){
+  html body #stage > .now-card.bm-clean-on{
+    grid-template-rows:auto auto !important;
+    align-content:center !important;
+  }
+  html body #stage > .now-card.bm-clean-on #coverStage.cover-stage,
+  html body #stage > .now-card.pm-lc-card #coverStage.cover-stage{
+    grid-column:1 !important; grid-row:1 !important;
+    width:min(100%, 276px) !important; max-width:276px !important; height:auto !important;
+    aspect-ratio:1 / 1 !important; justify-self:center !important; align-self:center !important;
+    margin:0 auto !important;
+    transform:scale(1) !important; transform-origin:center center !important;
+    transition:transform .38s cubic-bezier(.22,.75,.24,1) !important;
+  }
+  html body #stage > .now-card.bm-clean-on.bm-clean-hover #coverStage.cover-stage{
+    transform:scale(.74) !important;
+  }
+  /* 左栏元信息精简：平时只留歌名与一行小信息，按钮平滑展开 */
+  html body #stage > .now-card.bm-clean-on #pmLeftMetaBox{
+    display:flex !important; flex-direction:column !important; align-items:center !important;
+    justify-content:flex-start !important; width:100% !important; gap:6px !important;
+    grid-column:1 !important; grid-row:2 !important; align-self:center !important;
+    transition:margin-top .38s cubic-bezier(.22,.75,.24,1) !important;
+  }
+  html body #stage > .now-card.bm-clean-on #nowBadge,
+  html body #stage > .now-card.bm-clean-on #nsLine,
+  html body #stage > .now-card.bm-clean-on #biliOpsBar,
+  html body #stage > .now-card.bm-clean-on #nowChips,
+  html body #stage > .now-card.bm-clean-on #pmLeftMetaBox > .chips{
+    display:none !important;
+  }
+  html body #stage > .now-card.bm-clean-on #pmLeftMetaBox #nowTitle{
+    text-align:center !important; margin:0 !important; width:100% !important;
+    font-size:16px !important; line-height:1.35 !important; font-weight:700 !important;
+  }
+  html body #stage > .now-card.bm-clean-on #pmLeftMetaBox .now-actions.now-actions{
+    display:grid !important; grid-template-columns:repeat(4, minmax(0,1fr)) !important;
+    gap:8px !important; width:100% !important; margin:0 !important; padding:0 !important;
+    overflow:hidden !important; align-items:center !important; justify-items:stretch !important;
+    max-height:0 !important; opacity:0 !important; margin-top:0 !important;
+    pointer-events:none !important;
+    transition:max-height .36s cubic-bezier(.22,.75,.24,1), opacity .28s ease, margin-top .36s cubic-bezier(.22,.75,.24,1) !important;
+  }
+  html body #stage > .now-card.bm-clean-on.bm-clean-hover #pmLeftMetaBox .now-actions.now-actions{
+    max-height:130px !important; opacity:1 !important; margin-top:10px !important; pointer-events:auto !important;
+  }
+  html body #stage > .now-card.bm-clean-on #pmLeftMetaBox .now-actions > *{
+    position:static !important; margin:0 !important; width:100% !important; min-width:0 !important;
+    max-width:100% !important; height:32px !important; min-height:32px !important; max-height:32px !important;
+  }
+}
+
+/* ---------------- 歌词收起时的右栏内容宿主（位置尺寸固定与歌词态一致） ---------------- */
+html body #stage > .now-card #lyricBox.lyric-box.hidden.pm-lc-host,
+html body #stage > .now-card #lyricBox.lyric-box.pm-lc-host{
+  display:flex !important; flex-direction:column !important; max-height:none !important;
+}
+html body #stage > .now-card #lyricBox.lyric-box.pm-lc-host #lyricList,
+html body #stage > .now-card #lyricBox.lyric-box.pm-lc-host #lyricSuspectTip,
+html body #stage > .now-card #lyricBox.lyric-box.pm-lc-host > .lyric-foot{
+  display:none !important;
+}
+/* 歌词收起态左列若因紧凑行高被挤压，封面保持原位不受影响 */
+html body.pm-lc-hide-bgfx #bgFx{ opacity:0 !important; }
+
+/* 透出背景模式：框体完全透明无边框无模糊，只留悬停才显现的小胶囊 */
+html body #stage .now-card #lyricBox.lyric-box.bm-lc-bg-clear #bmCleanBgPill{
+  display:none; position:absolute; top:10px; left:10px; z-index:25;
+  padding:5px 12px; border-radius:999px; font-size:12px; font-weight:600; cursor:pointer;
+  background:rgba(18,25,43,.78); color:#dff3ff; border:1px solid rgba(126,231,255,.38);
+}
+html body #stage .now-card #lyricBox.lyric-box.bm-lc-bg-clear:hover #bmCleanBgPill{ display:inline-flex; }
+html body #stage .now-card #lyricBox.lyric-box.bm-lc-bg-clear .pm-lc-bg-pill{ display:none !important; }
+
+#pmStableLyricContent{
+  display:none; flex-direction:column; flex:1 1 auto; min-height:200px; width:100%;
+  box-sizing:border-box; position:relative;
+}
+#pmStableLyricContent .pm-lc-bg-pill{ display:none !important; }
+#pmStableLyricContent .pm-lc-toolbar{
+  flex:none; display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:8px 10px;
+  border-bottom:1px solid rgba(255,255,255,.08); position:relative; z-index:3;
+}
+#pmStableLyricContent .pm-lc-head-lb{ font-size:12.5px; font-weight:600; color:#cfe2ff; margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:38%; }
+#pmStableLyricContent .pm-lc-tab,
+#pmStableLyricContent .pm-lc-restore{
+  border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.06); color:#d7e6ff;
+  font-size:11.5px; border-radius:7px; padding:3px 9px; cursor:pointer; line-height:1.3; white-space:nowrap;
+}
+#pmStableLyricContent .pm-lc-tab{ display:none; }
+#pmStableLyricContent:hover .pm-lc-tab{ display:inline-flex; }
+#pmStableLyricContent .pm-lc-tab.on{ background:rgba(91,209,255,.22); border-color:rgba(91,209,255,.5); color:#fff; }
+#pmStableLyricContent .pm-lc-restore{ background:rgba(91,209,255,.16); border-color:rgba(91,209,255,.38); color:#e2f6ff; }
+#pmStableLyricContent .pm-lc-stage{ flex:1 1 auto; min-height:0; position:relative; display:flex; overflow:hidden; }
+#pmStableLyricContent .pm-lc-pane{ display:none; flex:1 1 auto; min-height:0; width:100%; position:relative; overflow:hidden; }
+#pmStableLyricContent .pm-lc-pane.on{ display:flex; }
+#pmStableLyricContent .pm-lc-cv{ width:100% !important; height:100% !important; display:block; }
+#pmStableLyricContent .p-fx canvas{ position:absolute; inset:0; }
+
+/* 当前歌单列表（分批加载，点击即播） */
+#pmStableLyricContent .pm-lc-qlist{ flex:1 1 auto; overflow-y:auto; padding:6px 8px; width:100%; box-sizing:border-box; }
+#pmStableLyricContent .pm-lc-qrow{
+  display:flex; align-items:center; gap:9px; padding:5px 8px; border-radius:9px; cursor:pointer; margin-bottom:2px;
+}
+#pmStableLyricContent .pm-lc-qrow:hover{ background:rgba(91,209,255,.10); }
+#pmStableLyricContent .pm-lc-qrow.cur{ background:rgba(251,114,153,.17); }
+#pmStableLyricContent .pm-lc-qi{ width:22px; flex:none; text-align:center; font-size:11px; color:#8ea6cf; }
+#pmStableLyricContent .pm-lc-qrow.cur .pm-lc-qi{ color:#ff8fb2; }
+#pmStableLyricContent .pm-lc-qth{ width:38px; height:38px; flex:none; border-radius:7px; object-fit:cover; background:#182238; display:block; }
+#pmStableLyricContent .pm-lc-qmeta{ flex:1 1 auto; min-width:0; }
+#pmStableLyricContent .pm-lc-qt{ font-size:12.5px; font-weight:600; color:#eaf2ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#pmStableLyricContent .pm-lc-qrow.cur .pm-lc-qt{ color:#ffd7e4; }
+#pmStableLyricContent .pm-lc-qu{ font-size:11px; color:#8ea4c8; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#pmStableLyricContent .pm-lc-qempty{ padding:22px; text-align:center; font-size:12.5px; color:#8ea4c8; }
+
+/* 封面律动面板 */
+#pmStableLyricContent .p-cover{ align-items:center; justify-content:center; }
+#pmStableLyricContent .pm-lc-cover-box{ position:relative; margin:auto; }
+#pmStableLyricContent .pm-lc-cover-img{ position:absolute; border-radius:50%; object-fit:cover; box-shadow:0 8px 30px rgba(0,0,0,.5); }
+#pmStableLyricContent .pm-lc-cover-cv{ position:absolute; pointer-events:none; }
+
+/* 封面排版设置弹窗 */
+#bmCleanStagePop{
+  position:fixed; z-index:140000; width:304px; box-sizing:border-box; padding:12px 13px; border-radius:14px;
+  background:rgba(18,24,40,.98); border:1px solid rgba(120,175,255,.32); box-shadow:0 20px 60px rgba(0,0,0,.6);
+  color:#e6efff; font-size:12px;
+}
+#bmCleanStagePop.hidden{ display:none !important; }
+#bmCleanStagePop .bcsp-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
+#bmCleanStagePop .bcsp-head b{ font-size:13px; color:#fff; }
+#bmCleanStagePop #bcspClose{ background:none; border:none; color:#9fb2d0; font-size:16px; cursor:pointer; }
+#bmCleanStagePop .bcsp-row{ display:flex; align-items:flex-start; gap:7px; margin:7px 0; cursor:pointer; line-height:1.45; color:#d4e2f8; }
+#bmCleanStagePop .bcsp-row input{ margin-top:2px; accent-color:#5bd1ff; flex:none; }
+#bmCleanStagePop .bcsp-check{ padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,.08); margin-bottom:9px; }
+#bmCleanStagePop .bcsp-sec{ font-size:12px; font-weight:600; color:#9fe0ff; margin-bottom:4px; }
+#bmCleanStagePop .bcsp-tip{ font-size:11px; color:#8ea4c8; line-height:1.5; margin-top:8px; }

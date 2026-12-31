@@ -1,0 +1,208 @@
+
+/* =========================================================================
+ * Wave5 多语言歌词统一补丁（样式）
+ * 目标：中/英/俄/日等语言在首页列表、全屏经典、KTV2 错行双排、K歌窗口、背景大歌词
+ *      使用同一套主文字填充/描边/颜色规则与注音/译文层级，仅排版位置不同。
+ * 说明：本片段最后注入，仅在末尾追加规则，不改写已有规则；不动 wave1 透明度/封面锁/悬停/性能保护。
+ * ========================================================================= */
+
+/* ---------- 主文字（底字）统一：同一字体族、同一字重、同一底字色/描边变量 ---------- */
+html body:not([data-lyr-fill="invert"]) #lyricList .lyric-line.bm-uni.bm-ml-row .ll-b.fxs-univ-b,
+html body:not([data-lyr-fill="invert"]) #lyricList .lyric-line.bm-uni.bm-ml-row .ll-f.fxs-univ-f,
+html body #fxStage #fxStageCur .fxs-univ-b,
+html body #fxStage #fxStageCur .fxs-univ-f,
+html body #bgLyric.bg-lyric-rich .bgl-b,
+html body #bgLyric.bg-lyric-rich .bgl-f{
+  font-family:var(--bm-font-lyr, 'Segoe UI','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif) !important;
+  font-weight:700 !important;
+}
+html body:not([data-lyr-fill="invert"]) #lyricList .lyric-line.bm-uni.bm-ml-row .ll-b.fxs-univ-b{
+  color:var(--uni-base,#ffffff) !important;
+  -webkit-text-fill-color:var(--uni-base,#ffffff) !important;
+  -webkit-text-stroke:var(--uni-m-sw,1.4px) var(--uni-sc,#0a1020) !important;
+  paint-order:stroke fill !important;
+  text-shadow:0 2px 8px rgba(0,0,0,.45) !important;
+  background:none !important;
+}
+
+/* ---------- 主文字填充层统一：同一渐变公式（颜色 --uni-accent，进度 --p），中英俄日一致且中文必有填充 ---------- */
+html body:not([data-lyr-fill="invert"]):not([data-lyr-sweep="0"]) #lyricList .lyric-line.bm-uni.bm-ml-row.cur .ll-f.fxs-univ-f,
+html body:not([data-lyr-fill="invert"]):not([data-lyr-sweep="0"]) #lyricList .lyric-line.bm-uni.bm-ml-row.sung .ll-f.fxs-univ-f,
+html body:not([data-lyr-fill="invert"]):not([data-lyr-sweep="0"]) #fxStage #fxStageCur #fxStageFill,
+html body:not([data-lyr-fill="invert"]):not([data-lyr-sweep="0"]) #ktvLayer #ktvFill{
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  position:absolute !important;
+  left:0 !important; right:0 !important; top:0 !important; bottom:0 !important;
+  width:auto !important; height:auto !important;
+  margin:0 !important; padding:0 !important;
+  font-size:inherit !important;
+  font-family:var(--bm-font-lyr, 'Segoe UI','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif) !important;
+  font-weight:700 !important;
+  color:transparent !important;
+  -webkit-text-fill-color:transparent !important;
+  background-color:transparent !important;
+  background-image:linear-gradient(90deg, var(--uni-accent,#5ef2ff) 0%, var(--uni-accent,#5ef2ff) var(--p,0%), rgba(0,0,0,0) var(--p,0%)) !important;
+  background-size:100% 100% !important;
+  background-position:0 0 !important;
+  background-repeat:no-repeat !important;
+  -webkit-background-clip:text !important;
+  background-clip:text !important;
+  clip-path:none !important;
+  -webkit-clip-path:none !important;
+  -webkit-text-stroke:0 transparent !important;
+  paint-order:normal !important;
+  text-shadow:none !important;
+  mix-blend-mode:normal !important;
+  filter:none !important;
+  isolation:auto !important;
+  z-index:5 !important;
+  pointer-events:none !important;
+  white-space:normal !important;
+  word-break:break-word !important;
+  overflow-wrap:break-word !important;
+  line-height:inherit !important;
+  letter-spacing:inherit !important;
+}
+/* 填充层内部若存在子节点，一律透明不遮挡渐变 */
+html body:not([data-lyr-fill="invert"]) #ktvLayer #ktvFill *,
+html body:not([data-lyr-fill="invert"]) #lyricList .lyric-line.bm-ml-row .ll-f *,
+html body:not([data-lyr-fill="invert"]) #fxStage #fxStageFill *{
+  color:transparent !important;
+  -webkit-text-fill-color:transparent !important;
+  background:none !important;
+  background-image:none !important;
+  -webkit-text-stroke:0 transparent !important;
+  text-shadow:none !important;
+}
+/* 背景大歌词（屏保/背景层）填充层与上面使用同一公式 */
+html body:not([data-lyr-fill="invert"]):not([data-lyr-sweep="0"]) #bgLyric.bg-lyric-rich .bgl-f{
+  display:block !important;
+  visibility:visible !important;
+  color:transparent !important;
+  -webkit-text-fill-color:transparent !important;
+  background-color:transparent !important;
+  background-image:linear-gradient(90deg, var(--uni-accent,#5ef2ff) 0%, var(--uni-accent,#5ef2ff) var(--p,0%), rgba(0,0,0,0) var(--p,0%)) !important;
+  -webkit-background-clip:text !important;
+  background-clip:text !important;
+  -webkit-text-stroke:0 transparent !important;
+  text-shadow:none !important;
+}
+/* 关闭进度扫色时统一隐藏各视图填充层 */
+html body[data-lyr-sweep="0"] #lyricList .lyric-line .ll-f,
+html body[data-lyr-sweep="0"] #fxStage #fxStageFill,
+html body[data-lyr-sweep="0"] #ktvLayer #ktvFill,
+html body[data-lyr-sweep="0"] #bgLyric.bg-lyric-rich .bgl-f{
+  display:none !important;
+  visibility:hidden !important;
+}
+
+/* ---------- K歌窗口 (#ktvLayer) 与全屏/首页统一：字体族、底字、扫色填充 ---------- */
+html body #ktvLayer,
+html body #ktvLayer .ktv-base,
+html body #ktvLayer .ktv-fill,
+html body #ktvLayer #ktvInner,
+html body #ktvLayer .ktv-next,
+html body #ktvLayer .ktv-phon-line,
+html body #ktvLayer .bm-w5-ktv-tr{
+  font-family:var(--ktv-font, var(--bm-font-lyr, "Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif)) !important;
+}
+html body:not([data-font-ink="cursor"]):not([data-lyr-fill="invert"]) #ktvLayer .ktv-base{
+  color:var(--uni-base,#ffffff) !important;
+  -webkit-text-fill-color:var(--uni-base,#ffffff) !important;
+  -webkit-text-stroke:var(--uni-sw,2.5px) var(--uni-sc,#0a1020) !important;
+  paint-order:stroke fill !important;
+  text-shadow:0 2px 10px rgba(0,0,0,.45) !important;
+}
+html body #ktvLayer .ktv-cur{ font-weight:700 !important; line-height:1.3 !important; letter-spacing:.02em !important; }
+html body #ktvLayer .ktv-base, html body #ktvLayer .ktv-fill, html body #ktvLayer #ktvInner{ font-weight:700 !important; }
+
+/* ---------- 注音 / 罗马音行：同一字体、同一颜色变量、同一描边与层级 ---------- */
+html body[data-font-ink][data-lyr-fill] #lyricList .lyric-line.bm-uni.bm-ml-row > .uni-phon.fxs-univ-phon,
+html body #lyricList .lyric-line.bm-ml-row > .uni-phon,
+html body .fxs-univ-phon,
+html body #bgLyric.bg-lyric-rich .bgl-phon,
+html body #ktvLayer .ktv-phon-line{
+  font-family:'Segoe UI','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif !important;
+  font-weight:500 !important;
+  line-height:1.3 !important;
+  letter-spacing:.35px !important;
+  color:var(--uni-phon-color, rgba(225,238,255,.92)) !important;
+  -webkit-text-fill-color:var(--uni-phon-color, rgba(225,238,255,.92)) !important;
+  -webkit-text-stroke:var(--uni-phon-sw, .6px) var(--uni-phon-sc, rgba(8,14,28,.85)) !important;
+  paint-order:stroke fill !important;
+  text-shadow:0 1px 6px rgba(0,0,0,.65) !important;
+  text-align:inherit !important;
+  background:none !important;
+  opacity:1 !important;
+  mix-blend-mode:normal !important;
+  white-space:normal !important;
+  word-break:break-word !important;
+}
+html body #lyricList .lyric-line.bm-ml-row > .uni-phon{ font-size:.5em !important; margin:0 0 3px 0 !important; display:block; text-align:center !important; }
+html body #ktvLayer .ktv-phon-line{ font-size:.44em !important; margin:4px auto 0 !important; display:block; min-height:0 !important; }
+
+/* ---------- 中文翻译 / 对照行（次级行）：统一颜色变量与字重，层级低于主歌词 ---------- */
+html body[data-font-ink][data-lyr-fill] #lyricList .lyric-line.bm-uni.bm-ml-row > .bm-lrc-tr,
+html body[data-font-ink][data-lyr-fill] #lyricList .lyric-line.bm-uni.bm-ml-row.cur > .bm-lrc-tr,
+html body[data-font-ink][data-lyr-fill] #fxStage #fxStageCur .fxs-univ-tr,
+html body[data-font-ink][data-lyr-fill] #fxStage #fxStageNextBlk .fxs-univ-tr,
+html body #bgLyric.bg-lyric-rich .bgl-tr,
+html body #ktvLayer .bm-w5-ktv-tr{
+  font-family:var(--bm-font-lyr, 'Segoe UI','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif) !important;
+  font-weight:600 !important;
+  line-height:1.35 !important;
+  letter-spacing:.2px !important;
+  color:var(--uni-tr-color,#9fe8ff) !important;
+  -webkit-text-fill-color:var(--uni-tr-color,#9fe8ff) !important;
+  -webkit-text-stroke:0 transparent !important;
+  paint-order:normal !important;
+  text-shadow:0 1px 6px rgba(0,0,0,.65) !important;
+  word-break:break-word !important;
+  overflow-wrap:anywhere !important;
+  background:none !important;
+}
+html body #lyricList .lyric-line.bm-ml-row .bm-lrc-tr{ display:block; margin-top:3px; font-size:.64em !important; }
+html body #bgLyric.bg-lyric-rich .bgl-tr{ display:block; }
+html body #ktvLayer .bm-w5-ktv-tr{
+  display:block;
+  margin:4px auto 0 !important;
+  font-size:.5em !important;
+  text-align:center !important;
+  text-shadow:0 2px 8px rgba(0,0,0,.72) !important;
+  white-space:normal !important;
+}
+
+/* ---------- 原文显隐（可选开关；默认开） ---------- */
+html body.bm-ml-orig-off #lyricList .lyric-line .ll-wrap,
+html body.bm-ml-orig-off #fxStage #fxStageCur .fxs-univ-textwrap,
+html body.bm-ml-orig-off #fxStage #fxStageNext,
+html body.bm-ml-orig-off #bgLyric.bg-lyric-rich .bgl-cur,
+html body.bm-ml-orig-off #ktvLayer .ktv-cur{
+  display:none !important;
+}
+
+/* ---------- 歌词工具入口的多语言显示开关面板 ---------- */
+.bm-w5-ml-box{ display:block; }
+.bm-w5-ml-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 4px; }
+.bm-w5-ml-chip{
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  min-height:28px; padding:4px 11px; border-radius:999px;
+  font-family:inherit; font-size:12px; font-weight:700; line-height:1.2;
+  color:#cfe2ff; background:rgba(24,34,56,.92); border:1px solid rgba(140,175,235,.34);
+  cursor:pointer; white-space:nowrap; transition:background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.bm-w5-ml-chip:hover{ background:rgba(60,110,170,.55); border-color:rgba(144,220,255,.7); color:#fff; }
+.bm-w5-ml-chip.on{ background:rgba(35,173,229,.30); border-color:rgba(126,231,255,.82); color:#eafcff; box-shadow:0 0 0 1px rgba(126,231,255,.18); }
+.bm-w5-ml-chip[data-bm-ml="tr"].on{ background:rgba(94,242,255,.20); border-color:rgba(94,242,255,.66); color:#d9fbff; }
+.bm-w5-ml-note{ font-size:11px; line-height:1.55; color:#8ea5cc; margin-top:2px; }
+html body #bmTrPop .bm-w5-ml-box{
+  margin:2px 0 9px; padding:8px 9px; border-radius:9px;
+  background:rgba(255,255,255,.045); border:1px solid rgba(140,175,235,.18);
+}
+html body #bmTrPop .bm-w5-ml-title{ font-size:11.5px; color:#9fb5d8; font-weight:600; margin-bottom:5px; }
+html body #subCfgPop .bm-w5-ml-box{
+  margin-top:9px; padding:9px 10px; border-radius:10px;
+  background:rgba(255,255,255,.04); border:1px solid rgba(140,175,235,.18);
+}

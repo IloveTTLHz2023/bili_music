@@ -1,0 +1,93 @@
+
+/* 1. 全屏右上角彻底清掉旧的悬浮胶囊，只保留简洁的「退出全屏」 */
+html body #fxStage .bm-fx-tools, html body .bm-fx-tools{ display:none !important; }
+html body #fxStage, html body #fxStage.on{ transform:none !important; }
+html body #fxStage #fxsArtBar, html body #fxsArtBar.fxs-artbar{
+  top:12px !important; left:14px !important; right:auto !important; transform:none !important;
+  max-width:calc(100vw - 136px) !important; width:auto !important; z-index:10 !important;
+  background:rgba(12,16,28,.46) !important; border-color:rgba(255,255,255,.12) !important;
+  padding:3px 8px !important; gap:5px !important; border-radius:999px !important;
+}
+html body #fxStage #fxsArtBar select, html body #fxStage #fxsArtBar button,
+html body #fxStage #fxsArtBar button.fxs-tgl, html body #fxStage #fxsArtBar #btnSrQuick{
+  font-size:11px !important; height:25px !important; line-height:1.2 !important; padding:2px 8px !important;
+  background:rgba(255,255,255,.07) !important; color:#e8f0ff !important; border:1px solid rgba(255,255,255,.14) !important;
+  border-radius:999px !important; box-shadow:none !important; min-width:0 !important; max-width:118px !important;
+}
+html body #fxStage #fxsArtBar button.on{ background:rgba(35,173,229,.24) !important; border-color:rgba(126,231,255,.5) !important; color:#e8fbff !important; }
+html body #fxStage #btnFxStageExit, html body #fxStage .fxs-exit{
+  top:12px !important; right:12px !important; left:auto !important; height:30px !important; padding:4px 14px !important;
+  font-size:12px !important; border-radius:999px !important; background:rgba(12,16,28,.66) !important;
+  border:1px solid rgba(255,255,255,.2) !important; color:#f2f6ff !important; z-index:14 !important;
+}
+
+/* 2. 全屏底部播放菜单：统一胶囊样式，新增「调音 / 选集」融入原工具排，窄屏平滑换行不挤压 */
+html body #fxStage #fxsDock .fxs-tools{
+  display:flex !important; align-items:center !important; justify-content:flex-end !important;
+  flex-wrap:nowrap !important; gap:6px !important; min-width:0 !important;
+}
+html body #fxStage #fxsDock .fxs-tools .fxs-pill{
+  flex:none !important; white-space:nowrap !important; font-size:11.5px !important; font-weight:600 !important;
+  padding:5px 10px !important; border-radius:999px !important; line-height:1.2 !important; height:auto !important; min-height:28px !important;
+  background:rgba(255,255,255,.08) !important; border:1px solid rgba(255,255,255,.16) !important; color:#eef4ff !important;
+}
+html body #fxStage #fxsDock .fxs-tools .fxs-pill:hover{ background:rgba(255,255,255,.16) !important; border-color:rgba(140,215,255,.45) !important; }
+html body #fxStage #fxsDock .fxs-tools .fxs-pill.on{
+  background:rgba(35,173,229,.26) !important; border-color:rgba(126,231,255,.62) !important; color:#e8fbff !important;
+}
+@media (max-width:1180px){
+  html body #fxStage #fxsDock .fxs-tools{ flex-wrap:wrap !important; row-gap:5px !important; }
+  html body #fxStage #fxsDock .fxs-tools .fxs-pill{ padding:4px 8px !important; font-size:11px !important; min-height:26px !important; }
+}
+@media (max-width:680px){
+  html body #fxStage #fxsDock .fxs-tools{ justify-content:center !important; flex-wrap:wrap !important; gap:5px !important; }
+  html body #fxStage #fxsArtBar{ top:48px !important; max-width:calc(100vw - 20px) !important; left:10px !important; }
+}
+/* 悬浮控制条防重叠收尾：工具区拿足自然宽度、封面区弹性收缩，放不下时独立成行换行，绝不向左溢出压循环键 */
+html body #fxsDock .fxs-dock-main{
+  display:grid !important; grid-template-columns:minmax(140px,1fr) auto auto !important;
+  align-items:center; column-gap:12px; row-gap:6px;
+}
+html body #fxsDock .fxs-dock-main .fxs-now{ min-width:0; overflow:hidden; grid-column:1; grid-row:1; }
+html body #fxsDock .fxs-dock-main .fxs-transport{ grid-column:2; grid-row:1; justify-self:center; }
+html body #fxStage #fxsDock .fxs-dock-main .fxs-tools,
+html body #mvWin #fxsDock .fxs-dock-main .fxs-tools,
+html body #fxsDock .fxs-dock-main .fxs-tools{
+  grid-column:3; grid-row:1;
+  display:flex !important; flex-wrap:wrap !important; align-items:center !important;
+  justify-content:flex-end !important; gap:6px !important;
+  min-width:0 !important; max-width:100% !important; width:auto !important; justify-self:end;
+}
+html body #fxsDock .fxs-tools .fxs-vol{ width:68px !important; min-width:56px !important; flex:none !important; }
+html body #fxsDock .fxs-tools #mvToolsPill{
+  position:static !important; top:auto !important; left:auto !important; right:auto !important; bottom:auto !important;
+}
+html body #mvWin #fxsDock .fxs-dock-main{ grid-template-columns:minmax(0,1fr) auto !important; }
+html body #mvWin #fxsDock .fxs-dock-main .fxs-transport{ grid-column:1; justify-self:start; }
+html body #mvWin #fxsDock .fxs-dock-main .fxs-tools{ grid-column:2; }
+@media (max-width:1100px){
+  html body #fxsDock .fxs-now{ display:none !important; }
+  html body #fxsDock .fxs-dock-main,
+  html body #mvWin #fxsDock .fxs-dock-main{ grid-template-columns:minmax(0,1fr) !important; justify-items:center !important; }
+  html body #fxsDock .fxs-dock-main .fxs-transport,
+  html body #mvWin #fxsDock .fxs-dock-main .fxs-transport{ grid-column:1; grid-row:1; justify-self:center; }
+  html body #fxsDock .fxs-dock-main .fxs-tools,
+  html body #mvWin #fxsDock .fxs-dock-main .fxs-tools{ grid-column:1; grid-row:2; justify-self:center !important; justify-content:center !important; width:100% !important; }
+}
+
+/* 3. 全屏弹窗迁移到 #fxStage 后的显示规则（绝不覆盖 .hidden 的 display:none） */
+html body #fxStage #mixerPop:not(.hidden){
+  position:fixed !important; top:52px !important; right:14px !important; left:auto !important; bottom:auto !important;
+  transform:none !important; width:min(392px, calc(100vw - 24px)) !important; max-width:calc(100vw - 24px) !important;
+  max-height:calc(100dvh - 120px) !important; overflow-y:auto !important; z-index:3600 !important;
+}
+html body #fxStage #episodePop.share-pop{ z-index:3650 !important; position:fixed !important; inset:0 !important; }
+html body #fxStage #episodePop.share-pop .share-card{ max-height:min(80dvh, 680px) !important; }
+html body #fxStage #lyricSrcPop.lyric-src-pop:not(.hidden){
+  position:fixed !important; top:54px !important; left:50% !important; right:auto !important; bottom:auto !important;
+  transform:translateX(-50%) !important; width:min(540px, calc(100vw - 24px)) !important; max-width:calc(100vw - 24px) !important;
+  max-height:calc(100dvh - 130px) !important; z-index:3620 !important;
+}
+html body #fxStage #lyricCatPop, html body #fxStage #dmPop, html body #fxStage #bmTrPop{
+  position:fixed !important; z-index:3680 !important; max-height:calc(100dvh - 100px) !important; max-width:calc(100vw - 20px) !important;
+}

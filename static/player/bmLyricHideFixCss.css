@@ -1,0 +1,4 @@
+
+/* 修复「隐藏歌词」按钮加了 .hidden 却被布局 display:flex!important 覆盖导致无效的问题 */
+html body #stage #lyricBox.lyric-box.hidden, html body #lyricBox.hidden{ display:none !important; }
+html body #stage #lyricBox.lyric-text-only-off #lyricList{ display:none !important; }

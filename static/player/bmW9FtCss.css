@@ -1,0 +1,205 @@
+
+/* ============================================================================
+   W9-F（只覆盖必要选择器，不改 player.html / app.py）
+   ① 统一二级菜单/弹层点击切换：JS 在 window 捕获阶段统一委托（见 bmW9FtJs），
+      这里只提供统一 active 视觉（outline 轻微高亮）与歌词工具打开时保持底栏可点。
+   ② 歌词工具面板 #bmLyricConsolePanel：打开时放大覆盖 #lyricBox 区域（宽 520~700px、
+      高覆盖、两列排版一次全显、内部无滚动条）；小屏/超矮窗口自动回退为单列可滚动。
+   ③ 繁琐说明文案由 JS 精简（必要时这里隐藏纯冗余说明行）。
+   ============================================================================ */
+
+/* ① 统一 active 状态（aria-expanded 由 JS 同步；不同触发按钮复用同一种轻微高亮） */
+html body .bm-utg-on{
+  outline:1px solid rgba(126,231,255,.62) !important;
+  outline-offset:1px !important;
+}
+
+/* ② 歌词工具打开时：底栏仍保持可见/可点（面板覆盖歌词内容区，底栏那一排按钮不挡） */
+html body #lyricBox.bm-utg-lc-open .lyric-foot{
+  opacity:1 !important;
+  visibility:visible !important;
+  transform:translateY(0) !important;
+  pointer-events:auto !important;
+}
+html body #lyricBox.bm-utg-lc-open #lyricResize{ opacity:.85 !important; pointer-events:auto !important; }
+
+/* ② 面板本体：定位/宽高由 JS 写入 CSS 变量（覆盖 bmLyrConsoleCss 的 inline left/top/maxHeight） */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bmlt-on.bm-utg-lcbig{
+  position:fixed !important;
+  left:var(--bm-utg-lcleft, 8px) !important;
+  top:var(--bm-utg-lctop, 8px) !important;
+  right:auto !important;
+  bottom:auto !important;
+  width:var(--bm-utg-lcw, min(680px, calc(100vw - 16px))) !important;
+  height:var(--bm-utg-lch, auto) !important;
+  max-height:none !important;
+  max-width:calc(100vw - 12px) !important;
+  margin:0 !important;
+  transform:none !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:0 !important;
+  overflow:hidden !important;
+  box-sizing:border-box !important;
+  border-radius:16px !important;
+  background:linear-gradient(180deg, rgba(19,28,47,.988), rgba(11,16,29,.994)) !important;
+  border:1px solid rgba(94,209,255,.4) !important;
+  box-shadow:0 26px 70px rgba(0,0,0,.66), 0 0 0 1px rgba(0,0,0,.4) !important;
+  z-index:158000 !important;
+}
+
+/* 头部 / 当前来源 / 底部：压紧 */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-head{
+  flex:none !important; padding:6px 12px 6px !important; gap:8px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-title{ font-size:13.5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sub{ font-size:10.5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-x{
+  width:24px !important; height:24px !important; font-size:15px !important; line-height:1 !important; border-radius:7px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-cur{
+  flex:none !important; padding:4px 12px 2px !important; font-size:10.8px !important; line-height:1.3 !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-foot{
+  flex:none !important; padding:4px 12px 5px !important; font-size:10px !important; line-height:1.35 !important;
+}
+
+/* 主体：两列网格，把 4 个功能区在一次屏内全显（默认展开「搜原词/改词重打轴」） */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-body{
+  flex:1 1 auto !important;
+  min-height:0 !important;
+  overflow:hidden !important;
+  padding:4px 9px 8px !important;
+  display:grid !important;
+  grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) !important;
+  grid-template-areas:"multi retime" "find retime" "find subtitle" !important;
+  grid-auto-rows:min-content !important;
+  align-items:start !important;
+  align-content:start !important;
+  gap:6px 8px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sec[data-bm-lc-sec="multi"]{ grid-area:multi !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sec[data-bm-lc-sec="find"]{ grid-area:find !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sec[data-bm-lc-sec="retime"]{ grid-area:retime !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sec[data-bm-lc-sec="subtitle"]{ grid-area:subtitle !important; }
+/* 用户手动收起「搜原词/改词重打轴」后，右侧不再留空，换 2 行网格 */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig.bm-utg-foldoff .bmlt-body{
+  grid-template-areas:"multi retime" "find subtitle" !important;
+}
+
+/* 区域与控件压缩 */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sec{
+  min-width:0 !important; padding:6px 8px 7px !important; border-radius:10px !important;
+  background:rgba(15,23,39,.74) !important; border:1px solid rgba(140,175,235,.15) !important;
+  border-left:3px solid rgba(94,209,255,.58) !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sec[data-bm-lc-sec="multi"]{ border-left-color:rgba(167,139,250,.72) !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sec[data-bm-lc-sec="retime"]{ border-left-color:rgba(255,203,107,.72) !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sec[data-bm-lc-sec="subtitle"]{ border-left-color:rgba(94,232,200,.72) !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-sec-t{
+  margin-bottom:4px !important; font-size:11.5px !important; line-height:1.35 !important; gap:6px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-sec-sub{ font-size:9.5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlt-hint{ margin-top:4px !important; font-size:10px !important; line-height:1.4 !important; }
+
+/* 平台 chips / 输入框 / 按钮 */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-chips{ gap:4px !important; margin:0 0 5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-chip{
+  height:21px !important; padding:0 7px !important; font-size:10.5px !important; border-radius:999px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-search{ gap:5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-inp{
+  height:26px !important; padding:0 7px !important; font-size:11.5px !important; border-radius:7px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-btn{
+  height:26px !important; padding:0 8px !important; font-size:11px !important; border-radius:7px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-btn.sm{
+  height:22px !important; padding:0 7px !important; font-size:10.5px !important; border-radius:6px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-actrow{ margin-top:5px !important; gap:5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-actrow > .bmlc2-btn{ flex:1 1 110px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-status{
+  margin-top:3px !important; font-size:10.3px !important; line-height:1.35 !important;
+}
+
+/* 多语言区 */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig #bmW5MlSec .bmlt-sec-t{ margin-bottom:4px !important; font-size:11.5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig #bmW5MlSec .bm-w5-ml-chips{ gap:4px !important; margin:0 0 4px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig #bmW5MlSec .bm-w5-ml-chip{
+  height:22px !important; padding:0 8px !important; font-size:10.5px !important; border-radius:7px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig #bmW5MlNote{
+  font-size:9.8px !important; line-height:1.35 !important; margin-top:0 !important; color:#7f95bb !important;
+}
+
+/* 内联歌词源结果列表（列表本身在结果多时保留内部滚动，面板整体不滚动） */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-srclist{
+  margin-top:5px !important; gap:3px !important; max-height:196px !important; overflow-y:auto !important;
+  scrollbar-width:thin; scrollbar-color:rgba(94,209,255,.35) transparent;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-empty{ padding:5px 7px !important; font-size:10.5px !important; border-radius:7px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-srow{
+  padding:4px 6px !important; gap:5px !important; border-radius:7px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-dot{ margin-top:3px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-sname{ font-size:10.8px !important; gap:4px !important; line-height:1.3 !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-smeta{ font-size:9.8px !important; margin-top:1px !important; line-height:1.35 !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-cnt{ font-size:9.8px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-tag{ font-size:9px !important; padding:0 4px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-cands{ padding:4px 6px !important; gap:3px !important; margin:-1px 0 2px 8px !important; }
+
+/* 搜原词/改词折叠区（打开时压缩高度） */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-fold.open{ margin-top:5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-srbox{ padding:5px 6px 6px !important; border-radius:8px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-sr-tip{
+  margin-bottom:4px !important; font-size:10px !important; line-height:1.4 !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-sr-tools{ margin-top:4px !important; gap:5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-sr-hint{ font-size:9.8px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-ta{
+  height:62px !important; min-height:50px !important; margin-top:4px !important; padding:5px 7px !important;
+  font-size:11px !important; line-height:1.45 !important; border-radius:7px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-sr-foot{ margin-top:1px !important; }
+
+/* 智能生成进度区 + 性能预算 */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-prog{
+  margin-top:4px !important; padding:5px 7px 6px !important; border-radius:8px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-prog-top{ gap:6px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-stage{ font-size:10.5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-pct{ font-size:11px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-bar-track{ height:5px !important; margin-top:4px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-note{ margin-top:3px !important; font-size:9.8px !important; line-height:1.35 !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-gentags{ margin-top:2px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-gen-sum{ margin-top:3px !important; font-size:10.5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-err{
+  margin-top:4px !important; padding:5px 7px !important; font-size:10.5px !important; border-radius:8px !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-budget{ margin-top:4px !important; gap:5px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-budget-lb{ font-size:10px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-seg{ padding:1px !important; border-radius:8px !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-seg-btn{
+  height:21px !important; padding:0 7px !important; font-size:10.5px !important; border-radius:6px !important;
+}
+/* 性能预算按钮下方重复说明：按钮已自解释，删去冗余长句 */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-buddesc{ display:none !important; }
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bm-utg-lcbig .bmlc2-budmsg{ margin-top:2px !important; font-size:10px !important; }
+
+/* 兜底：内容确实超出可用高度时（小屏/超矮窗）允许面板主体滚动，不破版 */
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bmlt-on.bm-utg-lcbig.bm-utg-lcscroll .bmlt-body{
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(94,209,255,.35) transparent;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bmlt-on.bm-utg-lcbig.bm-utg-lcsmall .bmlt-body{
+  display:flex !important;
+  flex-direction:column !important;
+  gap:6px !important;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  align-items:stretch !important;
+}
+html body #bmLyricConsolePanel#bmLyricConsolePanel.bmlt-on.bm-utg-lcbig.bm-utg-lcsmall .bmlt-sec{ flex:none !important; width:100% !important; }

@@ -1,0 +1,26 @@
+
+/* 手机/平板矮横屏（如 844x390）：卡片行高自适应包住按钮，紧凑两行放下且不碰底部倍速条与右列歌词工具栏 */
+@media (max-height:480px) and (min-width:700px){
+  html body #stage .now-card.now-card{
+    grid-template-rows:auto auto !important;
+    height:auto !important; min-height:0 !important; max-height:none !important;
+    padding:8px 12px !important; row-gap:4px !important; align-content:start !important;
+  }
+  html body #stage .now-card .now-actions.now-actions{
+    grid-row:auto !important; align-self:start !important;
+    width:100% !important; max-width:100% !important; box-sizing:border-box !important;
+    display:flex !important; flex-wrap:wrap !important; gap:4px 5px !important; padding-top:4px !important; margin:0 !important;
+  }
+  html body #stage .now-card .now-actions > button,
+  html body #stage .now-card .now-actions .btn-primary,
+  html body #stage .now-card .now-actions > .btn-ghost{
+    height:25px !important; min-height:0 !important; padding:2px 6px !important;
+    font-size:11px !important; border-radius:8px !important; margin:0 !important;
+    flex:0 0 auto !important; width:auto !important; max-width:100% !important; line-height:1.1 !important;
+  }
+  html body #stage .now-card .now-actions > button svg{ width:11px !important; height:11px !important; }
+  html body #stage .now-card #lyricBox.lyric-box{ height:auto !important; max-height:100% !important; min-height:118px !important; }
+  html body #stage .now-card #lyricFoot.lyric-foot{ margin-top:auto !important; flex:none !important; }
+  html body #stage{ padding-bottom:78px !important; }
+  #bmTempoBar{ bottom:58px !important; height:26px !important; padding:2px 8px !important; transform:scale(.88); transform-origin:bottom center; }
+}

@@ -1,0 +1,28 @@
+
+/* ===== D2：歌词底栏「分组 + 溢出收纳」重排（纯 HTML/CSS，不改任何 JS） ===== */
+html body #lyricFoot.lyric-foot{ flex-wrap:wrap !important; row-gap:4px !important; column-gap:5px !important; overflow:visible !important; }
+/* 弹层展开时确保不被 #lyricFoot 的 overflow 裁切（特异性压过 2-id 既有规则） */
+html body #lyricFoot#lyricFoot.lyric-foot:has(#lyricMorePop:not(.hidden)){ overflow:visible !important; overflow-x:visible !important; overflow-y:visible !important; }
+html body #lyricFoot .lf-grp{ display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:4px !important;
+  flex:0 1 auto !important; min-width:0 !important; max-width:100% !important; padding:0 !important; margin:0 !important; }
+html body #lyricFoot .lf-grp-src{ padding-right:6px !important; border-right:1px solid rgba(255,255,255,.10) !important; }
+html body #lyricFoot .lf-grp-more{ position:relative !important; margin-left:auto !important; }
+html body #lyricFoot .lf-grp > .lyric-mini{ flex:0 0 auto !important; }
+html body #lyricFoot .lf-more-btn{ min-width:26px !important; padding:3px 8px !important; font-size:13px !important; line-height:1 !important; }
+html body #lyricFoot #lyricMorePop{ position:absolute !important; right:0 !important; left:auto !important; top:auto !important; bottom:calc(100% + 6px) !important;
+  z-index:60 !important; display:flex !important; flex-direction:column !important; gap:4px !important; padding:7px !important; min-width:96px !important;
+  border-radius:10px !important; background:rgba(13,18,30,.97) !important; border:1px solid rgba(255,255,255,.18) !important; box-shadow:0 10px 26px rgba(0,0,0,.45) !important; }
+html body #lyricFoot #lyricMorePop.hidden{ display:none !important; }
+html body #lyricFoot #lyricMorePop .lyric-mini{ text-align:left !important; justify-content:flex-start !important; width:100% !important; }
+/* 宽屏：两组同行不折行，更多按钮靠右 */
+@media (min-width:821px){
+  html body #lyricFoot .lf-grp{ flex-wrap:nowrap !important; }
+}
+/* 窄屏：允许折行、字号收紧、来源胶囊独占一行 */
+@media (max-width:820px){
+  html body #lyricFoot.lyric-foot{ row-gap:3px !important; }
+  html body #lyricFoot #lyricSrc{ flex:1 1 100% !important; max-width:100% !important; }
+  html body #lyricFoot .lf-grp{ gap:3px !important; }
+  html body #lyricFoot .lf-grp-src{ border-right:none !important; padding-right:0 !important; }
+  html body #lyricFoot .lf-grp > .lyric-mini{ font-size:10.5px !important; padding:2px 6px !important; }
+}

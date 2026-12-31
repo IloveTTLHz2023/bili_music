@@ -1,0 +1,8 @@
+
+html body #bmLyricRestorePill{
+  display:none; align-items:center; gap:6px; margin:6px 0 4px 0; padding:6px 14px; border-radius:999px;
+  background:rgba(35,173,229,.16); border:1px solid rgba(126,231,255,.38); color:#dff6ff;
+  font-size:12px; font-weight:600; cursor:pointer; width:max-content; max-width:100%;
+}
+html body #bmLyricRestorePill.show{ display:inline-flex; }
+html body #bmLyricRestorePill:hover{ background:rgba(35,173,229,.28); color:#fff; }

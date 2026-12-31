@@ -1,0 +1,197 @@
+
+/* ===================== 0) 动效令牌（复用 --bm-ease / --bm-dur-*，尊重 bm-mo-off / reduced） ===================== */
+html body{
+  --w24-dur-base: var(--bm-dur-base, 240ms);
+  --w24-dur-slow: var(--bm-dur-slow, 360ms);
+  --w24-ease: var(--bm-ease, cubic-bezier(.22,.72,.24,1));
+  --w24-dip-dur: 110ms;
+}
+html body.bm-mo-off, html body[data-bm-motion="off"]{ --w24-dur-base: 0ms !important; --w24-dur-slow: 0ms !important; --w24-dip-dur: 0ms !important; }
+html body.bm-mo-reduced{ --w24-dur-base: 140ms; --w24-dur-slow: 160ms; --w24-dip-dur: 80ms; }
+
+/* 中和 W21 切方案时短暂加的 bm-w21-snap（避免 150ms 内 transition:none 造成封面/包装瞬跳） */
+html body.bm-w21-snap #fxStage#fxStage#fxStage#fxStage #bm16FsCoverWrap.bm16-fs-cover-wrap,
+html body.bm-w21-snap #fxStage#fxStage#fxStage#fxStage.bm-w24-cv-own #bm16FsCoverWrap{
+  translate: 0px 0px !important; scale: 1 !important;
+  transition: transform var(--w24-dur-slow) var(--w24-ease), opacity var(--w24-dur-base) var(--w24-ease) !important;
+}
+html body.bm-w21-snap #fxStage#fxStage#fxStage#fxStage .fxs-cover .cover-wrap,
+html body.bm-w21-snap #fxStage#fxStage#fxStage#fxStage #fxCoverWrap.cover-wrap{
+  transition: opacity var(--w24-dur-base) var(--w24-ease), border-radius var(--w24-dur-slow) var(--w24-ease) !important;
+}
+
+/* ===================== 1) W24 舞台几何层：封面位移/大小统一走外层包装 transform（避开 W2 取消子树过渡与 W22 margin 布局） ===================== */
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-cv-own #bm16FsCoverWrap.bm16-fs-cover-wrap{
+  position:absolute !important; left:0 !important; top:0 !important; right:0 !important; bottom:0 !important;
+  width:100% !important; height:100% !important; margin:0 !important; padding:0 !important; box-sizing:border-box !important;
+  pointer-events:none !important; overflow:visible !important;
+  display:block !important;
+  transform: translate3d(var(--w24-cv-tx, 0px), var(--w24-cv-ty, 0px), 0) scale(var(--w24-cv-sc, 1)) !important;
+  transform-origin: var(--w24-cv-ox, 50%) var(--w24-cv-oy, 50%) !important;
+  translate: 0px 0px !important;
+  scale: 1 !important;
+  transition: transform var(--w24-dur-slow) var(--w24-ease), opacity var(--w24-dur-base) var(--w24-ease) !important;
+  will-change: transform, opacity;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-cv-own .fxs-cover.bm-fxs-placed,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-cv-own .fxs-cover,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-cv-own .fxs-cover.bm-w15e-cv-manual{
+  position: absolute !important;
+  left: 50% !important; top: 42% !important; right: auto !important; bottom: auto !important;
+  width: min(44vmin, 380px) !important; height: min(44vmin, 380px) !important;
+  margin: 0 !important; margin-left: 0 !important; margin-top: 0 !important;
+  transform: translate(-50%, -50%) !important; translate: none !important; scale: 1 !important;
+  display: block !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-cv-own .fxs-cover #fxCoverWrap.cover-wrap,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-cv-own .fxs-cover .cover-wrap{
+  position: absolute !important;
+  width: 100% !important;
+  height: 100% !important;
+  inset: 0 !important;
+  margin: auto !important;
+  max-width: none !important; max-height: none !important;
+  transform: none !important; translate: none !important;
+  scale: 1 !important;
+  transition: opacity var(--w24-dur-base) var(--w24-ease), border-radius var(--w24-dur-slow) var(--w24-ease) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-cv-own .fxs-cover.bm-w15e-cv-anim .cover-wrap{
+  animation: none !important;
+}
+/* 拖拽中临时交还 W22 margin 1:1 跟手（由 JS 同步切换 bm-w24-cv-own） */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-cv-dragging #bm16FsCoverWrap.bm16-fs-cover-wrap{ transition: none !important; }
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-cv-dragging .fxs-cover{ transition: none !important; }
+
+/* 封面显隐：只在父包装 #bm16FsCoverWrap 上做 opacity 淡入淡出，绝不在过渡中 display:none / 透明度闪出 */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-cover-hidden #bm16FsCoverWrap.bm16-fs-cover-wrap{
+  opacity: 0 !important; pointer-events: none !important;
+}
+
+/* ===================== 2) 画布显隐：先淡出后停画、先画好再淡入（纯 opacity 过渡，无 display 瞬切） ===================== */
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom #fxCanvas{
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  transform: none !important; /* W25：画布不做 CSS scale（由 drawStageFx 绘制端按视觉盒算几何），杜绝缩放裁切/错帧抖动 */
+  transition: opacity var(--w24-dur-base) var(--w24-ease) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom #fxBgArtCanvas{
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  transition: opacity var(--w24-dur-base) var(--w24-ease) !important;
+}
+/* GL 主实例或 W2 自定义全屏涟漪模式激活时，不把非主画布强行点亮（保持通道互斥语义） */
+html body #fxStage.bm-w24-geom.bm-bus-gl-master #fxCanvas,
+html body #fxStage.bm-w24-geom.w2-custom-fx #fxCanvas{ opacity:0 !important; }
+
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-ring-off #fxCanvas,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-ring-fading #fxCanvas{
+  opacity:0 !important;
+  transition: opacity var(--w24-dur-base) var(--w24-ease) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-ring-prime #fxCanvas{
+  opacity:0 !important;
+  transition: none !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-ring-dip #fxCanvas{
+  opacity:0.2 !important;
+  transition: opacity var(--w24-dip-dur, 110ms) linear !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-bg-off #fxBgArtCanvas,
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-bg-fading #fxBgArtCanvas{
+  opacity:0 !important;
+  transition: opacity var(--w24-dur-base) var(--w24-ease) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-bg-prime #fxBgArtCanvas{
+  opacity:0 !important;
+  transition: none !important;
+}
+
+/* ===================== 3) 舞台歌词容器：显隐 / 模式切换平滑过渡（仅作用 #fxStage，不碰首页歌词与 K歌窗） ===================== */
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom #fxStageText.fxs-text{
+  transition: opacity var(--w24-dur-base) var(--w24-ease), visibility 0s linear 0s,
+              bottom var(--w24-dur-slow) var(--w24-ease), top var(--w24-dur-slow) var(--w24-ease),
+              left var(--w24-dur-slow) var(--w24-ease), width var(--w24-dur-slow) var(--w24-ease) !important;
+}
+/* 歌词显示态：压过 fxs-lyrics-off / pm-lyrics-off / bm-w3-home-lyr-off 的 opacity:0（不改它们的类，避免与 W21/B2 守卫互撕） */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyric-on #fxStageText.fxs-text{
+  opacity:1 !important; visibility:visible !important;
+  transition: opacity var(--w24-dur-base) var(--w24-ease), visibility 0s linear 0s,
+              bottom var(--w24-dur-slow) var(--w24-ease), top var(--w24-dur-slow) var(--w24-ease),
+              left var(--w24-dur-slow) var(--w24-ease), width var(--w24-dur-slow) var(--w24-ease) !important;
+}
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyric-on */
+/* 歌词隐藏态：淡出后延迟 visibility，绝不瞬切 */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyric-off #fxStageText.fxs-text{
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transition: opacity var(--w24-dur-base) var(--w24-ease), visibility 0s linear var(--w24-dur-base) !important;
+}
+/* W61 删除旧第二实例 #bmKtv2Wrap/#bk2* 专属死规则：html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyric-of */
+/* 版式切换交叉淡化：短暂淡至 0.18 再换 DOM 模式并淡回 1 */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyr-swapping #fxStageText.fxs-text{
+  opacity:0.18 !important;
+  transition: opacity 110ms linear !important;
+}
+
+/* 非 KTV2 歌词模式排版与字号档位（classic / bottom / right） */
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom:not(.bm-ktv2-on) #fxStageText.fxs-text{
+  padding:8px 24px !important; box-sizing:border-box !important; text-align:center !important; margin:0 !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyr-classic:not(.bm-ktv2-on) #fxStageText.fxs-text,
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyr-bottom:not(.bm-ktv2-on) #fxStageText.fxs-text{
+  left:50% !important; right:auto !important; width:min(86%, 1080px) !important; max-width:min(86%, 1080px) !important;
+  transform:translateX(-50%) !important; translate:none !important;
+  bottom:var(--w24-lyr-bottom, 76px) !important; top:auto !important; text-align:center !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyr-bottom:not(.bm-ktv2-on) #fxStageNextBlk,
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyr-bottom:not(.bm-ktv2-on) #fxStageTitle{
+  display:none !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom.bm-w24-lyr-right:not(.bm-ktv2-on) #fxStageText.fxs-text{
+  left:43% !important; right:auto !important; width:52% !important; max-width:52% !important;
+  transform:none !important; translate:none !important;
+  top:25% !important; bottom:auto !important; text-align:center !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom:not(.bm-ktv2-on) #fxStageCur{
+  font-size:var(--w24-lyr-fs, 46px) !important; line-height:1.3 !important; transition:font-size var(--w24-dur-base) var(--w24-ease) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom:not(.bm-ktv2-on) #fxStageNextBlk{
+  font-size:var(--w24-lyr-next-fs, 28px) !important; transition:font-size var(--w24-dur-base) var(--w24-ease) !important;
+}
+html body #fxStage#fxStage#fxStage#fxStage.bm-w24-geom:not(.bm-ktv2-on) #fxStageNextBlk #fxStageNext,
+html body[data-font-ink][data-lyr-fill] #fxStage#fxStage#fxStage#fxStage.bm-w24-geom:not(.bm-ktv2-on) #fxStageNext{
+  font-size:inherit !important;
+}
+
+/* ===================== 4) W52：W24 旧「左右错开（KTV2）修复」（43% 双列 / 4%+53% / 固定 px 顶距，只作用于已隐藏的 #bmKtv2Wrap）已删除 =====================
+   全屏 KTV2 左右错开改由 #bmLyricServiceCss 统一为「两栏等宽铺满 + 同字号自适应 + 右列下沉半行」，与 K 歌 lr 同一规则；
+   配套 JS：S.k2FixEnabled 默认 false（fitK2/k2GuardTick 停用，不再写 --w24-k2-* / bm-w24-k2fix）。 */
+
+/* ===================== 5) 注入「🎨 自动风格」弹窗内的 W24 舞台布局卡片 ===================== */
+html body #bmW21AutoPop .w24-card{ border-color:rgba(185,139,255,.26); background:linear-gradient(135deg, rgba(94,242,255,.05), rgba(185,139,255,.06)); }
+html body #bmW21AutoPop .w24-pgrid{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-top:6px; }
+html body #bmW21AutoPop .w24-pbtn{
+  appearance:none; border:1px solid rgba(255,255,255,.13); background:rgba(255,255,255,.045); color:#d5e4f8;
+  border-radius:9px; padding:6px 8px; text-align:left; cursor:pointer; font:600 11px/1.3 'Segoe UI','Microsoft YaHei',sans-serif;
+  transition:background var(--w24-dur-base) var(--w24-ease), border-color var(--w24-dur-base) var(--w24-ease), color var(--w24-dur-base) var(--w24-ease);
+}
+html body #bmW21AutoPop .w24-pbtn small{ display:block; font-weight:400; font-size:10px; color:#8fa8c8; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html body #bmW21AutoPop .w24-pbtn:hover{ border-color:rgba(126,215,255,.5); background:rgba(94,242,255,.1); color:#fff; }
+html body #bmW21AutoPop .w24-pbtn.on{ border-color:rgba(126,215,255,.85); background:linear-gradient(135deg, rgba(94,242,255,.22), rgba(185,139,255,.26)); color:#fff; }
+html body #bmW21AutoPop .w24-pbtn.w24-auto-btn{ grid-column:1 / -1; text-align:center; }
+html body #bmW21AutoPop .w24-reason{
+  margin-top:6px; padding:7px 9px; border-radius:9px; background:rgba(6,12,24,.42); border:1px solid rgba(126,215,255,.14);
+  font-size:11px; line-height:1.55; color:#cde6ff;
+}
+html body #bmW21AutoPop .w24-reason b{ color:#8ff0ff; font-weight:700; }
+html body #bmW21AutoPop .w24-ilabel{ font-size:11px; color:#bcd6f5; margin-top:8px; margin-bottom:4px; }
+html body #bmW21AutoPop .w24-igrid{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; margin-bottom:6px; }
+html body #bmW21AutoPop .w24-igrid .w24-pbtn{ text-align:center; padding:6px 4px; justify-content:center; }
+/* W26 环/方环封面镶嵌：方形封面 border-radius 用 px 变量，fxDetectCoverShape 解析 px 得精确 cornerR 贴合方环 */
+html body #fxStage#fxStage#fxStage#fxStage#fxStage.bm-w26-inlay-sq #fxCoverWrap.bm-w26-sq-inlay{
+  border-radius: var(--w26-inlay-br, 24px) !important;
+}
+html body #fxStage.bm-w26-inlay .bm-w26-sq-inlay{ box-sizing:border-box !important; }

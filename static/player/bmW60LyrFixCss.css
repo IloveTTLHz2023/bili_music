@@ -1,0 +1,25 @@
+
+/* ===== W60 歌词颜色：手动选色覆盖“扫色填充层”的颜色来源 =====
+   根因（行号）：三处可见歌词的“已唱/当前句”文字并不是底字色（--uni-base / --lyr-color），
+   而是绝对定位在同位的扫色填充层，其颜色来自 --uni-accent 的线性渐变 + background-clip:text：
+     · 首页  #lyricList .lyric-line .ll-f.fxs-univ-f  ← player.html:30143 / 53648
+     · 全屏  #fxStage #fxStageCur #fxStageFill        ← player.html:30016 / 53650
+     · K歌窗 #bmKtv24Root .bm24-lyrics-box .bm24-lf   ← player.html:133316（--uni-accent 由 115692 写）
+     · K歌小窗 #ktvLayer #ktvFill                     ← player.html:53652
+   而 #pickLyricColor 只改 fx.baseColor（底字色），扫色层颜色仍是 --uni-accent（默认青 #5ef2ff）
+   / 首页旧硬编码 #ff4f8b，所以整句唱完后看起来“颜色一点变化都没有”。
+   触发器 body[data-lyr-user-color="1"] 只在用户手动选过色时置位，
+   且只在填色方式为默认 accent 时接管：情绪色 theme / 特定色 custom / 反色 invert 三种模式互不覆盖。
+   只替换渐变色值，不动 --p 进度公式 / background-clip / clip-path，进度扫色照常。 */
+html body[data-lyr-user-color="1"][data-lyr-fill="accent"] #lyricBox#lyricBox #lyricList .lyric-line .ll-f,
+html body[data-lyr-user-color="1"][data-lyr-fill="accent"] #fxStage#fxStage #fxStageCur #fxStageFill,
+html body[data-lyr-user-color="1"][data-lyr-fill="accent"] #ktvLayer#ktvLayer #ktvFill,
+html body[data-lyr-user-color="1"][data-lyr-fill="accent"] #bmKtv24Root#bmKtv24Root .bm24-lyrics-box .bm24-lf{
+  background-image: linear-gradient(90deg, var(--lyr-color,#ff4f8b) 0%, var(--lyr-color,#ff4f8b) var(--p,0%), rgba(0,0,0,0) var(--p,0%)) !important;
+}
+/* K 歌大窗底字：applyLyricStyleVars 用自己的 style 快照写 --uni-base（player.html:115691），
+   与首页/全屏的 fx.baseColor 不是同一份数据，这里直接接手动色，保证三处一致 */
+html body[data-lyr-user-color="1"] #bmKtv24Root#bmKtv24Root .bm24-lyrics-box .bm24-lb{
+  color: var(--lyr-color, #ffffff) !important;
+  -webkit-text-fill-color: var(--lyr-color, #ffffff) !important;
+}
