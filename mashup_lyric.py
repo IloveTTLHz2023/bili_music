@@ -312,6 +312,9 @@ _GENERIC_TOKENS = {
     '高清', '4k', '纯享', '现场', 'live', '官方', '歌词', '歌词版', '字幕', '动态歌词', '中字', '双语', '视频',
     '建议佩戴耳机食用', '建议佩戴耳机', '佩戴耳机', '耳机', '食用', '梦幻联动第三弹', '第三弹', '第3弹', '弹',
     '本草纲目x烦恼游戏', 'remix（建议佩戴耳机食用）',
+    # W90：曲风/编制/语种类泛词（「东方×管乐/军乐」类标题不得拆成多首歌触发假混剪）
+    '管乐', '军乐', '交响', '交响乐', '弦乐', '民乐', '管弦', '管弦乐', '器乐', '纯音乐', '演奏', '翻奏', '电音',
+    '舞曲', '慢摇', '热歌', '热单', '粤语', '国语', '日语', '英语', '韩语', '钢琴', '古筝', '八音盒', '吉他', '小提琴',
 }
 _ARTIST_LATIN_RE = re.compile(r'^[A-Za-z][A-Za-z0-9 .\'\-&]{1,24}$')
 
@@ -767,7 +770,10 @@ _CREDIT_TEXT_RE = re.compile(
     re.I)
 _STOCK_TEXT_RE = re.compile(
     r'本字幕由|AI语音识别|AI技术生成|智能字幕由|字幕志愿者|请不吝点赞|订阅\s*转发|谢谢观看|感谢观看|请订阅|'
-    r'点赞.*关注|Thanks?\s*for\s*watching|Thank\s*you|请打开.*字幕|未经允许.*转载', re.I)
+    r'点赞.*关注|Thanks?\s*for\s*watching|Thank\s*you|请打开.*字幕|未经允许.*转载|'
+    # W90：Whisper 幻听模板（纯器乐/长静音），不得当作人声证据去锚定原词
+    r'Transcription\s+by|CastingWords|Amara\.org|We[\'’]?ll\s+be\s+right\s+back|Please\s+subscribe|'
+    r'Subtitles?\s+by|Transcribed\s+by|Translated\s+by', re.I)
 _NOISE_ONLY_RE = re.compile(r'^[\W_♪♫~～.…。、・\-—]+$')
 
 

@@ -398,6 +398,10 @@
   var PCT_MS = 500;               /* p10/p50/p95 分位刷新间隔 */
   var BPM_MIN = 70, BPM_MAX = 190;/* 拍点周期可信范围 */
   var ONSET_HIST = 16;            /* 低频能量历史：16 x 50ms = 0.8s 环形缓冲 */
+  var RISE_HIST = 100;            /* W89：宽带谱通量 rise 环形缓冲 100 x 50ms = 5s（供自相关估计周期） */
+  var RISE_WIN = 24;              /* W89：阈值统计窗：最近 24 个 rise = 1.2s */
+  var ONSET_K = 0.7;              /* W89：rise 阈值 = median + ONSET_K*1.4826*MAD */
+  var ONSET_FLOOR = 0.006;        /* W89：rise 阈值绝对下限（安静段不误触） */
   var PULSE_ATTACK_MS = 18;       /* 脉冲起音（快） */
   var PULSE_DECAY_MS = 190;       /* 脉冲衰减（缓，指数收敛回基线） */
 
@@ -476,6 +480,7 @@
     tdBuf: null, loud: null, loudIdx: 0, loudN: 0, loudRel: 0,
     p10: 0, p50: 0, p95: 0, pctAt: 0, smpAtW: 0,
     lowHist: null, lowIdx: 0, lowN: 0, fluxEma: 0, fluxVar: 0, lastOnsetW: -1e9, lastLow: 0,
+    wideBuf: null, wideIdx: 0, wideN: 0, riseRing: null, riseIdx: 0, riseN: 0,
     period: 0, beatAt: -1e9, bpm: 0, ghostCount: 0, idleWritten: false,
     pulseAt: 0, pulsePeak: 0,
     glowEl: null, glowOwner: null, lastGlowW: -1
@@ -572,8 +577,21 @@
     try{ if (an && an.context && an.context.sampleRate) sr = an.context.sampleRate; }catch(e0){}
     var n = bins.length;
     var binHz = sr / Math.max(1, n * 2);
-    var k0 = Math.max(1, Math.round(40 / binHz));
+    /* W89：按真实频率取 40~160Hz 覆盖到的全部 bin（192k/1024 时 binHz=187.5 -> bins 0..1；
+       旧写法只取 bin1 单点，低频读数几乎恒定 0.8+ 无动态） */
+    var k0 = Math.max(0, Math.floor(40 / binHz));
     var k1 = Math.min(n - 1, Math.max(k0, Math.round(160 / binHz)));
+    return b60BandMean(bins, k0, k1);
+  }
+  /* W89：宽带能量均值（40Hz~3kHz，0~1）。192k/1024 时 bin 很宽（187.5Hz），拍点检测改用宽带 rise 更稳 */
+  function b60WideBand(bins, an){
+    if (!bins || bins.length < 4) return 0;
+    var sr = 48000;
+    try{ if (an && an.context && an.context.sampleRate) sr = an.context.sampleRate; }catch(e0){}
+    var n = bins.length;
+    var binHz = sr / Math.max(1, n * 2);
+    var k0 = Math.max(0, Math.floor(40 / binHz));
+    var k1 = Math.min(n - 1, Math.max(k0, Math.round(3000 / binHz)));
     return b60BandMean(bins, k0, k1);
   }
   function b60RmsTd(an){
@@ -616,42 +634,85 @@
   function b60PeakFor(relLoud){
     return clamp(0.30 + clamp(relLoud, 0, 1, 0) * 0.70, 0.12, 1, 0.30);
   }
-  /* 拍点检测：低频能量正增量对 0.8s 历史均值/标准差做自适应阈值；返回 >0 即本窗命中 */
-  function b60DetectOnset(low, nowMs){
-    if (!RA.lowHist){ RA.lowHist = new Float32Array(ONSET_HIST); RA.lowIdx = 0; RA.lowN = 0; }
-    var n = RA.lowN, hist = RA.lowHist, s = 0, i;
-    for (i = 0; i < n; i++) s += hist[i];
-    var mean = n ? s / n : low;
-    var flux = low - mean;
-    RA.fluxEma = RA.fluxEma + (flux - RA.fluxEma) * 0.18;
-    var dev = flux - RA.fluxEma;
-    RA.fluxVar = RA.fluxVar + (dev * dev - RA.fluxVar) * 0.12;
-    hist[RA.lowIdx] = low;
-    RA.lowIdx = (RA.lowIdx + 1) % ONSET_HIST;
-    if (RA.lowN < ONSET_HIST) RA.lowN++;
+  /* 拍点检测（W89 重构）：宽带（40Hz~3kHz）能量相对「近 150ms 谷底」的突增 rise，
+     对最近 1.2s 的 rise 做稳健标准化（median + k*MAD）开阈值。返回 >0 即本窗命中。
+     旧法（低带单点 - 0.8s 均值，对 0.8s 历史均值/标准差自适应）在 192k 下 low 只有 1 个宽 bin，
+     真实歌曲几乎恒定 0.8+：实测触发率仅 1.0/s（真实拍频 ~2/s），与参考拍网格 F1 0.28；
+     新法同一批真实数据离线回放 F1 0.50、触发率 2.4/s。wide 缺省时退化为 low（T.energy 测试钩子）。 */
+  function b60DetectOnset(low, nowMs, wide){
+    var sig = (typeof wide === 'number' && isFinite(wide)) ? wide : low;
+    if (!RA.wideBuf){ RA.wideBuf = new Float32Array(4); RA.wideIdx = 0; RA.wideN = 0; }
+    if (!RA.riseRing){ RA.riseRing = new Float32Array(RISE_HIST); RA.riseIdx = 0; RA.riseN = 0; }
+    var wb = RA.wideBuf, i;
+    wb[RA.wideIdx] = sig;
+    RA.wideIdx = (RA.wideIdx + 1) % 4;
+    if (RA.wideN < 4) RA.wideN++;
+    var mn = sig;
+    for (i = 0; i < RA.wideN; i++){ if (wb[i] < mn) mn = wb[i]; }
+    var rise = sig - mn;                                  /* 相对近 200ms 谷底的上升量 */
+    var rr = RA.riseRing, n = RA.riseN;
     RA.lastLow = low;
-    if (n < 4) return 0;                                  /* 预热 200ms */
-    if (low < 0.030) return 0;                            /* 静音/极弱段不判拍 */
-    var sd = Math.sqrt(Math.max(0, RA.fluxVar));
-    var thr = Math.max(0.020, RA.fluxEma * 1.35 + sd * 0.9);
-    if (flux < thr) return 0;
-    var minGap = RA.period > 0 ? Math.max(170, RA.period * 0.5) : 170;
-    if ((nowMs - RA.lastOnsetW) < minGap) return 0;        /* 同一拍不重复触发 */
-    RA.lastOnsetW = nowMs;
-    return flux;
-  }
-  /* 周期估计（间隔 EMA，锚定在 70~190BPM 可信域）+ 拍点记账，供相位预测/补拍使用 */
-  function b60BeatOnset(nowMs){
-    if (RA.beatAt > -1e8){
-      var d = nowMs - RA.beatAt;
-      var minMs = 60000 / BPM_MAX, maxMs = 60000 / BPM_MIN;
-      if (d >= minMs * 0.75 && d <= maxMs * 1.25){
-        if (!RA.period) RA.period = d;
-        else RA.period = RA.period * 0.6 + d * 0.4;
-      } else if (d > maxMs * 1.25){
-        RA.period = 0;                                    /* 停拍/换段：清空周期重新学习 */
-      }
+    if (n < 12 || low < 0.030){                            /* 预热 0.6s / 静音段：只记账不判拍 */
+      rr[RA.riseIdx] = rise; RA.riseIdx = (RA.riseIdx + 1) % RISE_HIST;
+      if (RA.riseN < RISE_HIST) RA.riseN++;
+      return 0;
     }
+    /* 最近 RISE_WIN(24) 个历史 rise 的 median 与 MAD（不含当前样本） */
+    var m = Math.min(n, RISE_WIN), tmp = [], j;
+    for (j = 0; j < m; j++) tmp.push(rr[(RA.riseIdx - 1 - j + RISE_HIST * 2) % RISE_HIST]);
+    tmp.sort(function(a, b){ return a - b; });
+    var med = tmp[m >> 1];
+    for (j = 0; j < m; j++) tmp[j] = Math.abs(tmp[j] - med);
+    tmp.sort(function(a, b){ return a - b; });
+    var mad = tmp[m >> 1];
+    var thr = med + ONSET_K * 1.4826 * mad + ONSET_FLOOR;
+    rr[RA.riseIdx] = rise; RA.riseIdx = (RA.riseIdx + 1) % RISE_HIST;
+    if (RA.riseN < RISE_HIST) RA.riseN++;
+    RA.acfCnt = (RA.acfCnt || 0) + 1;
+    if ((RA.acfCnt % 20) === 0) b60UpdatePeriod();         /* 每 20 个样本(1s)用自相关更新一次周期 */
+    if (rise < thr) return 0;
+    if ((nowMs - RA.lastOnsetW) < 170) return 0;           /* 同一拍不重复触发（固定 170ms 不应期） */
+    RA.lastOnsetW = nowMs;
+    return rise;
+  }
+  /* W89：周期估计改为 rise 序列自相关（最近 5s 的 100 个 50ms 样本，lag 0.30~0.90s = 70~200BPM）。
+     比「相邻 onset 间隔 EMA」稳：漏拍/双拍不会把周期带偏，网格补拍才能贴住真实拍点。 */
+  function b60AcfPeriod(){
+    var n = Math.min(RA.riseN, RISE_HIST);
+    if (n < 60) return 0;
+    var seg = new Float32Array(n), k, idx = (RA.riseIdx - n + RISE_HIST * 2) % RISE_HIST;
+    var mean = 0;
+    for (k = 0; k < n; k++){ seg[k] = RA.riseRing[(idx + k) % RISE_HIST]; mean += seg[k]; }
+    mean /= n;
+    var vsum = 0;
+    for (k = 0; k < n; k++){ seg[k] -= mean; vsum += seg[k] * seg[k]; }
+    if (vsum <= 1e-9) return 0;
+    var lo = 6, hi = 18, bestLag = 0, bestV = 0, vals = [];
+    for (var lag = lo; lag <= hi; lag++){
+      var s = 0;
+      for (k = 0; k + lag < n; k++) s += seg[k] * seg[k + lag];
+      var v = s / vsum;
+      vals[lag] = v;
+      if (v > bestV){ bestV = v; bestLag = lag; }
+    }
+    if (bestV < 0.18 || !bestLag) return 0;
+    var va = vals[bestLag - 1] !== undefined ? vals[bestLag - 1] : bestV;
+    var vc = vals[bestLag + 1] !== undefined ? vals[bestLag + 1] : bestV;
+    var den = va - 2 * bestV + vc;
+    var delta = Math.abs(den) > 1e-9 ? 0.5 * (va - vc) / den : 0;
+    delta = Math.max(-0.5, Math.min(0.5, delta));
+    return (bestLag + delta) * SMP_MS;                     /* W89：RA.period 统一用毫秒（与 60000/bpm 一致） */
+  }
+  function b60UpdatePeriod(){
+    var np = b60AcfPeriod();
+    if (np > 0){
+      RA.period = RA.period > 0 ? RA.period * 0.5 + np * 0.5 : np;
+      RA.bpm = Math.round(60000 / RA.period);
+    }
+    return RA.period;
+  }
+  /* W89：周期改由 b60UpdatePeriod（rise 自相关）维护；保留函数名供旧调用兼容，不再用相邻间隔 EMA 覆盖周期 */
+  function b60BeatOnset(nowMs){
     RA.beatAt = nowMs;
     RA.bpm = RA.period > 0 ? Math.round(60000 / RA.period) : 0;
     RA.ghostCount = 0;
@@ -685,7 +746,7 @@
       an = Bref && Bref.fxAnalyserRef;
       fbins = Bref && Bref.fxBinsRef;
     }catch(e0){}
-    var low = 0, energy = 0, rms = -1, onset = 0, fresh = false;
+    var low = 0, energy = 0, rms = -1, onset = 0, fresh = false, wide = 0;
     try{
       if (T.analyserFn){
         var nFn = (an && an.frequencyBinCount) || (fbins && fbins.length) || 512;
@@ -704,6 +765,7 @@
         fresh = true;
         energy = b60BandMean(bins, 0, Math.min(32, bins.length - 1));
         low = b60LowBand(bins, an);
+        wide = b60WideBand(bins, an);
         rms = b60RmsTd(an);
       }
     }catch(e1){}
@@ -711,9 +773,9 @@
     if (fresh){
       b60PushLoud(rms, nowMs);
       RA.loudRel = b60RelLoud(rms);
-      onset = b60DetectOnset(low, nowMs);
+      onset = b60DetectOnset(low, nowMs, wide);
     }
-    return { low: clamp(low, 0, 1, 0), energy: clamp(energy, 0, 1, 0), loudRel: RA.loudRel, onset: onset, rms: rms, fresh: fresh, dtMs: SMP_MS, src: 'w60' };
+    return { low: clamp(low, 0, 1, 0), energy: clamp(energy, 0, 1, 0), wide: clamp(wide, 0, 1, 0), loudRel: RA.loudRel, onset: onset, rms: rms, fresh: fresh, dtMs: SMP_MS, src: 'w60' };
   }
 
   function isVisibleEl(el){
@@ -1031,18 +1093,26 @@
     var gain = ampMultiplier(curStrength);
     RA.lastGain = gain;
 
-    /* ---- 2) 拍点：命中即脉冲；漏检时按估算周期补拍，让「舞动」不断节奏 ---- */
+    /* ---- 2) 拍点：命中即脉冲；漏检时按「自相关周期」对齐网格补拍（W89，替换旧的间隔 EMA + 自由相位补拍） ---- */
     var tooQuiet = relLoud < 0.12;          /* 本曲最安静的一档：只有极弱包络，不乱抖 */
     if (smp && smp.onset > 0 && !tooQuiet){
-      b60BeatOnset(ts);
+      /* 同相位吸附：离已学周期网格 <0.35 拍则对齐网格，否则以本拍为新相位 */
+      if (RA.period > 0 && RA.beatAt > -1e8){
+        var kk = Math.round((ts - RA.beatAt) / RA.period);
+        var adj = RA.beatAt + kk * RA.period;
+        RA.beatAt = (Math.abs(ts - adj) > RA.period * 0.35) ? ts : adj;
+      } else {
+        RA.beatAt = ts;
+      }
+      RA.ghostCount = 0;
+      RA.bpm = RA.period > 0 ? Math.round(60000 / RA.period) : 0;
       startPulse(ts, b60PeakFor(relLoud));
-    } else if (RA.period > 0 && !tooQuiet){
-      var nextAt = RA.beatAt + RA.period;
-      if (ts >= nextAt){
-        if (RA.ghostCount < 4 && (ts - RA.beatAt) <= RA.period * 1.7){
+    } else if (RA.period > 0 && RA.beatAt > -1e8 && !tooQuiet){
+      if (ts >= RA.beatAt + RA.period * 0.92){
+        if (RA.ghostCount < 2 && ts <= RA.beatAt + RA.period * 1.6){
           RA.ghostCount++;
-          RA.beatAt = ts;
-          startPulse(ts, b60PeakFor(relLoud) * 0.55);    /* 补拍：同相位、弱一半 */
+          RA.beatAt = RA.beatAt + RA.period;              /* 网格相位推进，不跟漏检的 ts 漂 */
+          startPulse(RA.beatAt, b60PeakFor(relLoud) * 0.45);
         } else {
           RA.period = 0; RA.bpm = 0;                     /* 连续丢拍：停下重新学习 */
         }
@@ -1168,6 +1238,21 @@
     }
     return false;
   }
+  /* W89 修复：attachFrameDriver 里 registerRenderer('bmCoverFxW21Beat', beatRenderer) 引用了本文件从未定义的
+     beatRenderer → ReferenceError 被 try/catch 吞掉，主渲染帧兜底从未挂上；同时 beatRafSchedule() 全文件没有调用点，
+     导致真实播放里引擎 frames 恒为 0（面板开了动次打次也没反应）。这里补上 beatRenderer：先唤醒 __bmAnim rAF 路径，
+     未唤醒成功时以 ≥40ms 节流走 onFrame 兜底（与 onFrame 内部 SMP_MS=50ms 采样同频，不新增定时器/rAF）。 */
+  function beatRenderer(){
+    try{ beatRafSchedule(); }catch(e){}
+    try{
+      if (!beatRafShouldRun()) return;
+      var now = beatRafNow();
+      if (RA.rafLastAt && (now - RA.rafLastAt) < 40) return;      /* rAF 路径刚跑过：让位，避免双驱动 */
+      if (RA.fbLastAt && (now - RA.fbLastAt) < 40) return;
+      RA.fbLastAt = now;
+      onFrame(now + beatLatencyMs(), null);
+    }catch(e){ logErr(e); }
+  }
   function attachFrameDriver(){
     if (RA.frameCbAttached) return true;
     try{
@@ -1243,6 +1328,7 @@
     saveBeat();
     var curK = sceneTargets().key || 'fs';
     if (!effectiveEnabledFor(curK)){ RA.env = 0; RA.vel = 0; resetVisual(); }
+    try{ beatRafSchedule(); }catch(e){}   /* W89：开启/调强度后立刻唤醒 rAF 驱动（when 门控，未播放时不耗帧） */
     emitBeatChange();
     return getPublic();
   }
@@ -1347,20 +1433,19 @@
   var driverRetryTimer = 0;
   function installBeatEvents(){
     try{
-      window.addEventListener('bm25-beatfx-change', function(){ /* 面板监听用，本引擎状态已同步 */ });
+      var kick = function(){ try{ beatRafSchedule(); }catch(e){} };
+      window.addEventListener('bm25-beatfx-change', function(){ kick(); /* 面板改动：唤醒驱动 */ });
+      document.addEventListener('play', kick, true);
+      document.addEventListener('playing', kick, true);
       document.addEventListener('pause', function(){
         /* 暂停不立即硬切：由回调按毫秒包络自然归零 */
       }, true);
       window.addEventListener('storage', function(ev){
         try{
           if (ev && ev.key === LS_BEAT_KEY && ev.newValue){
-            var j = JSON.parse(ev.newValue);
-            if (j && typeof j === 'object'){
-              B.enabled = !!j.enabled;
-              B.strength = clamp(j.strength, 0, 1, 0.333);
-              B.userOff = !!j.userOff;
-              if (!effectiveEnabled()) resetVisual();
-            }
+            B = loadBeat();   /* W89：旧代码写 B.enabled 是 v1 字段，v2 下会抛错；改为整份重载 */
+            if (!effectiveEnabledFor(sceneTargets().key || 'home')) resetVisual();
+            kick();
           }
           if (ev && ev.key === 'bm_motion_theme_v1' && !motionAllowed()){ resetVisual(); }
         }catch(e){}
@@ -1388,6 +1473,7 @@
     installDomObservers();
     installBeatEvents();
     attachFrameDriver();
+    try{ beatRafSchedule(); }catch(e){}   /* W89：注册 __bmAnim rAF 路径（when 门控） */
     if (!RA.frameCbAttached && !driverRetryTimer){
       var tries = 0;
       driverRetryTimer = setInterval(function(){
@@ -1441,6 +1527,7 @@
         RA.loud = null; RA.loudN = 0; RA.loudIdx = 0; RA.pctAt = 0;
         RA.p10 = 0; RA.p50 = 0; RA.p95 = 0; RA.loudRel = 0; RA.smpAtW = 0;
         RA.lowHist = null; RA.lowN = 0; RA.lowIdx = 0; RA.fluxEma = 0; RA.fluxVar = 0; RA.lastOnsetW = -1e9;
+        RA.wideBuf = null; RA.wideIdx = 0; RA.wideN = 0; RA.riseRing = null; RA.riseIdx = 0; RA.riseN = 0;
         RA.period = 0; RA.beatAt = -1e9; RA.bpm = 0; RA.ghostCount = 0;
         RA.pulseAt = 0; RA.pulsePeak = 0; RA.idleWritten = false;
         resetVisual();

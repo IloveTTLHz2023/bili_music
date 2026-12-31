@@ -178,7 +178,10 @@ _KANA_RE = re.compile(r'[\u3040-\u30ff]')
 _STOCK_ASR_RE = re.compile(
     r'^(?:ご視聴ありがとうございました|ご視聴ありがとうございます|最後までご視聴ありがとうございました|'
     r'チャンネル登録よろしくお願いします|Thank\s+you\s+for\s+watching\.?|Thanks\s+for\s+watching\.?|'
-    r'字幕志愿者.*|优优独播剧场.*|продолжение\s+следует.*)$', re.I)
+    r'字幕志愿者.*|优优独播剧场.*|продолжение\s+следует.*|'
+    # W90：Whisper 幻听模板
+    r'Transcription\s+by\s+CastingWords.*|CastingWords.*|Amara\.org.*|We[\'’]?ll\s+be\s+right\s+back\.?|'
+    r'Please\s+subscribe.*|Subtitles?\s+by.*|Transcribed\s+by.*)$', re.I)
 _MUSIC_ONLY_RE = re.compile(r'^(?:\[?\s*(?:音乐|纯音乐|伴奏|音楽|楽曲|BGM|Music)\s*\]?|[♪♫~～\s.…。、・]+)$', re.I)
 # W18-L：Whisper 在长静音/前奏里常见的孤立短幻听（仅当两侧都是大段静音时才剔除，避免误删真歌词）
 _ASR_FILLER_RE = re.compile(

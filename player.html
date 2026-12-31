@@ -23314,6 +23314,17 @@ function fxShowStep(bins, t){
       }
     }
   }
+  /* W89 环绕去呼吸：各款样式读的 st.bass 原先是连续低音的 12/s 平滑值，跟着歌曲低频动态缓慢涨落 → 观感是「呼吸」而非
+     打点。这里改成「慢底（bassFloor，慢起慢落）+ 拍点包络（st.pulse，快起快落）」：拍点来时亮/胀/伸，拍间回落，
+     与 W21 节拍引擎（开动次打次）或兜底鼓点检测（关动次打次）同一节拍；复用本循环，无新增定时器/rAF/节点。 */
+  if (live){
+    const fl0 = (st.bassFloor == null) ? tb : st.bassFloor;
+    st.bassFloor = fl0 + (tb - fl0) * Math.min(1, dt * (tb > fl0 ? 2.2 : 1.4));
+    st.bass = Math.max(0, Math.min(1, Math.min(0.55, st.bassFloor) * 0.30 + st.pulse * 0.66));
+  } else {
+    st.bass += (tb - st.bass) * Math.min(1, dt * 12);
+    st.bassFloor = st.bass;
+  }
   for (let i = fxShowWaves.length - 1; i >= 0; i--){
     const w = fxShowWaves[i];
     w.r += dt * (0.85 + w.r * 1.5);

@@ -1065,7 +1065,9 @@ def _ne_real_lines(lines):
     out = []
     for x in (lines or []):
         t, c = x[0], str(x[1] or '').strip()
-        if not c or _CREDIT_LINE_RE.match(c):
+        if not c or _CREDIT_LINE_RE.match(c) or _is_credit_line(c):
+            continue
+        if _BRACKET_META_LINE_RE.match(c):
             continue
         if re.fullmatch(r'(纯音乐|请欣赏|此歌曲为没有填词的纯音乐[，,]?请欣赏|\[?\s*(音乐|前奏|间奏|尾奏|音乐声)\s*\]?)', c):
             continue
@@ -2852,12 +2854,23 @@ _CREDIT_LINE_RE = re.compile(
 _CREDIT_LINE2_RE = re.compile(
     r'^(?:(?:作曲|作词|编曲|制作人|混音|母带|录音|乐队|指挥|演奏|演唱|制谱|曲绘|插画|视觉|统筹|企划|宣推|发行|出品|版权)\s+[A-Za-z][A-Za-z /&.()\-]{0,32}\s*[:：]?)',
     re.I)
+_CREDIT_DASH_RE = re.compile(
+    r'^\s*(?:lyrics?|words?|music|composed?|arranged?|written|produced?|mixed?|master(?:ing)?|vocals?|record(?:ed|ing)?|translator|translated|subtitles?)\s*(?:by)?\s*[-–—:：]\s*\S',
+    re.I)
+# W90：整行括号内间奏/前奏/尾奏标记（不是唱词）
+_BRACKET_META_LINE_RE = re.compile(
+    r'^\s*[（(\[【]\s*(?:间奏|前奏|尾奏|间奏音乐|纯音乐|音乐|伴奏|music|instrumental|interlude|intro|outro|applause|掌声)\s*[）)\]】]\s*$', re.I)
 _CREDIT_ROLE_RE = re.compile(
     r'作曲|作词|编曲|制作|混音|母带|录音|乐队|乐团|合唱|指挥|演奏|演唱|制谱|曲绘|插画|视觉|统筹|企划|宣推|宣发|宣传|推广|营销|发行|出品|版权|顾问|'
     r'尺八|筝|琵琶|二胡|笛|箫|唢呐|扬琴|马头琴|钢琴|小提琴|中提琴|大提琴|吉他|贝斯|鼓|键盘|弦乐|管弦|配器|后期|美术|设计|封面|海报|文案|监制|策划|协力|感谢|'
     r'歌手|cover\s*by|人声|和声|合成器|现场|programming|engineer|composer|lyricist|arranger|producer|mix|master|recording|vocals?|orchestra|choir|conductor|copyist|'
     r'guitar|bass|drums|piano|keyboard|shakuhachi|koto|erhu|guzheng|pipa|flute|violin|cello|viola|synthesizer|language\s*consultant|studio|soundtrack|'
-    r'原唱|原曲|翻唱|填词|音乐总监|音响总监|舞台总监|总监|打击乐|弹拨儿|和音|合音|PGM|Program|Programmer|音频编辑|舞美|舞蹈|灯光|摄影|厂牌|专辑介绍|故事背景|调教', re.I)
+    r'原唱|原曲|翻唱|填词|粤语词|国语词|粤语填词|国语填词|粤语改编|国语改编|日语词|英语词|韩语词|方言词|改编词|中文词|英文词|字幕|音乐总监|音响总监|舞台总监|总监|打击乐|弹拨儿|和音|合音|PGM|Program|Programmer|音频编辑|舞美|舞蹈|灯光|摄影|厂牌|专辑介绍|故事背景|调教|'
+    r'合声|合声编写|主唱|副唱|男声|女声|合作艺人|翻译|美工|视频|特别鸣谢|鸣谢|编/混|配唱|曲改编|戏腔念白|编唱|编舞|\bOP\b|\bSP\b', re.I)
+# W90-Iter2：英文制作署名不带破折号（Produced by X / Mixed by X / Strings Arranged & Conducted by X）与韩文字幕署名（한글자막 by X）
+_CREDIT_BY_RE = re.compile(
+    r'^\s*(?:[A-Za-z]+\s+){0,3}(?:produced|mixed|mastered|engineered|recorded|arranged|conducted|composed|written|translated|adapted|performed|directed|remixed)\b[^,;]{0,40}?\bby\s+\S', re.I)
+_CREDIT_SUB_KOR_RE = re.compile(r'^\s*(?:[\uac00-\ud7af]{0,8}(?:자막|번역|자막\s*제작))\s*(?:by\b|[:：]|제작)', re.I)
 
 
 def _is_credit_line(txt):
@@ -2866,6 +2879,16 @@ def _is_credit_line(txt):
     if not t:
         return True
     if _CREDIT_LINE_RE.match(t) or _CREDIT_LINE2_RE.match(t):
+        return True
+    # W90：英文「Lyrics By – X / Music By – X / 字幕by X」与整行括号间奏标记
+    if _CREDIT_DASH_RE.match(t):
+        return True
+    if re.match(r'^\s*字幕\s*(?:by(?![A-Za-z])|[:：]|由)', t, re.I):
+        return True
+    # W90-Iter2：英文「Produced by / Mixed by / Strings Arranged & Conducted by」与韩文「한글자막 by」
+    if _CREDIT_BY_RE.match(t) or _CREDIT_SUB_KOR_RE.match(t):
+        return True
+    if _BRACKET_META_LINE_RE.match(t):
         return True
     m = re.match(r'^([^：:]{1,48})[:：]', t)
     if m and _CREDIT_ROLE_RE.search(m.group(1)):
@@ -3143,7 +3166,10 @@ def _is_stock_asr_line(txt):
     if not p:
         return True
     if p.startswith(('优优独播剧场', 'thankyou', 'thanks', '谢谢', '请不吝', '请订阅', '订阅', '字幕', 'subtitle', 'субтитры',
-                     'продолжениеследует', 'applause', '本字幕', '请欣赏', '纯音乐')):
+                     'продолжениеследует', 'applause', '本字幕', '请欣赏', '纯音乐',
+                     # W90：Whisper 长静音/纯器乐里的幻听模板（B站搬运/英配源常见）
+                     'transcriptionby', 'castingwords', 'amaraorg', 'wererightback', 'wellberightback',
+                     'pleasesubscribe', 'subtitlesby', 'transcribedby', 'thankyouforwatching')):
         return True
     if p in ('theend', 'end', 'outromusic', 'music', 'bgm', 'динамичнаямузыка', 'аплодисменты', 'zitherharp',
              'музыка', 'спокойнаямузыка', 'тихаямузыка', 'громкаямузыка', 'фоноваямузыка', 'тишина', 'yooyotelevisionseriesexclusive',
@@ -3907,6 +3933,8 @@ def _clean_credit_lines(lines, item=None):
                 continue
         except Exception:
             pass
+        if _BRACKET_META_LINE_RE.match(txt):
+            continue
         if re.match(r'^[（(【\[]?\s*(?:版权所有|未经许可|未经授权|请勿使用|all rights reserved|本歌曲|本歌词)', txt, re.I):
             continue
         if _COPYRIGHT_EXTRA_RE.search(txt):
@@ -4150,6 +4178,47 @@ _LRCLIB_GET_MISS = {}
 _LRCLIB_GET_MISS_TTL = 1800.0
 
 
+
+# ===== W90 lyric-iter fixes (20261231) =====
+_LRC_ANY_TAG_RE = re.compile(r'^\s*\[[a-zA-Z]{1,8}\s*:[^\]]*\]\s*$')
+# W90：整行括号内的演出注释（(fade out with echoes) / [end] / (interlude) ...）不是唱词
+_LRC_ANNOT_LINE_RE = re.compile(r'^\s*[\(\[]\s*(?:fade\s*out[^\)\]]*|end|fin\.?|outro|instrumental|interlude|music|applause|repeat[^\)]*)\s*[\)\]]\s*$', re.I)
+
+
+def _plain_fallback_lines(plain, item=None):
+    """LRCLIB plainLyrics 兜底解析（W90）：数据源偶尔把带 [mm:ss.xx] 的同步 LRC 塞进 plainLyrics。
+    - 正文行含内嵌时间戳 -> 用 parse_lrc 取真实时间（has_time=True），不再按 3s 均匀伪造轴；
+    - 否则按 3s 均匀文本轴（has_time=False）；
+    - 两种情况都剔除 LRC 元信息标签（[ar:]/[al:]/[by:]/[length:]/[offset:]...）与署名行，避免标签/时间戳直接显示成歌词。
+    返回 (lines, has_time_flag)。"""
+    raw = str(plain or '')
+    try:
+        timed = parse_lrc(raw) if _TS_RE.search(raw) else []
+    except Exception:
+        timed = []
+    if len(timed) >= 3:
+        ls = _clean_credit_lines(timed, item=item)
+        ls = [x for x in ls if not _LRC_ANY_TAG_RE.match(str(x[1] or ''))
+              and not _LRC_ANNOT_LINE_RE.match(str(x[1] or ''))]
+        if len(ls) >= 3:
+            return ls, True
+    txt = []
+    for x in raw.splitlines():
+        s = x.strip()
+        if not s or _LRC_ANY_TAG_RE.match(s):
+            continue
+        s = _TS_RE.sub('', s).strip()
+        if not s or _CREDIT_LINE_RE.match(s):
+            continue
+        txt.append(s)
+    ls = [[round(i * 3.0, 2), t] for i, t in enumerate(txt)]
+    try:
+        ls = _clean_credit_lines(ls, item=item)
+    except Exception:
+        pass
+    return ls, False
+
+
 def _match_lrclib(item, queries, want_alts=False):
     dur = _it_dur(item)
     pool = {}
@@ -4245,10 +4314,8 @@ def _match_lrclib(item, queries, want_alts=False):
         ls = _clean_credit_lines(parse_lrc(sync)) if sync else []
         c['has_time_flag'] = True
         if len(ls) < 3:
-            txt = [x.strip() for x in (c.get('plainLyrics') or '').splitlines()
-                   if x.strip() and not _CREDIT_LINE_RE.match(x.strip())]
-            ls = [[round(i * 3.0, 2), t] for i, t in enumerate(txt)]
-            c['has_time_flag'] = False
+            # W90：plainLyrics 可能夹带同步 LRC（行内 [mm:ss.xx]）与 [ar:] 元信息标签 -> 统一走 _plain_fallback_lines
+            ls, c['has_time_flag'] = _plain_fallback_lines(c.get('plainLyrics') or '', item=item)
         return ls
 
     timed_cands = []
@@ -4266,15 +4333,14 @@ def _match_lrclib(item, queries, want_alts=False):
     # 纯文本兜底
     best = cands[0]
     c = best[1]
-    txt = [x.strip() for x in (c.get('plainLyrics') or '').splitlines()
-           if x.strip() and not _CREDIT_LINE_RE.match(x.strip())]
-    if len(txt) < 3:
+    # W90：plainLyrics 兜底同样先尝试按内嵌 LRC 解析，并剔除元信息标签/署名行
+    lines, _has_t = _plain_fallback_lines(c.get('plainLyrics') or '', item=item)
+    if len(lines) < 3:
         return None
-    lines = [[round(i * 3.0, 2), t] for i, t in enumerate(txt)]
     return {
         'ok': True, 'source': 'lrclib', 'source_name': 'LRCLIB',
         'match': (c.get('trackName') or '') + (' - ' + (c.get('artistName') or '') if c.get('artistName') else ''),
-        'lines': lines, 'has_time': False, 'score': round(best[0], 1),
+        'lines': lines, 'has_time': bool(_has_t), 'score': round(best[0], 1),
     }
 
 
@@ -6132,10 +6198,9 @@ def _lrclib_lyric_of(c):
     ls = _clean_credit_lines(parse_lrc(sync)) if sync else []
     if len(ls) >= 3:
         return ls
-    txt = [x.strip() for x in (c.get('plainLyrics') or '').splitlines() if x.strip()]
-    if len(txt) < 3:
-        return None
-    return [[round(i * 3.0, 2), t] for i, t in enumerate(txt)]
+    # W90：消费端兜底同样走统一解析（内嵌 LRC + 元信息标签剔除）
+    ls, _ht = _plain_fallback_lines(c.get('plainLyrics') or '')
+    return ls if len(ls) >= 3 else None
 
 
 def _cand_fetch(pid, song):

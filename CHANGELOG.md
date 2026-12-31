@@ -4,6 +4,23 @@
 
 ## Unreleased
 
+### 2026-12-31 W90 动次打次驱动修复 + 拍点检测换成宽带谱通量 + 歌词系统首轮规则迭代
+- **动次打次开启后无效果：驱动层两处断链（`static/player/bmCoverFxW21Js.js`，备份 `*.bak_before_w89_fixdriver_20261231`）**
+  - `attachFrameDriver()` 里 `registerRenderer('bmCoverFxW21Beat', beatRenderer)` 引用了文件内从未定义的 `beatRenderer` → `ReferenceError` 被 try/catch 吞掉，主渲染帧兜底从未挂上；`beatRafSchedule()` 全文件无调用点 → `__bmAnim.isRegistered('w21Beat')` 为 false，真实播放时引擎 `frames` 恒为 0（面板开了也没反应）。已补 `beatRenderer()`（唤醒 rAF + ≥40ms 节流兜底），并在 `setPublic` / `init` / 事件监听（`bm25-beatfx-change`、`play`、`playing`）中调用 `beatRafSchedule()`；修正第二份 `installBeatEvents` 的 storage 分支还在读 v1 字段 `B.enabled/B.strength/userOff` 的问题。
+  - 实机探针验证（隔离 profile，真实 `AnalyserNode` 192k/1024/0.68/-86..-24 注入 55Hz 脉冲）：修复前 `frames:0 / env:0`；修复后 `frames` 增长、`driver:'rAF-self'`，拍点写入 `scale 1.0→1.14`、`translate ±3.4px`、独立辉光层 `opacity→0.14`、`html.bm21-beat-on` 生效。
+- **拍点检测重构（W21，备份 `*.bak_before_w89_onset_20261231` / `*.bak_before_w89_onset2_20261231`）**
+  - 根因：192k 采样率 + `fftSize=1024` 下 `binHz=187.5`，原「低带=bin1 单频点」在真实歌曲里几乎恒定 0.8+（std≈0.03），「16 样本均值 flux」触发率仅约 1.0 次/秒（真实拍频约 2 次/秒），与参考拍网格 F1 仅 0.28。
+  - 新法：`b60LowBand` 按真实频率覆盖 40~160Hz 对应 bin；新增 `b60WideBand`（40Hz~3kHz 带宽均值）；拍点改为「宽带相对近 150ms 谷底的 rise」对最近 1.2s 做 `median + 0.7·1.4826·MAD + 0.006` 稳健阈值，固定 170ms 不应期。周期估计从「相邻间隔 EMA」改为最近的 rise 自相关（lag 0.30~0.90s，抛物线插值，单位毫秒），补拍改为按学到的周期网格相位推进（最多 2 次，强度 0.45×），不再随漏检漂移。
+  - 离线真实数据评测（浏览器采集 6 首真实歌曲的 20Hz 频点字节回放）：onset F1 0.28→0.50、触发率 1.0→2.4 次/秒；加入自相关周期 + 网格补拍的脉冲 F1 0.52、触发率 2.65 次/秒（旧间隔 EMA 补拍为 5.6 次/秒且相位漂）。
+  - 端到端（隔离 profile 用生产同款分析器播真实歌曲并静音输出，开启动次打次 25s）：onsets 44（1.73 次/秒）、precision 0.45 / recall 0.37（@±95ms vs 离线参考拍网格）、`env max 0.73`、`env>0.05` 占 22% 帧、`scale` 最大 1.133、`translate` 180 种、辉光最大 0.14、环绕脉冲最大 0.73。
+- **环绕特效「呼吸」收敛（`player.html` 内联 `fxShowStep`，备份 `player.html.bak_before_w89_ring_20261231` / `player.html.bak_before_w89_ring2_20261231`）**
+  - 各款环绕绘制读取的 `st.bass` 由「连续低音 12/s 平滑（随歌曲动态缓慢涨落=呼吸）」改为 `min(0.55, bassFloor)×0.30 + st.pulse×0.66`：慢底只留 30% 且封顶，拍点包络（快起快落，约 50ms 时间常数）主导；无脉冲时回落静置，不再缓慢膨胀收缩。开关动次打次时环绕脉冲直接吃 W21 同一包络，关时走原兜底（真实歌曲上兜底几乎不误触发，`ring_fb` 0.01~0.24 次/秒）。
+  - 实机探针（合成 55Hz 脉冲 400ms 周期）：A 阶段 6 次 onset 与脉冲一一对应（无同拍双触），`env max 0.87`、`scale 1.14`、`translate 峰值 ±3.4px`、`glow 0.14`；B 阶段关动次打次 3.2s 仅 2 次环绕脉冲。`smoke_w88_fx.py` 三形态（plain/vinyl/cd）与稳态 0 误触发、0 报错通过；`smoke_w88_split.py` 250 资源 / 106 外置脚本 / 203 样式表 / W73 面板 / 0 报错通过；80 个内联脚本 `node --check` 全过。
+- **歌词系统规则迭代（子代理产出，2 轮；仅改 `.py`，均备份 `*.bak_before_w90_lyricfix_20261231`）**
+  - 错题集归集 275 条（历史 cases 98 + 回归 11 + w86 24 + w87 26 + 近 4 天操作记录与 ASR 旁证 116）；ASR 真值 gold 4 首 + 对照矩阵；生产改动集中在 `lyrics.py`（LRCLIB `plainLyrics` 内嵌 LRC/元信息标签解析、署名/间奏行识别扩充、Whisper 长静音幻听模板过滤）、`mashup_lyric.py`（泛词表防假混剪、幻听模板）、`smart_lyric.py`（幻听模板）。离线重放：BV1KRCqzVEUw 对位召回 0.082→1.0（68→61 行、extra 0），BV16U4y1u7DY 错歌 3 句→0 句；存量缓存只读重放可清 184 行非唱词（46 key，未改任何缓存）。
+  - 回归：`unittest discover` 11 OK、`test_lyric_matching_opt.py` 5/5、`test_mashup_lyric.py` 13/13、`test_coverage_guard.py` 5/5；错题集 275 例 PASS 28 / FAIL 2 / SKIP 17 / OPEN 228（OPEN 需联网重跑或夹具）。未修 2 例（选源版本错误、强制 AI 固化少尾段）根因与建议已记录。
+  - 模型规模结论：本轮 0 GPU、未调任何模型；已有真实产出（9B 强制 AI 21 句截止 175.7s、ASR 实唱到 205s）说明「有没有唱全」不能靠模型规模解决，ASR 证据 + 覆盖校验才是主变量。
+
 ### 2026-12-31 W89 设置重做起步：参数注册表（数据层单一真源）+ player.html 继续外置
 - **新增 `static/player/bmParamRegistry.js`（`window.__bmParams`，`w89-params-1`）**：设置重做 T1 的第一步（W86 `redundancy_plan.md` A1/B5 落地）。
   - 能力：`register/get/set/clear/migrate/audit/list/group`；读「主键 → legacy 旧键顺序兜底 → 默认值」，写「主键 + 旧键双写一个版本周期 + 复用既有 `window.__bmUiPrefsTouch` 同步」，数值/枚举带范围与白名单校验，加载时自动把旧键值迁移到主键（不删旧键）；`audit()` 输出 `legacy-only / legacy-diverge / invalid / group-multi` 冲突报告。
