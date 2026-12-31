@@ -728,6 +728,7 @@
     RA.riseN = 0; RA.riseIdx = 0; RA.wideN = 0; RA.wideIdx = 0; RA.acfCnt = 0; RA.acfBest = 0; RA.lastOnsetW = -1e9;
     RA.period = 0; RA.beatAt = -1e9; RA.bpm = 0; RA.ghostCount = 0;
     RA.oniN = 0; RA.oniIdx = 0; RA.tEstPrev = 0; RA.tEstAgree = 0; RA.tEstAt = 0; RA.tempoEstR = 0;
+    RA.tempoBestR = 0; RA.tempoBestP = 0; RA.tempoBestAt = 0; RA.pllAt = 0;
   }
   function tempoUnlock(){
     RA.tempoLocked = false; RA.tempoNextSec = -1; RA.ghostCount = 0;
@@ -754,10 +755,12 @@
       if (R > bestR){ bestR = R; bestP = p; }
     }
     RA.tempoEstR = bestR;
-    if (!bestP || bestR < 0.42) return 0;
+    if (bestR > (RA.tempoBestR || 0)){ RA.tempoBestR = bestR; RA.tempoBestP = bestP; RA.tempoBestAt = RA.tEstAt || 0; }
+    if (!bestP || bestR < 0.36) return 0;
+    /* W94：「动次打次」拍带折叠——8 分音符/半拍结构折叠回 75~140BPM 的拍带（视觉体感为准） */
     var bpm = 60 / bestP;
-    while (bpm < 70) bpm *= 2;
-    while (bpm > 180) bpm /= 2;
+    while (bpm < 75) bpm *= 2;
+    while (bpm > 140) bpm /= 2;
     return 60000 / bpm;
   }
 
@@ -1132,7 +1135,7 @@
     var tempoLocked = (mode === 'tempo' && RA.tempoLocked && !!song);
     try{
       /* 需要共享分析器时才置位：tempo 锁定后不再读 analyser（省掉每 50ms 一次频谱读取） */
-      var _need = (decOn && !document.hidden && !tempoLocked);
+      var _need = (decOn && !document.hidden);   /* W94：锁定后仍需 100ms 级 PLL 校准读取 */
       if (RA.lastNeedAudio !== _need){ RA.lastNeedAudio = _need; window.__bmBeatNeedAudio = !!_need; }
       if (_need){
         var _lb = window.__bmLyrBridge;
@@ -1174,6 +1177,27 @@
         guardT++;
       }
       if (RA.tempoNextSec < song.ct - stepT * 2) RA.tempoNextSec = song.ct + stepT;
+      /* W94 PLL：锁定后每 100ms 读一次频谱只跑 onset 检测（不触发视觉脉冲），用真实 onset
+         对 song 轴网格做相位/周期微调（相位 0.25、周期 0.03，限 ±0.3 拍），防 5% 级初估误差长期漂移 */
+      if (!RA.pllAt || (ts - RA.pllAt) >= 100){
+        RA.pllAt = ts;
+        try{
+          var sP = readSharedBass(ts);
+          if (sP && sP.onset > 0 && stepT > 0){
+            var latS = 0;
+            try{ latS = beatLatencyMs() / 1000; }catch(eL){}
+            var onCt = song.ct - latS;
+            var eP = (onCt - RA.tempoNextSec) % stepT;
+            if (eP > stepT / 2) eP -= stepT;
+            if (eP < -stepT / 2) eP += stepT;
+            if (Math.abs(eP) <= stepT * 0.3){
+              RA.tempoNextSec += eP * 0.25;
+              RA.tempoPeriod = Math.min(900, Math.max(300, RA.tempoPeriod * (1 + (eP / stepT) * 0.03)));
+              RA.period = RA.tempoPeriod;
+            }
+          }
+        }catch(ePLL){}
+      }
     } else if (frameData && (typeof frameData.low === 'number' || typeof frameData.bass === 'number')){
       var fLow = clamp(frameData.low != null ? frameData.low : frameData.bass, 0, 1, 0);
       smp = {
@@ -1241,6 +1265,20 @@
             RA.tempoNextSec = song.ct - aheadT + estP / 1000;
           }
         } else { RA.tEstAgree = 0; RA.tEstPrev = 0; }
+        /* W94 兜底：学习 20s 仍未锁（节拍不规整的歌），用历史最优相位相干候选强制锁定——
+           固定节拍哪怕不完美也好过永远按实时频谱乱动；锁后 PLL 会继续微调。 */
+        if (!RA.tempoLocked && (RA.tempoBestAt || 0) > 0 && (ts - RA.tempoBestAt) >= 20000 && (RA.tempoBestR || 0) >= 0.30){
+          var fbP = RA.tempoBestP;
+          var bpmF = 60 / fbP;
+          while (bpmF < 75) bpmF *= 2;
+          while (bpmF > 140) bpmF /= 2;
+          fbP = 60000 / bpmF;
+          RA.tempoLocked = true; RA.tempoPeriod = fbP; RA.period = fbP; RA.bpm = Math.round(60000 / fbP);
+          RA.ghostCount = 0;
+          var aheadF = (ts - RA.beatAt) / 1000;
+          if (!(aheadF >= 0) || aheadF > 2 * fbP / 1000) aheadF = 0;
+          RA.tempoNextSec = song.ct - aheadF + fbP / 1000;
+        }
       }
     }
 
@@ -1265,8 +1303,9 @@
        只写合成器属性：scale（拍点胀缩）+ translate（拍桌震颤）+ 独立辉光层 opacity；
        不写 filter / box-shadow、不新增 rAF / 定时器 / 守护。plain / vinyl / cd 三形态统一生效：
        scale / translate 是独立 CSS 属性，与 vinylspin 的 transform:rotate 并行合成，不会盖掉唱片/CD 自转。 */
-    var scaleInc = Math.min(0.14, RA.env * 0.105 * gain);
-    var glow = Math.min(MAX_BRIGHT_DELTA, RA.env * 0.16 * gain);
+    var scaleCap = 0.10 + 0.06 * gain;   /* W94：封顶随强度增益扩展，0.6x→0.136 / 1.16x→0.17 / 2.0x→0.22 */
+    var scaleInc = Math.min(scaleCap, RA.env * 0.105 * gain);
+    var glow = Math.min(MAX_BRIGHT_DELTA * (0.6 + 0.4 * gain), RA.env * 0.16 * gain);   /* W94：辉光上限随增益扩展 */
     /* 舞动：与拍点同相的平滑横摆（一拍走完一个 sin 周期），不是随机抖动 */
     var sway = 0;
     if (RA.period > 0){
@@ -1636,6 +1675,7 @@
         RA.acfBest = 0; RA.acfCnt = 0; RA.tempoLocked = false; RA.tempoNextSec = -1; RA.tempoPeriod = 0;
         RA.tSongKey = ''; RA.tLastCt = -1; RA.tLastTs = 0; RA.scAt = 0; RA.scVal = null; RA.lastNeedAudio = null; RA.audioChkAt = 0;
         RA.oniN = 0; RA.oniIdx = 0; RA.tEstPrev = 0; RA.tEstAgree = 0; RA.tEstAt = 0; RA.tempoEstR = 0;
+        RA.tempoBestR = 0; RA.tempoBestP = 0; RA.tempoBestAt = 0; RA.pllAt = 0;
         resetVisual();
       },
       step: function(ts, kickVal){ if (kickVal != null) T.energy = { bass: Number(kickVal) || 0, energy: Number(kickVal) || 0 }; onFrame(ts, kickVal != null ? { bass: Number(kickVal) || 0, energy: Number(kickVal) || 0, fresh: true } : null); return state(); },
