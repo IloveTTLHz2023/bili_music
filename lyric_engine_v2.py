@@ -156,7 +156,11 @@ def _read_only_import(file_path: str, module_name: str, extra_paths: Sequence[st
         sys.dont_write_bytecode = old_flag
 
 
-_PROD_DIR = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    _PROD_DIR = _paths.project_root()
+except Exception:
+    _PROD_DIR = os.path.dirname(os.path.abspath(__file__))
 _PURE_DEP_DIRS = (
     os.environ.get("BM_LYRIC_V2_PYPINYIN_DIR") or "",
     os.path.join(_PROD_DIR, "sep_env", "Lib", "site-packages"),

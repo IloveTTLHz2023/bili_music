@@ -40,7 +40,11 @@ import threading
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-_MOD_DIR = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    _MOD_DIR = _paths.project_root()
+except Exception:
+    _MOD_DIR = os.path.dirname(os.path.abspath(__file__))
 _MODELS_JSON = os.environ.get("BM_LLM_MODELS_JSON") or os.path.join(
     os.path.expanduser("~"), ".workbuddy", "models.json")
 _SKILL_DIR = os.environ.get("BM_LLM_SKILL_DIR") or os.path.join(

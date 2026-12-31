@@ -85,6 +85,20 @@ class PathsUnifiedTest(unittest.TestCase):
         self.assertEqual(os.path.normcase(os.path.abspath(model_auto_tier.BASE)),
                          os.path.normcase(os.path.abspath(paths.project_root())))
 
+    def test_w88_migrated_module_dirs_round4(self):
+        """W88 第 4 小步：歌词/LLM 链路 6 个模块目录常量统一到 paths.project_root()。"""
+        import paths
+        import lyric_auto_policy
+        import lyric_auto_prod
+        import lyric_engine_v2
+        import lyric_llm_router
+        import lyric_rule_opt
+        import llm_lyric_bridge
+        for mod, attr in ((lyric_auto_policy, '_HERE'), (lyric_auto_prod, '_HERE'), (lyric_engine_v2, '_PROD_DIR'),
+                          (lyric_llm_router, '_HERE'), (lyric_rule_opt, '_HERE'), (llm_lyric_bridge, '_MOD_DIR')):
+            self.assertEqual(os.path.normcase(os.path.abspath(getattr(mod, attr))),
+                             os.path.normcase(os.path.abspath(paths.project_root())), mod.__name__)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -19,7 +19,11 @@ import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    _HERE = _paths.project_root()
+except Exception:
+    _HERE = os.path.dirname(os.path.abspath(__file__))
 
 # 进行中的后台一键任务：key -> job_id；任务详情表（有上限）
 _JOBS: Dict[str, Dict[str, Any]] = {}
@@ -536,7 +540,7 @@ def rerank_lrc_cands(cands, item, dur, tried, ctx=None, max_pool: int = 6):
                 _rec = {'t': round(time.time(), 3), 'key': str((item or {}).get('key') or ''), 'n': _rk.get('n'),
                         'confident': _rk.get('confident'), 'margin': _rk.get('margin'),
                         'ranked': [{'cid': x.get('candidate_id'), 'orig': x.get('orig_idx'), 'score': x.get('score')} for x in (_rk.get('ranked') or [])[:10]]}
-                _d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'monitor_logs')
+                _d = os.path.join(_HERE, 'monitor_logs')
                 try:
                     os.makedirs(_d, exist_ok=True)
                 except Exception:
@@ -593,7 +597,7 @@ def rerank_lrc_cands(cands, item, dur, tried, ctx=None, max_pool: int = 6):
             try:
                 if str(os.environ.get('BM_RECALL_SHADOW', '1')).strip().lower() not in ('0', 'false', 'off', 'no'):
                     import json as _json_e
-                    _d2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'monitor_logs')
+                    _d2 = os.path.join(_HERE, 'monitor_logs')
                     try:
                         os.makedirs(_d2, exist_ok=True)
                     except Exception:

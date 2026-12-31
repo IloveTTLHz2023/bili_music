@@ -21,7 +21,11 @@ import sys
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    _HERE = _paths.project_root()
+except Exception:
+    _HERE = os.path.dirname(os.path.abspath(__file__))
 _SKILL_SCRIPTS = os.environ.get("BM_LLM_SKILL_DIR") or os.path.join(
     os.path.expanduser("~"), ".trae-cn", "skills", "lyric-llm-web-align")
 _SKILL_SCRIPTS = os.path.join(_SKILL_SCRIPTS, "scripts")
