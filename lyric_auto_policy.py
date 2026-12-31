@@ -324,6 +324,11 @@ def detect_local_running(cfg: Optional[Dict[str, Any]] = None) -> List[str]:
     ports_to_check: Dict[str, int] = {}
     # 同端口不同权重只能有一个在监听（如 18101 可能是 qwen3_4b 或 qwen25_1_5b），仅按候选池与已知 1.7B/1B 特化端口判定
     ordered = list(DEFAULT_LOCAL_CANDIDATES)
+    # 用户显式指定的本地模型（最高 35B，如 local_qwen4_35b）也纳入端口探活，不再只认默认 1B/1.7B
+    for _op in (cfg.get("provider_order_override") or []):
+        _op = str(_op or '').strip()
+        if _op.startswith("local_") and _op not in ordered and _op in profiles:
+            ordered.append(_op)
     for pid in ordered:
         prof = profiles.get(pid) or {}
         port = prof.get("local_port")
@@ -440,6 +445,8 @@ def _filter_usable_chain(chain: Sequence[str], env: Dict[str, Any], cfg: Dict[st
                          evidence: Dict[str, Dict[str, Any]]) -> List[str]:
     local_ok = set(env.get("local_running") or []) if cfg.get("allow_local") else set()
     online_ok = set(env.get("online_usable") or []) if cfg.get("allow_online") and not cfg.get("privacy_mode") else set()
+    override_local = set(str(x) for x in (cfg.get("provider_order_override") or []) if x)
+    allow_local_autostart = bool(cfg.get("allow_local_autostart"))
     out: List[str] = []
     for pid in chain:
         if pid in ANON_PROVIDERS and not cfg.get("allow_anon_free_fallback"):
@@ -454,8 +461,8 @@ def _filter_usable_chain(chain: Sequence[str], env: Dict[str, Any], cfg: Dict[st
             if pid in online_ok and pid not in out:
                 out.append(pid)
         else:
-            # 本地只收当前已监听的（或用户显式在 override 中指定且允许自动拉起的）
-            if pid in local_ok and pid not in out:
+            # 本地只收当前已监听的；或用户显式在 override 中指定且允许自动拉起（先放行进链，由后端负责拉起/提示）
+            if (pid in local_ok or (pid in override_local and allow_local_autostart)) and pid not in out:
                 out.append(pid)
     return out
 
@@ -564,12 +571,21 @@ def decide_plan(rule_res: Optional[Dict[str, Any]] = None, env: Optional[Dict[st
             reasons.append("offline_or_slow_net_local_primary_chain")
 
     chain = _filter_usable_chain(chain, env, cfg, evidence)
-    max_sw = min(int(cfg.get("max_provider_switches") or 2), max(0, len(chain) - 1))
-    call_llm = bool(gate_need_llm and chain)
-    if gate_need_llm and not chain:
-        reasons.append("gate_wants_llm_but_no_usable_provider_degrade_to_rule")
+    has_override = bool(cfg.get("provider_order_override"))
+    if has_override:
+        # 用户显式指定介入模型：只要指定模型在线就直接介入，不再受规则小门控拦截
+        max_sw = min(max(0, int(cfg.get("max_provider_switches") or 2)), max(0, len(chain) - 1))
+        call_llm = bool(chain)
+        reasons.append("user_provider_order_override")
+        if not chain:
+            reasons.append("override_models_offline_need_start:" + ",".join(str(x) for x in cfg.get("provider_order_override")[:3]))
+    else:
+        max_sw = min(int(cfg.get("max_provider_switches") or 2), max(0, len(chain) - 1))
+        call_llm = bool(gate_need_llm and chain)
+        if gate_need_llm and not chain:
+            reasons.append("gate_wants_llm_but_no_usable_provider_degrade_to_rule")
 
-    mode = "rule_llm_gate" if call_llm else "rule_only"
+    mode = ("model_override" if call_llm else "model_override_offline") if has_override else ("rule_llm_gate" if call_llm else "rule_only")
     return {
         "policy_version": POLICY_VERSION,
         "mode": mode,

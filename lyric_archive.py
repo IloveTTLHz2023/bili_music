@@ -65,7 +65,11 @@ _KEEP_RESULT_KEYS = (
 
 
 def _here():
-    return os.path.dirname(os.path.abspath(__file__))
+    try:
+        import paths as _p
+        return _p.project_root()
+    except Exception:
+        return os.path.dirname(os.path.abspath(__file__))
 
 
 def archive_dir():

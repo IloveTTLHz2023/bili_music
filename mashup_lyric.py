@@ -1938,7 +1938,12 @@ def build_prod_deps(item=None, key=None, *, fetch_budget=None):
         vd = _duration_of(it)
         # 1) 本地 presongid 候选缓存（同视频之前匹配留下的带时间候选，零网络）
         try:
-            base = getattr(L, 'LYRIC_DIR', None) or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lyrics')
+            base = getattr(L, 'LYRIC_DIR', None)
+            if not base:
+                import paths as _p_ly
+                base = _p_ly.dir('lyrics')
+        except Exception:
+            base = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lyrics')
             pk = _item_key(it) or key
             p = os.path.join(base, pk + '.presongid.json')
             if pk and os.path.isfile(p):

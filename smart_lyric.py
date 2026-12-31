@@ -38,6 +38,23 @@ VIDEO_TYPE_LABELS = {
     'montage_gmv_cover': 'GMV/MMD/混剪串烧或二创翻唱',
     'edited_version': '剪辑/变速/现场改编版',
     'regular_song': '常规单曲',
+    'non_music': '非音乐视频（科普/军事/历史/影视/游戏/教程等，无需歌词）',
+    'instrumental': '纯音乐/演奏/伴奏（无唱词）',
+}
+
+# W46 细分类标签（category → 中文标签），UI 与统计用
+CATEGORY_LABELS = {
+    'non_music': '非音乐视频',
+    'instrumental': '纯音乐/演奏/伴奏',
+    'collection': '多首合集/串烧/连播',
+    'montage': 'GMV/MMD/混剪/二创',
+    'live': '现场/Live 版',
+    'remix': 'DJ/Remix/变速版',
+    'cover': '翻唱/AI 翻唱',
+    'ai_music': 'AI 音乐/合成翻唱',
+    'vocaloid': 'VOCALOID/虚拟歌手',
+    'original': '原创音乐',
+    'regular_song': '常规单曲',
 }
 
 _GENERIC_TITLE_RE = re.compile(
@@ -62,6 +79,85 @@ _EDITED_STRICT_RE = re.compile(
 # 现场/Live 版专用识别：live 现场/演唱会/巡演/不插电。候选 match、歌曲标题、视频标题任一命中都按现场版严格重锚。
 _LIVE_RE = re.compile(
     r'(?<![A-Za-z])Live(?![A-Za-z])|现场|演唱会|巡演|音乐会|unplugged|不插电|(?<![A-Za-z])tour(?![A-Za-z])', re.I)
+
+# ---- W46 细分类型识别（标题/分区/时长综合判定；纯函数，可离线测试）----
+_W46_MUSIC_TAGS = {'翻唱', '音乐综合', 'AI音乐', '演奏', 'VOCALOID·UTAU', '原创音乐', 'MV', '电台', '音乐现场', '乐评盘点', '音乐教学'}
+_W46_COLLECT_RE = re.compile(r'合集|串烧|连播|一口气听|一口气听完|轮番|大赏|精选集|歌单|歌曲集|专辑|金曲|medley|メドレー|组曲', re.I)
+_W46_MIX_RE = re.compile(r'GMV|MAD|MMD|AMV|手书|混剪|二创|改词|填词|鬼畜|音mAd', re.I)
+_W46_INST_RE = re.compile(
+    r'纯音乐|伴奏|演奏|钢琴|四手联弹|交响|管弦|指弹|电吉他|木吉他|小提琴|大提琴|唢呐|古筝|古琴|二胡|竹笛|笛子|琵琶|箫|'
+    r'架子鼓|鼓组|手碟|口琴|手风琴|音乐可视化|8-?bit|红白机音源|氛围音乐|轻音乐|助眠|白噪音|原声|\bost\b|无人声|instrumental', re.I)
+_W46_DJ_RE = re.compile(
+    r'(?<![A-Za-z])dj(?![A-Za-z])|remix|re-mix|升\d*key|降\d*key|升调|降调|倍速版|\d+(?:\.\d+)?\s*[xX]\b|'
+    r'nightcore|慢摇|8d|环绕版|mashup|混音版', re.I)
+_W46_COVER_RE = re.compile(r'翻唱|cover|重制版|翻自|改编|remake|AI克隆|填词', re.I)
+_W46_AIMUS_RE = re.compile(r'AI音乐|AI翻唱|AI克隆|【AI[^】]{0,8}】|/AI|AI\s*翻唱|AI\s*孙燕姿|AI東', re.I)
+_W46_VOCALOID_RE = re.compile(r'vocaloid|utau|初音|镜音|巡音|洛天依|乐正绫|言和|虚拟歌手|星尘|赤羽|诗岸|可不', re.I)
+_W46_NONMUSIC_RE = re.compile(
+    r'科普|物理|化学|量子|原子|粒子|相对论|引力|黑洞|宇宙|天文|星系|行星|陨石|地质|火山|地震|板块|古生物|恐龙|化石|进化|基因|DNA|细胞|病毒|疫苗|医学|疾病|'
+    r'历史|古代|王朝|皇帝|战史|战争|战役|海战|陆战|空战|战术|战略|军事|军武|海军|空军|陆军|航母|战列舰|驱逐舰|潜艇|坦克|战机|导弹|火箭|卫星|航天|阅兵|红外弹|弹药|手枪|步枪|装甲|火炮|'
+    r'地理|国家|城市|民族|文化|宗教|哲学|心理|社会|经济|金融|股票|基金|A股|港股|美股|收盘|盘前|点评|财报|宏观经济|楼市|房价|买房|房贷|贷款|利率|通胀|央行|'
+    r'编程|代码|算法|数据结构|教程|教学|课程|讲解|渲染|工具|软件|使用|实战|项目|面试|求职|职场|考研|高考|中考|小学|初中|高中|大学|英语|单词|语法|学习|读书|书评|'
+    r'游戏|实况|攻略|通关|速通|解说|开箱|拆箱|评测|测评|横评|上手|真机|手机|电脑|显卡|cpu|装机|硬件|系统|'
+    r'汽车|车展|新能源|电车|燃油车|suv|试驾|改装|维修|保养|'
+    r'电影|影视|电视剧|纪录片|动漫|番剧|动画片|新番|漫画|小说|有声书|朗读|播客|访谈|讲座|辩论|演讲|新闻|时事|评论|热点|吃瓜|剧情|'
+    r'为什么|为何|如何|怎样|怎么|是不是|能否|居然|竟然|到底|揭秘|真相|原理|冷知识|知识|硬核|深度|解析|分析|可行性|'
+    r'整活|恶搞|剧情向|求生|生存|挑战|日常|vlog|旅行|美食|做饭|菜谱|探店|健身|运动|篮球|足球|世界杯|nba|空难|事故|刑侦|案件', re.I)
+_W46_MUSIC_SIG_RE = re.compile(
+    r'《|》|歌|曲|唱|音乐|MV|PV|翻唱|remix|DJ|Live|现场|演奏|纯音乐|伴奏|OST|原声|BGM|VOCALOID|初音|小曲|神曲|な|の', re.I)
+
+
+def _w46_fine_category(item):
+    """W46：按标题关键词 + B 站分区标签（tname）+ 收藏分类（cat） + 时长判定细分类。
+
+    返回 (category, reason)。非音乐判定优先于音乐类（没有音乐分区且无歌名/歌/曲等音乐特征才判非音乐），
+    避免把知识/军事/历史/影视/游戏/教程等收藏误当常规单曲。
+    """
+    title = str(item.get('title') or '').strip()
+    tn = str(item.get('tname') or '').strip()
+    cat = str(item.get('cat') or '').strip()
+    try:
+        dur = float(item.get('duration') or item.get('dur') or 0)
+    except Exception:
+        dur = 0.0
+    has_tag = tn in _W46_MUSIC_TAGS
+    music_cat = (cat == 'music')
+    nm = _W46_NONMUSIC_RE.search(title)
+    msig = _W46_MUSIC_SIG_RE.search(title)
+    music_ctx = has_tag or music_cat or bool(msig)
+    marks = len(re.findall(r'《[^》]{1,30}》', title))
+
+    if not has_tag:
+        if nm and (not music_cat or not re.search(
+                r'《|翻唱|DJ|Remix|Live|纯音乐|演奏|伴奏|VOCALOID|初音|MV|PV|OST|原声', title, re.I)):
+            return ('non_music', '标题命中非音乐词「%s」且非音乐分区，按非音乐视频处理' % nm.group(0))
+        if not music_cat and not msig and dur >= 180:
+            return ('non_music', '收藏分类非音乐且标题无歌曲特征（时长 %d 秒），按非音乐视频处理' % int(dur))
+        if not music_cat and dur >= 1200:
+            return ('non_music', '无音乐分区且时长 %d 分钟，按非音乐长视频处理' % int(dur // 60))
+    if ((_W46_COLLECT_RE.search(title) and dur >= 700 and music_ctx)
+            or (marks >= 4 and dur >= 600)
+            or (tn in ('翻唱', '音乐综合', '电台', '演奏') and dur >= 1500)
+            or (dur >= 3600 and has_tag)):
+        return ('collection', '含合集/串烧/连播特征或超长时长（%d 分钟、%d 个歌名），按多首合集处理' % (int(dur // 60), marks))
+    if _W46_MIX_RE.search(title) and (music_ctx or not has_tag):
+        return ('montage', '标题含 GMV/MMD/混剪/二创/改词特征，按混剪二创处理')
+    if tn == '音乐现场' or (_LIVE_RE.search(title) and music_ctx):
+        return ('live', '标题或分区为现场/Live/演唱会，按现场版处理')
+    if tn == '演奏' or (_W46_INST_RE.search(title) and music_ctx):
+        if not (_W46_COVER_RE.search(title) and not re.search(r'伴奏|纯音乐|钢琴|演奏|交响|bit|器乐', title, re.I)):
+            return ('instrumental', '分区或标题为纯音乐/演奏/伴奏（乐器或纯音源），按纯音乐处理')
+    if _W46_DJ_RE.search(title) and (music_ctx or not has_tag):
+        return ('remix', '标题含 DJ/Remix/升降调/倍速 特征，按变速混音版处理')
+    if tn == '翻唱' or (_W46_COVER_RE.search(title) and music_ctx):
+        return ('cover', '分区或标题为翻唱/改词/AI 翻唱，按翻唱版处理')
+    if tn == 'AI音乐' or (_W46_AIMUS_RE.search(title) and music_ctx):
+        return ('ai_music', '分区或标题为 AI 音乐/合成翻唱，按 AI 音乐处理')
+    if tn == 'VOCALOID·UTAU' or _W46_VOCALOID_RE.search(title):
+        return ('vocaloid', '分区或标题为 VOCALOID/虚拟歌手，按虚拟歌姬曲目处理')
+    if tn == '原创音乐':
+        return ('original', '分区为原创音乐，按原创单曲处理')
+    return ('regular_song', '标题具备可识别的单曲特征，优先匹配原曲歌词，并用音频人声文本核验防错配、逐字时间戳校准轴。')
 
 
 def is_live_like(item=None, text=''):
@@ -591,13 +687,16 @@ def _clean_lrc_lines(lines, item=None):
 # 1. 视频类型智能识别
 # ---------------------------------------------------------------------------
 def classify_video(item, probe=None):
-    """根据标题特征、时长与可选音频探针判断视频类型。
+    """根据标题特征、分区标签、时长与可选音频探针判断视频类型（W46 细化分类）。
 
-    返回 VideoClass（dict 子类），键含 video_type / video_type_label / reason / title_trusted。
+    返回 VideoClass（dict 子类），键含：
+      video_type / video_type_label（给歌词流水线的粗分类与界面展示标签）
+      category / category_label（细分类：non_music/instrumental/collection/montage/live/remix/
+                                   cover/ai_music/vocaloid/original/regular_song）
+      reason / title_trusted / is_generic / multi_song / needs_lyric
     """
     item = item or {}
     title = str(item.get('title') or '').strip()
-    tl = title.lower()
     try:
         dur = float(item.get('duration') or item.get('dur') or 0)
     except Exception:
@@ -616,55 +715,60 @@ def classify_video(item, probe=None):
         return VideoClass({
             'video_type': 'generic_title',
             'video_type_label': VIDEO_TYPE_LABELS['generic_title'],
+            'category': 'generic_title',
+            'category_label': VIDEO_TYPE_LABELS['generic_title'],
             'reason': reason,
             'title_trusted': False,
             'is_generic': True,
             'multi_song': bool(dur > 600),
+            'needs_lyric': True,
         })
 
-    # 2) GMV / MMD / 串烧混剪 / 大赏合集 / 二创改词或 AI 翻唱
-    if _MONTAGE_RE.search(title):
-        m = _MONTAGE_RE.search(title)
-        reason = ('标题含「%s」等混剪/二创/串烧特征，歌词可能改词、漏段或来自多首歌；'
-                  '采用多候选原词与全曲人声听写逐句混合拼接，时间戳直接贴真实唱出的句子。' % m.group(0))
-        return VideoClass({
-            'video_type': 'montage_gmv_cover',
-            'video_type_label': VIDEO_TYPE_LABELS['montage_gmv_cover'],
-            'reason': reason,
-            'title_trusted': True,
-            'is_generic': False,
-            'multi_song': bool(re.search(r'串烧|混剪|合集|大赏|多首|拼接|组曲|メドレー|medley|盘点', title, re.I) or dur > 420),
-        })
+    # 2) W46 细分类（标题 + 分区 + 时长）
+    cat_key, fine_reason = _w46_fine_category(item)
+    cat_label = CATEGORY_LABELS.get(cat_key) or cat_key
+    multi_song = False
+    title_trusted = True
+    needs_lyric = True
+    if cat_key == 'non_music':
+        vtype = 'non_music'
+        needs_lyric = False
+    elif cat_key == 'instrumental':
+        vtype = 'instrumental'
+        needs_lyric = False
+    elif cat_key == 'collection':
+        vtype = 'montage_gmv_cover'
+        multi_song = True
+    elif cat_key == 'montage':
+        vtype = 'montage_gmv_cover'
+        multi_song = bool(re.search(r'串烧|混剪|合集|大赏|多首|拼接|组曲|メドレー|medley|盘点', title, re.I) or dur > 420)
+    elif cat_key in ('live', 'remix'):
+        vtype = 'edited_version'
+    else:
+        vtype = 'regular_song'
+        multi_song = bool(dur > 420)
 
-    # 3) 剪辑 / 变速 / 加长首尾 / Live 现场 / DJ Remix
-    if _EDITED_STRICT_RE.search(title):
-        m = _EDITED_STRICT_RE.search(title)
-        reason = ('标题含「%s」等现场/变速/剪辑特征，原曲 LRC 时间轴可能存在整体变速比例或加长偏移，且部分原句被剪掉或重排；'
-                  '先做线性倍率+偏移最小二乘拟合，再逐句独立人声吸附并剔除未唱句。' % m.group(0))
-        return VideoClass({
-            'video_type': 'edited_version',
-            'video_type_label': VIDEO_TYPE_LABELS['edited_version'],
-            'reason': reason,
-            'title_trusted': True,
-            'is_generic': False,
-            'multi_song': False,
-        })
-
-    # 4) 可选音频探针辅助提示（标题本身可信时仍以单曲优先，不凭探针强行改类）
-    reason = '标题具备可识别的单曲特征，优先匹配原曲歌词，并用音频人声文本核验防错配、逐字时间戳校准轴。'
+    # 兼容旧 reason 说明：细分说明直接作为 reason 展示
+    reason = fine_reason
+    if cat_key == 'montage':
+        reason = ('标题含混剪/二创/串烧特征，歌词可能改词、漏段或来自多首歌；'
+                  '采用多候选原词与全曲人声听写逐句混合拼接，时间戳直接贴真实唱出的句子。')
+    elif cat_key in ('live', 'remix'):
+        reason = ('%s；原曲 LRC 时间轴可能存在整体变速比例或加长偏移，且部分原句被剪掉或重排；'
+                  '先做线性倍率+偏移最小二乘拟合，再逐句独立人声吸附并剔除未唱句。' % fine_reason)
     return VideoClass({
-        'video_type': 'regular_song',
-        'video_type_label': VIDEO_TYPE_LABELS['regular_song'],
+        'video_type': vtype,
+        'video_type_label': cat_label,
+        'category': cat_key,
+        'category_label': cat_label,
         'reason': reason,
-        'title_trusted': True,
+        'title_trusted': title_trusted,
         'is_generic': False,
-        'multi_song': bool(dur > 420),
+        'multi_song': multi_song,
+        'needs_lyric': needs_lyric,
     })
 
 
-# ---------------------------------------------------------------------------
-# 2. 候选歌词与音频内容核验（防错配核心）
-# ---------------------------------------------------------------------------
 def _slice_asr(asr_data, lo_t, hi_t):
     asr_data = asr_data or {}
     lines = []
@@ -2947,6 +3051,9 @@ def _finalize_result(item, lines, vinfo, method_note, source='netease', source_n
         'verified_audio': True,
         'video_type': vinfo.get('video_type') or 'regular_song',
         'video_type_label': vinfo.get('video_type_label') or '',
+        'category': vinfo.get('category') or '',
+        'category_label': vinfo.get('category_label') or '',
+        'needs_lyric': vinfo.get('needs_lyric', True),
         'linewise_aligned': bool(source != 'smart_mix' and source != 'asr_local'),
         'linewise_pending': False,
         'lang_checked': True,
@@ -4390,6 +4497,33 @@ def _generate_body(item, budget='balanced', force=False, manual_fast=False, max_
                    smart_note=cur0.get('smart_note') or '此前已判定未匹配到可靠原词，保持提示不再反复重配')
         _set_stage(key, '已保留「未匹配到可靠原词」提示（不反复重配）', 100.0)
         return out
+    # W48：W46 分类落地 —— 自动任务对非音乐视频 / 明确纯音乐直接跳过（不做标题曲库匹配/ASR/LLM），手动生成仍可强跑
+    if (not manual_fast) and (not force):
+        try:
+            _cat48 = str(vinfo.get('category') or '')
+            if _cat48 == 'non_music':
+                _n48 = '分类判定为非音乐视频（%s），无需生成歌词；已跳过候选/ASR/LLM' % (vinfo.get('video_type_label') or '非音乐视频')
+                _set_stage(key, '非音乐视频（无需歌词），跳过生成', 100.0)
+                return _finalize_result(
+                    item, [], vinfo, _n48, source='skipped_non_music', source_name='非音乐视频（无需歌词）',
+                    match='非音乐视频（无需歌词）', asr_lang='',
+                    extra_fields={'non_music': True, 'needs_lyric': False, 'pure_music': False,
+                                  'notice': _n48, 'time_ok': False, 'align_note': _n48})
+            if _cat48 == 'instrumental':
+                _t48 = str(item.get('title') or '')
+                _vocal48 = re.search(r'弹唱|翻唱|人声|演唱|合唱|清唱|唱', _t48)
+                _strong48 = (str(item.get('tname') or '') == '演奏') or bool(re.search(
+                    r'纯音乐|伴奏|纯伴奏|instrumental|8-?bit|红白机音源|钢琴独奏|钢琴曲|四手联弹|交响|轻音乐', _t48, re.I))
+                if _strong48 and not _vocal48:
+                    _n48 = '分类判定为纯音乐/演奏/伴奏（无唱词），不硬配词'
+                    _set_stage(key, '纯音乐（无唱词）提示', 100.0)
+                    return _finalize_result(
+                        item, [], vinfo, _n48, source='instrumental', source_name='纯音乐（无唱词）',
+                        match='纯音乐（无唱词）', asr_lang='',
+                        extra_fields={'pure_music': True, 'instrumental': True, 'needs_lyric': False,
+                                      'notice': _n48, 'time_ok': False, 'align_note': _n48})
+        except Exception:
+            pass
     # W15-A：鬼畜/电音/meme 强制走本机 ASR 原句（或明确不可靠）；强证据纯音乐直接提示不硬配词
     _is_meme_body = False
     _meme_kind_body = '鬼畜/电音/meme'

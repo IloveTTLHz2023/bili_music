@@ -58,7 +58,7 @@ _BUDGET_CACHE = {'t': 0.0, 'v': None}
 def _base_dir():
     try:
         import paths
-        return os.path.abspath(getattr(paths, 'SOURCE_DIR', '') or os.path.dirname(os.path.abspath(__file__)))
+        return os.path.abspath(paths.project_root())
     except Exception:
         return os.path.dirname(os.path.abspath(__file__))
 

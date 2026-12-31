@@ -199,13 +199,12 @@ def _play_item_for(it):
 # 任务一：运行模式与字幕性能预算策略
 # ---------------------------------------------------------------------------
 def _sync_smart_auto_pregen(mode):
-    """把 smart_lyric 配置里的 auto_pregen 同步为当前模式的后台自动生成开关，供监控台一致展示。"""
-    want = bool(mode == 'ktv')
+    """仅同步展示状态：切到 K歌模式不再擅自把后台字幕自动预生成改为开启（默认保持关闭，手动「生成字幕」不受限）。"""
     try:
         import smart_lyric
         cur = bool(smart_lyric.get_cfg().get('auto_pregen'))
-        if cur != want:
-            smart_lyric.set_cfg({'auto_pregen': want})
+        if cur:
+            smart_lyric.set_cfg({'auto_pregen': False})
     except Exception:
         pass
 
@@ -258,8 +257,14 @@ def set_mode(mode):
 
 
 def bg_subtitle_auto_enabled():
-    """当前是否允许「后台自动」全曲/片段 GPU 字幕生成与自动纠错。仅 ktv 为 True。"""
-    return get_mode() == 'ktv'
+    """当前是否允许「后台自动」全曲/片段 GPU 字幕生成与自动纠错。默认关闭，尊重用户显式开关，不再因 KTV 界面自动开。"""
+    if get_mode() != 'ktv':
+        return False
+    try:
+        import smart_lyric as _sm_bg
+        return bool(_sm_bg.get_cfg().get('auto_pregen'))
+    except Exception:
+        return False
 
 
 def subtitle_policy():

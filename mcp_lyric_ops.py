@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 import socket
 import time
@@ -679,6 +680,21 @@ def model_action(body: Dict[str, Any]) -> Dict[str, Any]:
     out.setdefault('id', mid)
     out.setdefault('action', action)
     out['provider_kind'] = info.get('kind')
+    # 外部托管网关（如 8091 Qwen4-35B，由 ai_ctl.py 管理）：白名单拒绝自管时，若官方 start_hint 指向存在的 py 脚本，按官方脚本后台拉起（仅 ensure）
+    if action == 'ensure' and not out.get('ok') and out.get('manual_required') and info.get('kind') == 'local':
+        try:
+            import llm_lyric_bridge as _br2, shlex, subprocess as _sp, sys as _sys, shutil as _sh
+            _hint = str(((_br2.PROFILES or {}).get(mid) or {}).get('start_hint') or '').strip()
+            _parts = shlex.split(_hint) if _hint else []
+            if len(_parts) == 3 and _parts[2] == 'start' and os.path.isfile(_parts[1]):
+                _py = _sh.which('python') or _sys.executable
+                _flags = getattr(_sp, 'CREATE_NEW_PROCESS_GROUP', 0) | getattr(_sp, 'DETACHED_PROCESS', 0)
+                _sp.Popen([_py, _parts[1], 'start'], cwd=os.path.dirname(_parts[1]), close_fds=True, creationflags=_flags)
+                out['ok'] = True
+                out['started_via_hint'] = True
+                out['note'] = '已调用官方启动脚本（%s），35B 等大模型加载约需 30~120 秒，请稍后查看运行状态' % _parts[1]
+        except Exception as _he:
+            out['hint_start_error'] = str(_he)[:120]
     if info.get('kind') == 'local':
         lport = int(info.get('local_port') or 0)
         out['port_open_after'] = bool(lport and _tcp_open('127.0.0.1', lport, 0.3))

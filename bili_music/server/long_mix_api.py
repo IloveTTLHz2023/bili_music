@@ -190,6 +190,9 @@ def _lm_cache_done(cur):
         return False
     # 修复：旧版 survival 对超长歌单只产出极少行（如 38 首仅 3 行）的降级完成缓存，视为未完成以触发重建
     try:
+        import long_mix_lyric as _lmv
+        if str(cur.get('long_mix_tier') or '') == 'survival' and cur.get('long_mix_alg') != _lmv.MODULE_VERSION:
+            return False
         _lines = cur.get('lines') or []
         _dur = float(cur.get('duration') or cur.get('dur') or 0)
         if (str(cur.get('long_mix_tier') or '') == 'survival' and _dur >= 900.0 and len(_lines) < 5):

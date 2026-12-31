@@ -200,7 +200,8 @@ _S5_BRIDGE_DEFS: Tuple[Tuple[str, int, str, str, str, str, int, Dict[str, Any]],
     ("local_minicpm5_1b_q4", 18206, "本地 MiniCPM5-1B Q4_K_M（W69 S5 默认档·思考开；29-case 23/2/4/0）",
      "MiniCPM5-1B", "MiniCPM5-1B-Q4_K_M.gguf", "on", 512,
      {"note": "S5 默认档（思考开）：3 候选 + 索引摘句 + 弃答优先；0 格式失败（关思考实测 23/29，0.19s/首）",
-      "top_k": 3, "max_k": 5, "asr_max_items": 24, "max_tokens_cap": 384, "timeout_sec": 30.0, "retries": 1}),
+      "top_k": 3, "max_k": 5, "asr_max_items": 24, "max_tokens_cap": 384, "timeout_sec": 30.0, "retries": 1,
+      "prompt_variant": "small"}),
     ("local_minicpm5_1b_q8", 18207, "本地 MiniCPM5-1B Q8_0（默认档高精度变体；29-case 23/2/4/0）",
      "MiniCPM5-1B-Q8", "MiniCPM5-1B-Q8_0.gguf", "off", 0,
      {"note": "S5 默认档高精度变体（Q8）：同 23/29，GPU 0.45s/首；内存/显存 +~1.0GB",
@@ -817,6 +818,8 @@ def run_for_item(item: Dict[str, Any], asr_lines: Optional[Sequence[Any]] = None
             return {"ok": False, "key": key, "provider": pid, "written": False, "error_code": "missing_api_key",
                     "error": "缺少该模型 API Key（%s）" % (prof.get("key_env") or "")}
     meta = _build_meta(item)
+    if isinstance(meta, dict) and sk.get("prompt_variant"):
+        meta["_prompt_variant"] = str(sk.get("prompt_variant"))
     meta["asr_lines"] = asr
     cache_dir = _cand_cache_dir(candidates_cache_dir)
     try:

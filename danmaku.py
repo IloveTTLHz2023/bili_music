@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 import app
 import paths
 
-BASE = paths.RESOURCE_DIR if paths.IS_FROZEN else paths.SOURCE_DIR
+BASE = paths.resource_root()
 CACHE_DIR = paths.dir('danmaku_cache')
 os.makedirs(CACHE_DIR, exist_ok=True)
 

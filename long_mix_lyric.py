@@ -23,7 +23,7 @@
   `snapshot()/get_result()/export_state()/import_state()` 供接口与断点续跑。
 - 线程 runner：`start_long_mix(item, deps=..., background=True)` / `get_long_mix_status(key)` / `stop_long_mix(key)`。
 - 纯函数：`is_long_mix_candidate` / `parse_title_tracklist` / `cluster_asr_lines` / `fit_lrc_to_asr` /
-  `place_lines_proportional` / `clean_asr_lines` / `compute_delta` / `merge_append_only`。
+  `align_sung_excerpt` / `clean_asr_lines` / `compute_delta` / `merge_append_only`。
 - 与现有后端接入点（不改动这些文件，只在此声明契约）：
   * smart_lyric：`classify_video`（montage_gmv_cover / multi_song）判定入口；`read_cached_asr` 复用 ASR 缓存；
     `_segment_asr_once` / `run_asr_full` 做分段串行 ASR（经 moni_log.gpu_slot 唯一槽位）；
@@ -53,11 +53,11 @@ __all__ = [
     'MODULE_VERSION', 'DEFAULT_CONFIG', 'TIERS', 'TIER_ORDER',
     'LongMixScheduler', 'LongMixRunner', 'start_long_mix', 'get_long_mix_status',
     'stop_long_mix', 'run_sync', 'drive', 'is_long_mix_candidate', 'parse_title_tracklist',
-    'cluster_asr_lines', 'detect_silence_gaps', 'fit_lrc_to_asr', 'place_lines_proportional',
+    'cluster_asr_lines', 'detect_silence_gaps', 'fit_lrc_to_asr', 'align_sung_excerpt',
     'clean_asr_lines', 'compute_delta', 'merge_append_only', 'norm_text', 'build_prod_deps',
 ]
 
-MODULE_VERSION = 'longmix-1.1'
+MODULE_VERSION = 'longmix-1.2-sungexcerpt'
 TIERS = ('full', 'fast', 'survival')
 TIER_ORDER = ('survival', 'fast', 'full')  # 索引越小越轻量
 TIER_LABELS = {
@@ -981,115 +981,6 @@ def fit_lrc_to_asr(cand_lines, asr_lines, win_start, win_end, opts=None):
     return out
 
 
-def place_lines_proportional(cand_lines, win_start, win_end, opts=None):
-    """比例定位（降级兜底）：把一首原词按窗口时长压缩/平移到 [win_start, win_end]。
-
-    用于 CPU 降级、识别/ASR 不可用、或对齐彻底失败时仍能逐步出词（低置信度，调用方标记 timeline_suspect）。
-    """
-    o = {'min_line_gap': 0.18}
-    if isinstance(opts, dict):
-        o.update(opts)
-    cand = _clean_candidate_lines(cand_lines)
-    ws, we = float(win_start), float(win_end)
-    span = max(1.0, we - ws)
-    out = []
-    if not cand:
-        return out
-    first_t = cand[0][0]
-    last_t = cand[-1][0]
-    cspan = max(0.0, float(last_t) - float(first_t))
-    gap_min = float(o['min_line_gap'])
-    # W14-L：按候选原词与窗口时长关系选择「压缩 / 轻微拉伸 / 循环铺满 / 截断」，避免：
-    #   ① 候选短于窗口时只在窗口开头出词，长视频后半段永久无词（34 分钟断流）；
-    #   ② 候选远长于窗口时被硬压缩成倍速假轴（句轴对不上）。
-    tile = False
-    scale = 1.0
-    if cspan > 0.5:
-        if cspan > span:
-            # 候选比窗口长：仅轻微超出(<=1.25x)时轻压缩铺满；明显更长则保持原速在窗口内截取，绝不凭空加速
-            if cspan <= span * 1.25:
-                scale = (span * 0.92) / cspan
-            else:
-                scale = 1.0
-        elif cspan < span * 0.92:
-            ratio = span / cspan
-            if ratio >= 2.2:
-                # 原词远短于窗口（长混剪末段/分段时长远大于单曲）：按原速循环铺满整窗，保证后续一直有词
-                tile = True
-                scale = 1.0
-            else:
-                # 原词略短于窗口：按比例轻微拉伸铺满
-                scale = (span * 0.92) / cspan
-        else:
-            scale = 1.0
-    prev_g = -1.0
-
-    def _emit(t, txt, base_off):
-        nonlocal prev_g
-        g = round(base_off + scale * t, 2)
-        if g < ws - 0.2 or g < 0:
-            return False
-        if g > we - 0.05:
-            return False
-        if prev_g >= 0 and g < prev_g + gap_min:
-            g = round(prev_g + gap_min, 2)
-            if g > we - 0.05:
-                return False
-        if not _valid_lyric_text(txt):
-            return True
-        out.append([max(0.0, g), txt])
-        prev_g = g
-        return True
-
-    if tile:
-        period = max(4.0, cspan + max(1.5, min(4.0, cspan * 0.08)))
-        base = ws + 0.8
-        cycles = int((we - base) / period) + 2
-        for _k in range(max(1, min(cycles, 4000))):
-            off_k = base + _k * period - scale * first_t
-            for t, txt in cand:
-                if not _emit(t, txt, off_k):
-                    if round(off_k + scale * t, 2) > we - 0.05:
-                        break
-        return out
-    offset = ws + 0.8 - scale * first_t
-    for t, txt in cand:
-        if not _emit(t, txt, offset):
-            if round(offset + scale * t, 2) > we - 0.05:
-                break
-    return out
-
-
-def extrapolate_lrc_lines(cand_lines, scale, offset, win_start, win_end, opts=None):
-    """按已拟合的线性变换 g = offset + scale * t 外推整窗原词（降级模式用，纯函数）。
-
-    仅在 survival 探测/局部锚点场景使用：有少量可靠锚点即可把整窗的原词近似补齐；
-    已唱片段裁剪场景下只保留落在 [win_start, win_end) 内的行。
-    """
-    o = {'min_line_gap': 0.18}
-    if isinstance(opts, dict):
-        o.update(opts)
-    cand = _clean_candidate_lines(cand_lines)
-    ws, we = float(win_start), float(win_end)
-    scale = _fnum(scale, 1.0) or 1.0
-    offset = _fnum(offset, 0.0)
-    out = []
-    prev_g = -1e9
-    for t, txt in cand:
-        g = round(offset + scale * t, 2)
-        if g < ws - 0.05 or g < 0:
-            continue
-        if g > we - 0.05:
-            continue
-        if not _valid_lyric_text(txt):
-            continue
-        if prev_g > -1e8 and g < prev_g + float(o['min_line_gap']):
-            continue
-        out.append([g, txt])
-        prev_g = g
-    return out
-
-
 def clean_asr_lines(asr_lines, win_start, win_end, opts=None):
     """ASR 原句兜底：清洗后按时序输出（去制作人名单/噪声/过密重复）。纯函数。"""
     o = {'min_line_gap': 0.2}
@@ -1222,7 +1113,7 @@ def _normalize_deps(deps):
     """
     d = dict(deps or {})
     out = {}
-    for k in ('asr_read_cached', 'asr_transcribe', 'energy_boundaries', 'identify', 'lyric_for', 'align',
+    for k in ('asr_read_cached', 'asr_transcribe', 'energy_boundaries', 'identify', 'lyric_for', 'excerpt_pool', 'align',
               'discover', 'archive_get', 'archive_put', 'store_load', 'store_save', 'emit', 'llm_assist'):
         v = d.get(k)
         out[k] = v if callable(v) else None
@@ -1538,6 +1429,9 @@ class LongMixScheduler:
         if cached.get('long_mix') and not lm_done:
             return False  # 长混剪中间结果不当作完成缓存
         if lm_done:
+            # 旧版 survival 由比例硬铺/外推铺满生成，带有多余未唱句；仅复用当前 sung_excerpt 版本产出的结果
+            if str(cached.get('long_mix_tier') or '') == 'survival' and cached.get('long_mix_alg') != MODULE_VERSION:
+                return False
             # 修复：旧版 survival 误判产生的「3 行降级完成缓存」不能再被当作已完成复用（长视频且行数极少）
             if (str(cached.get('long_mix_tier') or '') == 'survival' and len(clean) < 5
                     and self.dur >= 900.0 and bool(cached.get('long_mix'))):
@@ -2549,6 +2443,52 @@ class LongMixScheduler:
         except Exception:
             return None
 
+    def _run_sung_excerpt_segment(self, seg):
+        """统一的人声证据裁剪入口（survival / sealed 普通段共用）：只保留真唱到的原词行，零硬铺外推。"""
+        pool_fn = self.deps.get('excerpt_pool')
+        if not pool_fn or seg.get('finalized') or seg.get('_ex_done'):
+            return False
+        st = float(seg['start'])
+        en = _fnum(seg.get('end'), self.dur)
+        ev_raw = [x for x in self.asr_lines if st - 3.0 <= _line_t(x) <= en + 3.0]
+        if len(ev_raw) < 2:
+            return False
+        seg_ev = []
+        for x in ev_raw:
+            t0 = _line_t(x)
+            t1 = _line_given_end(x)
+            if t1 <= t0 + 0.05:
+                t1 = t0 + _est_line_dur(_line_text(x))
+            seg_ev.append([round(t0, 2), _line_text(x), round(t1, 2)])
+        hint = str(seg.get('name_hint') or seg.get('lyric_name') or '').strip()
+        pool = []
+        try:
+            pool = pool_fn(self.item, hint, seg_ev, max(20.0, en - st)) or []
+        except Exception:
+            pool = []
+        if not pool and seg.get('cand_lines'):
+            pool = [{'title': hint, 'pid': 'lyric_for', 'lines': seg['cand_lines']}]
+        best, fit = pick_sung_excerpt_from_candidates(pool, seg_ev, st, en, hint)
+        if not best or fit is None:
+            return False
+        seg['_ex_done'] = True
+        lines = [[t, tx] for t, tx in (fit.get('lines') or []) if st - 0.6 <= t <= en + 0.4]
+        seg['asr_only'] = False
+        seg['sung_excerpt'] = True
+        seg['cand_lines'] = best.get('lines')
+        seg['lyric_name'] = str(best.get('title') or hint)
+        seg['source'] = 'sung_excerpt:' + str(best.get('pid') or '')
+        seg['score'] = _fnum(fit.get('cov_t'), 0.0)
+        seg['info'] = {'matched': fit.get('matched'), 'out_count': fit.get('out_count'),
+                       'cov_t': fit.get('cov_t'), 'conf': fit.get('conf')}
+        seg['lines'] = [[round(float(t), 2), str(tx)] for t, tx in lines][:400]
+        if lines:
+            self._append_lines(lines)
+        low = bool(fit.get('matched', 0) < 2 and fit.get('ev_valid', 0) >= 5)
+        self._finish_segment(seg, max(en, _fnum(seg.get('end'), en)), low=low,
+                             skip_reason='' if lines else 'no_sung_lyric_matched')
+        return True
+
     def _process_segment(self, seg):
         seg_start = float(seg['start'])
         seg_end = _fnum(seg.get('end'), self.dur)
@@ -2569,6 +2509,8 @@ class LongMixScheduler:
                 seg['proc_cov'] = cov_end
                 return True
             self._finish_segment(seg, cov_end, low=False, skip_reason='segment_no_vocal')
+            return True
+        if sealed and self._run_sung_excerpt_segment(seg):
             return True
         # 1) 识曲 + 原词
         llm_lines = None   # W43：LLM 找词成功时的最终对齐行（None 表示未启用/未通过）
@@ -2654,9 +2596,8 @@ class LongMixScheduler:
                         if reason not in self.degraded_reasons:
                             self.degraded_reasons.append(reason)
                     elif cand_lines and seg.get('name_hint'):
-                        lines = place_lines_proportional(cand_lines, seg_start, win_end, self.cfg)
+                        lines = []
                         low = True
-                        self.timeline_suspect = True
                     else:
                         lines = []
                         low = True
@@ -2959,6 +2900,13 @@ class LongMixScheduler:
     def _process_survival_segment(self, seg):
         seg_start = float(seg['start'])
         seg_end = _fnum(seg.get('end'), self.dur)
+        if self.deps.get('excerpt_pool'):
+            if self._run_sung_excerpt_segment(seg):
+                return
+            # 间奏/无人声（证据行 <2）或原词候选未过实唱置信核验：本段留空封口，宁缺勿错
+            seg['lyric_name'] = seg.get('lyric_name') or seg.get('name_hint') or ''
+            self._finish_segment(seg, seg_end, low=False, skip_reason='no_reliable_sung_match')
+            return
         hint = seg.get('name_hint') or ''
         cand = seg.get('cand_lines')
         name = seg.get('lyric_name') or ''
@@ -3043,16 +2991,8 @@ class LongMixScheduler:
                             fit['offset'] = round(first_asr - float(cand[0][0]), 3)
                             fit['first_line_guard'] = True
                 if fit.get('lines') and not fit.get('degraded'):
-                    # survival 的 ASR 往往只覆盖探测窗口/部分片段：用锚点拟合变换把整窗原词外推补齐
-                    extrap = extrapolate_lrc_lines(cand, fit.get('scale', 1.0), fit.get('offset', 0.0),
-                                                   seg_start, seg_end, {'min_line_gap': float(self.cfg['min_line_gap'])})
-                    if len(extrap) >= len(fit['lines']):
-                        lines = extrap
-                        seg['survival_extrapolated'] = True
-                        low = False
-                    else:
-                        lines = fit['lines']
-                        low = False
+                    lines = fit['lines']
+                    low = False
                     # W79-LongMix：接入 R1 字符级强制起点重估（0.04s/题、0 token、applied=False 自动回退）
                     try:
                         import lyric_align_refine as _lar
@@ -3085,7 +3025,7 @@ class LongMixScheduler:
                     if not _used_shift:
                         if self.timed_fixed:
                             # 有精确分段起点：保留原词文本，比例铺在精确段内；绝不把B站AI错字当最终歌词
-                            lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
+                            lines = []
                         else:
                             # 非精确时间轴：对齐失败时用真实 ASR 实证行，避免把候选原词硬铺满整窗
                             asr_clean = clean_asr_lines(asr_lines, seg_start, seg_end,
@@ -3095,12 +3035,12 @@ class LongMixScheduler:
                                 source = source or 'asr_fallback'
                                 seg['asr_only'] = True
                             else:
-                                lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
+                                lines = []
                     info = fit
                     low = True
                     self.timeline_suspect = True
             else:
-                lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
+                lines = []
                 low = True
                 self.timeline_suspect = True
         elif asr_lines:
@@ -3471,13 +3411,17 @@ class LongMixScheduler:
         seg_done = [s for s in self.segments if s.get('kind') != 'intro']
         names = [s.get('lyric_name') or s.get('name_hint') or '' for s in seg_done]
         note = '动态分段拼接：%d 段，已出 %d 句' % (len(seg_done), len(self.lines))
-        if self.tier != 'full':
+        _ex_n = sum(1 for s in seg_done if s.get('sung_excerpt'))
+        if _ex_n and _ex_n >= max(1, len(seg_done) // 2):
+            note += '；按全片人声证据裁剪原词（只保留实唱句，已剔除未唱段落与名单）'
+        elif self.tier != 'full':
             note += '；当前为%s' % TIER_LABELS.get(self.tier, self.tier)
         if self.timeline_suspect:
             note += '；部分片段为降级定位（时间轴仅供参考）'
         if self.error:
             note += '；错误：' + self.error[:60]
         out = {
+            'long_mix_alg': MODULE_VERSION,
             'ok': not bool(self.error),
             'key': self.key,
             'source': 'long_mix',
@@ -3677,6 +3621,219 @@ class LongMixScheduler:
 # ============================================================================
 # 六、线程 runner / 单例注册表 / 便捷驱动
 # ============================================================================
+def _ex_norm_txt(s):
+    return ''.join(ch.lower() for ch in str(s or '') if ch.isalnum())
+
+
+def _ex_clean_txt(s):
+    t = str(s or '').replace('\xa0', ' ').strip()
+    return re.sub(r'\s{2,}', ' ', t)
+
+
+def _align_evidence_stream(ev_sub, et_sub, ref_str, line_spans):
+    """对齐单个子证据字符流与整首 LRC 字符流：只取同一连续匹配块重叠产生的锚点，不跨块拼单字。"""
+    ev_s = ''.join(ev_sub)
+    if not ev_s or not ref_str:
+        return []
+    import difflib as _df
+    sm = _df.SequenceMatcher(None, ev_s, ref_str, autojunk=False)
+    blocks = [b for b in sm.get_matching_blocks() if b.size >= 2]
+    hits = []
+    for info in line_spans:
+        c0, c1, L = info['c0'], info['c1'], info['L']
+        if L < 4:
+            continue
+        cands_blk = []
+        for b in blocks:
+            rs = max(c0, b.b)
+            re_ = min(c1, b.b + b.size)
+            ov = re_ - rs
+            if ov < 2:
+                continue
+            et0 = et_sub[b.a + (rs - b.b)]
+            et1 = et_sub[b.a + (re_ - 1 - b.b)]
+            k0 = rs - c0
+            if ov >= 3:
+                slope = max(0.15, min(0.68, (et1 - et0) / float(max(1, ov - 1))))
+            else:
+                slope = 0.30
+            cands_blk.append((et0 - k0 * slope, ov, slope))
+        if not cands_blk:
+            continue
+        cands_blk.sort(key=lambda c: c[0])
+        clusters = []
+        for c in cands_blk:
+            if clusters and c[0] - clusters[-1][-1][0] <= 2.2:
+                clusters[-1].append(c)
+            else:
+                clusters.append([c])
+        best_cl = max(clusters, key=lambda cl: (max(x[1] for x in cl), sum(x[1] for x in cl)))
+        max_ov = max(x[1] for x in best_cl)
+        sum_ov = sum(x[1] for x in best_cl)
+        if not ((max_ov >= 3 and max_ov >= L * 0.34) or sum_ov >= max(4, L * 0.58)):
+            continue
+        w_sum = float(sum(x[1] for x in best_cl))
+        t_start = sum(x[0] * x[1] for x in best_cl) / w_sum
+        conf = min(1.0, max(max_ov / float(L), sum_ov / float(L) * 0.9))
+        hits.append({'ci': info['ci'], 'txt': info['txt'], 't': round(t_start, 2),
+                     'conf': round(conf, 3), 'n_cont': max_ov})
+    return hits
+
+
+def align_sung_excerpt(cand_lines, ev_lines, seg_start, seg_end):
+    """从参考 LRC 中只截取「在本段人声证据里真唱过」的句子并锚定到真实人声时间。
+
+    纯程序、零 GPU、零新增定时器：
+    - 参考文本只保留非名单有效行（>=4 归一化字符），证据字符时间由各行 [t0,t1] 线性展开；
+    - 按自然停顿/34s 窗切小唱段分别做字符流匹配（允许 DJ 串烧回跳副歌，块间互不抢占）；
+    - 句首时间由各 LRC 句对应的真实连续字符块位置反推；仅在同序相邻锚点间补 <=2 句时间跨度吻合的漏检行；
+    - 绝不在首尾外推、绝不把整首 LRC 平移或按比例铺满段窗、绝不把 ASR 错字当原词插入。
+    """
+    cand = []
+    for t, txt in (cand_lines or []):
+        tx = _ex_clean_txt(txt)
+        if tx and not _is_credit_line_enh(tx) and _valid_lyric_text(tx) and len(_ex_norm_txt(tx)) >= 4:
+            cand.append((float(t), tx))
+    ev = []
+    for x in (ev_lines or []):
+        t0 = _line_t(x)
+        t1 = _line_given_end(x)
+        if t1 <= t0 + 0.05:
+            t1 = t0 + _est_line_dur(_line_text(x))
+        tx = _ex_clean_txt(_line_text(x))
+        if not tx or t1 < seg_start - 1.5 or t0 > seg_end + 1.5:
+            continue
+        ev.append((float(t0), max(float(t0) + 0.4, float(t1)), tx))
+    ev.sort(key=lambda r: r[0])
+    ev_valid = sum(1 for t0, t1, tx in ev if len(_ex_norm_txt(tx)) >= 3 and not _is_credit_line_enh(tx))
+    out = {'lines': [], 'matched': 0, 'ev_valid': ev_valid, 'out_count': 0, 'cov_t': 0.0, 'conf': 0.0, 'score': -1e9}
+    if not cand or not ev:
+        return out
+
+    ref_chars = []
+    line_spans = []
+    for ci, (t, tx) in enumerate(cand):
+        ns = _ex_norm_txt(tx)
+        c0 = len(ref_chars)
+        ref_chars.extend(ns)
+        line_spans.append({'ci': ci, 't': t, 'txt': tx, 'c0': c0, 'c1': len(ref_chars), 'L': len(ns)})
+    ref_str = ''.join(ref_chars)
+
+    ev_chars, et = [], []
+    for t0, t1, tx in ev:
+        ns = _ex_norm_txt(tx)
+        if not ns:
+            continue
+        dur = max(0.4, t1 - t0)
+        usable = max(0.3, dur - min(0.3, dur * 0.1))
+        for k, ch in enumerate(ns):
+            ev_chars.append(ch)
+            et.append(t0 + (k / float(max(1, len(ns)))) * usable)
+    ev_str = ''.join(ev_chars)
+    if not ref_str or not ev_str:
+        return out
+
+    passages, cur = [], []
+    for i in range(len(ev_str)):
+        if cur:
+            gap = et[i] - et[i - 1]
+            if (gap > 1.7 and len(cur) >= 18) or (et[i] - et[cur[0]]) > 34.0:
+                passages.append(cur)
+                cur = []
+        cur.append(i)
+    if cur:
+        passages.append(cur)
+
+    all_hits = []
+    for p in passages:
+        all_hits.extend(_align_evidence_stream([ev_str[i] for i in p], [et[i] for i in p], ref_str, line_spans))
+    all_hits.sort(key=lambda h: (h['t'], -h['conf']))
+    merged = []
+    for h in all_hits:
+        dup = None
+        for m in merged:
+            if m['ci'] == h['ci'] and abs(m['t'] - h['t']) < 4.0:
+                dup = m
+                break
+        if dup is None:
+            merged.append(h)
+        elif (h['n_cont'], h['conf']) > (dup['n_cont'], dup['conf']):
+            dup.update(h)
+    merged = sorted([h for h in merged if seg_start - 1.0 <= h['t'] <= seg_end + 0.8], key=lambda h: h['t'])
+    rows = []
+    for h in merged:
+        if rows and h['t'] - rows[-1]['t'] < 1.15:
+            if h['conf'] > rows[-1]['conf'] + 0.12:
+                rows[-1] = h
+            continue
+        rows.append(h)
+
+    extra = []
+    for k in range(len(rows) - 1):
+        r0, r1 = rows[k], rows[k + 1]
+        ci0, ci1 = r0['ci'], r1['ci']
+        dc = ci1 - ci0 - 1
+        dt = r1['t'] - r0['t']
+        if 1 <= dc <= 2 and 2.5 < dt <= 26.0:
+            lt0, lt1 = cand[ci0][0], cand[ci1][0]
+            if lt1 > lt0:
+                lrc_dt = lt1 - lt0
+                if 0.5 <= lrc_dt / dt <= 2.0:
+                    for cc in range(ci0 + 1, ci1):
+                        frac = max(0.15, min(0.85, (cand[cc][0] - lt0) / lrc_dt))
+                        ti = r0['t'] + frac * dt
+                        if not any(abs(ti - r['t']) < 1.8 for r in rows):
+                            extra.append({'t': round(ti, 2), 'txt': cand[cc][1], 'conf': 0.2})
+    final_lines = []
+    for r in sorted(rows + extra, key=lambda r: r['t']):
+        if final_lines and r['t'] - final_lines[-1][0] < 1.1:
+            continue
+        if seg_start - 0.8 <= r['t'] <= seg_end + 0.8:
+            final_lines.append([round(r['t'], 2), r['txt']])
+
+    ev_span = max(1.0, ev[-1][0] - ev[0][0]) if ev else 1.0
+    out_span = (final_lines[-1][0] - final_lines[0][0]) if len(final_lines) >= 2 else 0.0
+    span_ratio = min(1.0, max(0.0, out_span / ev_span))
+    mean_conf = sum(r['conf'] for r in rows) / float(max(1, len(rows)))
+    covered_ev = 0
+    for t0, t1, tx in ev:
+        if len(_ex_norm_txt(tx)) < 3 or _is_credit_line_enh(tx):
+            continue
+        if any(t0 - 3.5 <= l[0] <= t1 + 1.5 for l in final_lines):
+            covered_ev += 1
+    ev_line_cov = covered_ev / float(max(1, ev_valid))
+    short_frac = sum(1 for l in final_lines if len(_ex_norm_txt(l[1])) <= 5) / float(max(1, len(final_lines)))
+    score = ev_line_cov * 30.0 + span_ratio * 8.0 + mean_conf * 10.0 - short_frac * 6.0
+    out.update({'lines': final_lines, 'matched': len(rows), 'out_count': len(final_lines),
+                'cov_t': round(ev_line_cov, 3), 'conf': round(mean_conf, 3), 'score': round(score, 3)})
+    return out
+
+
+def pick_sung_excerpt_from_candidates(cands, ev_lines, seg_start, seg_end, hint=''):
+    """在候选 LRC 池里用本段人声证据选出最匹配的一版（自动纠正错别字歌名/选错版本）。"""
+    best_c, best_fit, best_total = None, None, -1e9
+    try:
+        import lyrics as _lyr_sc
+        _name_sc = _lyr_sc._name_score
+    except Exception:
+        _name_sc = None
+    for c in (cands or []):
+        ls = (c or {}).get('lines') if isinstance(c, dict) else None
+        if not ls:
+            continue
+        r = align_sung_excerpt(ls, ev_lines, seg_start, seg_end)
+        ns = 50.0
+        if _name_sc and hint:
+            try:
+                ns = _name_sc(str(c.get('title') or ''), [hint], cand=hint)
+            except Exception:
+                ns = 50.0
+        tot = r['score'] + min(2.0, max(0.0, float(ns) / 50.0))
+        if tot > best_total:
+            best_total, best_c, best_fit = tot, c, r
+    return best_c, best_fit
+
+
 class LongMixRunner:
     """后台线程驱动 LongMixScheduler.tick() 的轻量包装（每个视频 key 单实例）。"""
 
@@ -3858,9 +4015,9 @@ def run_sync(item, deps=None, config=None, force=False, max_ticks=200000, stop_a
 def _prod_store_paths(key):
     try:
         import paths as _paths
-        base = _paths.get('lyrics') if hasattr(_paths, 'get') else None
+        base = os.path.join(_paths.root_dir(), '.long_mix_state')
     except Exception:
-        base = None
+        base = ''
     if not base:
         base = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.long_mix_state')
     return base
@@ -3928,7 +4085,143 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
             return {'mode': 'ordered', 'names': names, 'timed': [], 'source_label': '标题歌单解析'}
         return {'mode': 'none', 'names': [], 'timed': [], 'source_label': ''}
 
+    _EX_POOL_MEMO = {}
+
+    def _ex_lrc_key(lines):
+        import hashlib as _hl
+        s = norm_text(''.join(str(t) for _, t in (lines or [])[:60]))
+        return _hl.md5(s.encode('utf-8')).hexdigest()[:12]
+
+    def _memo_fetch(pid, sn):
+        cid = str(sn.get('id') or sn.get('hash') or sn.get('rid') or '')
+        key = (pid, cid)
+        if key in _EX_POOL_MEMO:
+            return _EX_POOL_MEMO[key]
+        try:
+            import lyrics as _lm2
+            lines = _lm2._cand_fetch(pid, sn)
+        except Exception:
+            lines = None
+        if len(_EX_POOL_MEMO) < 400:
+            _EX_POOL_MEMO[key] = lines
+        return lines
+
+    def _ex_fetch_pool_by_name(name):
+        import lyrics as _lyr_p
+        qs = _lyr_p.extract_song_candidates(name) or [name]
+        fq = re.sub(r'\s+', ' ', re.sub(r'【[^】]*】|\[[^\]]*\]', '', str(name or ''))).strip(' -_|')
+        if fq and fq.lower() not in [x.lower() for x in qs]:
+            qs.append(fq)
+        parts = [p.strip() for p in re.split(r'\s+[-–—]\s+', str(name or '')) if p.strip()]
+        if len(parts) >= 2:
+            for x in (parts[-1], '%s %s' % (parts[-1], parts[0])):
+                if x.lower() not in [y.lower() for y in qs]:
+                    qs.insert(0, x)
+        queries = [x for x in qs if len(norm_text(x)) >= 1][:4]
+        jobs = []
+        for pid, lim in (('netease', 12), ('kugou', 10), ('kuwo', 6)):
+            try:
+                pool = _lyr_p._cand_search_pool(pid, queries[:3]) or []
+            except Exception:
+                pool = []
+
+            def _sc(sn, _pid=pid):
+                nm = str(sn.get('name') or sn.get('match_name') or '') if _pid == 'netease' else str(sn.get('match_name') or sn.get('filename') or '')
+                ns = _lyr_p._name_score(nm, queries, cand=queries[0])
+                cd = _lyr_p._cand_duration_sec(sn, _pid)
+                return ns + (-15.0 if (cd and (cd < 55 or cd > 480)) else 0.0)
+
+            for sn in sorted(pool[:36], key=_sc, reverse=True)[:lim]:
+                nm = str(sn.get('name') or sn.get('match_name') or '')
+                if _lyr_p._name_score(nm, queries, cand=queries[0]) >= 20:
+                    jobs.append((pid, sn))
+        seen, uj = set(), []
+        for pid, sn in jobs:
+            cid = str(sn.get('id') or sn.get('hash') or '')
+            if (pid, cid) in seen:
+                continue
+            seen.add((pid, cid))
+            uj.append((pid, sn))
+        out = []
+        import concurrent.futures as _cf
+        with _cf.ThreadPoolExecutor(max_workers=8) as ex:
+            futs = [(pid, sn, ex.submit(_memo_fetch, pid, sn)) for pid, sn in uj]
+            for pid, sn, fu in futs:
+                try:
+                    lines = fu.result(timeout=14)
+                except Exception:
+                    lines = None
+                if lines and len(lines) >= 4:
+                    out.append({'title': _lyr_p._cand_title(sn, pid), 'pid': pid, 'lines': lines})
+        return out
+
+    def _ex_fetch_snippet_lrcs(seg_ev):
+        import lyrics as _lyr_s
+        texts = []
+        for x in (seg_ev or []):
+            tx = _ex_clean_txt(x[1])
+            nt = norm_text(tx)
+            if 5 <= len(nt) <= 13 and not _is_credit_line_enh(tx) and not re.search(r'[A-Za-z]{3}', tx):
+                if tx not in texts:
+                    texts.append(tx)
+        if len(texts) > 5:
+            idxs = sorted(set([0, len(texts) // 4, len(texts) // 2, 3 * len(texts) // 4, len(texts) - 1]))
+            texts = [texts[i] for i in idxs]
+        import concurrent.futures as _cf
+
+        def _one(q):
+            try:
+                songs = _lyr_s.ne_search(q, limit=2, stype=1006) or []
+            except Exception:
+                return []
+            got = []
+            for s in songs[:2]:
+                if not isinstance(s, dict) or not s.get('id'):
+                    continue
+                ck = ('ne_id', str(s['id']))
+                if ck not in _EX_POOL_MEMO:
+                    try:
+                        raw = _lyr_s.parse_lrc(_lyr_s.ne_lyric(s.get('id')) or '')
+                        _EX_POOL_MEMO[ck] = [[float(t), _ex_clean_txt(x)] for t, x in (raw or []) if _ex_clean_txt(x)]
+                    except Exception:
+                        _EX_POOL_MEMO[ck] = None
+                clean = _EX_POOL_MEMO[ck]
+                if clean and len(clean) >= 4:
+                    ar = ''
+                    if s.get('artists'):
+                        ar = '/'.join(str(a.get('name') or '') for a in s['artists'] if isinstance(a, dict))
+                    elif s.get('artist'):
+                        ar = str(s['artist'])
+                    got.append({'title': str(s.get('name') or '') + ((' - ' + ar) if ar else ''),
+                                'pid': 'netease', 'lines': clean})
+            return got
+
+        out = []
+        if texts:
+            with _cf.ThreadPoolExecutor(max_workers=4) as ex:
+                for lst in ex.map(_one, texts):
+                    for c in lst:
+                        out.append(c)
+        return out
+
+    def _excerpt_pool(it, name, seg_ev, dur_hint):
+        import concurrent.futures as _cf2
+        with _cf2.ThreadPoolExecutor(max_workers=2) as _ex2:
+            _f1 = _ex2.submit(_ex_fetch_pool_by_name, name) if name else None
+            _f2 = _ex2.submit(_ex_fetch_snippet_lrcs, seg_ev)
+            name_cands = (_f1.result() if _f1 else []) or []
+            snip_cands = (_f2.result() or []) if _f2 else []
+        uniq, ordered = {}, []
+        for c in (snip_cands + name_cands):
+            hk = _ex_lrc_key(c['lines'])
+            if hk in uniq:
+                continue
+            uniq[hk] = 1
+            ordered.append(c)
+        return ordered[:40]
+
     def _asr_read_cached(it):
+        dur = _fnum((it or {}).get('page_duration') or (it or {}).get('duration'), 0.0)
         try:
             import smart_lyric as _sm
             d = _sm.read_cached_asr(it, max_sec=0)
@@ -3936,12 +4229,14 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                 cov = _fnum(d.get('covered_to'), 0.0)
                 if cov <= 0:
                     cov = max(_fnum(x[0]) for x in d['lines'] if x) + 2.0
-                return {'lines': d.get('lines') or [], 'chars': d.get('chars') or [],
-                        'covered_to': cov, 'lang': d.get('lang') or ''}
+                # 只有覆盖全片（>=85%）的本地 ASR 才作为整片证据；残缺片段缓存不能阻断全片字幕证据
+                if dur <= 0 or cov >= 0.85 * dur:
+                    return {'lines': d.get('lines') or [], 'chars': d.get('chars') or [],
+                            'covered_to': cov, 'lang': d.get('lang') or '', 'source': 'local_asr_cache'}
         except Exception:
             pass
-        # W84：无本地 ASR 缓存时，借用 B站平台 AI 字幕（含真实人声时间轴）作为“唱到哪些句”的证据；
-        # 仅用于把候选原词对齐到本段真实演唱片段（最终歌词文本仍用原词，不直接输出 AI 错字）。
+        # B站平台 AI 字幕：1~2s 获取、覆盖全片真实人声时间轴，仅作「唱没唱/唱到哪句」的证据；
+        # 最终文本仍由 align_sung_excerpt 从官方原词 LRC 中裁剪，不直接输出平台 AI 错字。
         try:
             import lyrics as _lyr_bili
             _sub = _lyr_bili._fetch_bili_subtitle(it, 'orig')
@@ -3952,13 +4247,19 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                 for _x in _lines:
                     if isinstance(_x, (list, tuple)) and len(_x) >= 2:
                         _t0 = _fnum(_x[0], -1.0)
-                        if _t0 < 0: continue
+                        if _t0 < 0:
+                            continue
                         _te = _fnum(_x[2], 0.0) if len(_x) >= 3 else (_t0 + _est_line_dur(str(_x[1])))
-                        if _te <= _t0: _te = _t0 + _est_line_dur(str(_x[1]))
-                        _norm.append([round(_t0, 2), str(_x[1] or '').strip(), round(_te, 2)])
-                        if _te > _maxe: _maxe = _te
+                        if _te <= _t0:
+                            _te = _t0 + _est_line_dur(str(_x[1]))
+                        _norm.append([round(_t0, 2), _ex_clean_txt(_x[1]), round(_te, 2)])
+                        if _te > _maxe:
+                            _maxe = _te
                 if len(_norm) >= 6:
-                    return {'lines': _norm, 'chars': [], 'covered_to': _fnum((it or {}).get('page_duration') or (it or {}).get('duration'), 0.0) or _maxe, 'lang': str((_sub or {}).get('lan_doc') or 'zh'), 'source': 'bili_ai_sub_asr'}
+                    _cov = min(dur, max(_maxe + 6.0, _maxe)) if dur > 0 else _maxe
+                    return {'lines': _norm, 'chars': [], 'covered_to': _cov,
+                            'lang': str((_sub or {}).get('lan_doc') or (_sub or {}).get('lan') or 'zh'),
+                            'source': 'bili_ai_sub_asr'}
         except Exception:
             pass
         return None
@@ -4260,7 +4561,7 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
         'clock': _clock, 'capability': _capability, 'discover': _discover if use_discover else None,
         'asr_read_cached': _asr_read_cached, 'asr_transcribe': _asr_transcribe,
         'energy_boundaries': _energy if use_energy else None,
-        'identify': _identify, 'lyric_for': _lyric_for,
+        'identify': _identify, 'lyric_for': _lyric_for, 'excerpt_pool': _excerpt_pool,
         'archive_get': _archive_get, 'archive_put': _archive_put,
         'store_load': _store_load, 'store_save': _store_save,
         'emit': emit,

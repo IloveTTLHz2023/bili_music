@@ -116,6 +116,32 @@ def _quality_gate_for_auto(item: Optional[Dict[str, Any]] = None, signals: Optio
         _enf = _quality_env_tri(_QUALITY_ENFORCE_ENV)
         out['enforce'] = True if _enf is None else bool(_enf)
 
+        # W48：W46 分类落地 —— 自动/预生成对「非音乐视频」「明确纯音乐」直接跳过（不跑候选/ASR/LLM 不占算力）；
+        # 手动 force_refresh 仍可强行生成（覆盖误分类），异常一律放行不影响原闸门。
+        if not force_refresh:
+            try:
+                import re as _re_qg
+                import smart_lyric as _sl_qg
+                _vc_qg = _sl_qg.classify_video(it) or {}
+                _cat_qg = str(_vc_qg.get('category') or '')
+                if _cat_qg == 'non_music':
+                    out.update({'skip': True, 'allow': False, 'reason': 'non_music_video', 'compute': False,
+                                'reason_detail': 'classified_non_music', 'category': _cat_qg,
+                                'message': '非音乐视频（%s）：无需生成歌词，已跳过候选/ASR/LLM' % (_vc_qg.get('video_type_label') or '非音乐视频')})
+                    return out
+                if _cat_qg == 'instrumental':
+                    _t_qg = str(it.get('title') or '')
+                    _voc_qg = _re_qg.search(r'弹唱|翻唱|人声|演唱|合唱|清唱|唱', _t_qg)
+                    _strong_qg = (str(it.get('tname') or '') == '演奏') or bool(_re_qg.search(
+                        r'纯音乐|伴奏|纯伴奏|instrumental|8-?bit|红白机音源|钢琴独奏|钢琴曲|四手联弹|交响|轻音乐', _t_qg, _re_qg.I))
+                    if _strong_qg and not _voc_qg:
+                        out.update({'skip': True, 'allow': False, 'reason': 'instrumental_music', 'compute': False,
+                                    'reason_detail': 'classified_instrumental', 'category': _cat_qg,
+                                    'message': '纯音乐/演奏/伴奏（无唱词）：无需生成歌词，已跳过候选/ASR/LLM'})
+                        return out
+            except Exception:
+                pass
+
         # 1) 场景来源：显式参数 > signals > item 字段 > env > 当前播放模式 > 保守默认 daily_listen
         if scenario is not None and str(scenario).strip():
             sc, sc_src = str(scenario).strip(), 'arg'

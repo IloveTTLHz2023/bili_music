@@ -3903,6 +3903,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             cand_id = (qs.get('cand') or [''])[0]
             pipe_v = (qs.get('pipe') or ['0'])[0] in ('1', 'true', 'yes')
             interrupt_v = (qs.get('interrupt') or ['0'])[0] in ('1', 'true', 'yes')
+            probe_v = (qs.get('probe') or ['0'])[0] in ('1', 'true', 'yes')
             allow_asr_v = (qs.get('allow_local_asr') or [''])[0]
             _bgm_qs = (qs.get('bgm_rhythm') or [''])[0]
             bgm_rhythm_v = (_bgm_qs.lower() in ('1', 'true', 'yes')) if _bgm_qs else None
@@ -3938,6 +3939,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             cache_before_lyr = False
             try:
                 import lyrics as lyrmod
+                if probe_v:
+                    # W79-LyrTool：歌词源只读探测直通出口，跳过手动音频对轴/写缓存/后处理，杜绝探测覆盖当前歌词
+                    send_json(self, 200, lyrmod.get_lyrics(item, src=src, q=q, probe=True))
+                    return
                 cache_before_lyr = bool(os.path.isfile(lyrmod._cache_path(key)))
                 if cands_pid:
                     res = lyrmod.get_candidates(item, cands_pid, q=q)
@@ -5305,7 +5310,27 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 _ctx_rt = _tm_rt.begin(key, kind='retime_text', force_refresh=bool(body.get('force')), cancel_same_key=False)
                 try:
                     with _ctx_rt.use():
-                        res = _rt.retime_lines(item, lines[:600], source=_sig_src, match=_sig_match)
+                        # W79-LongMix 护栏：长视频不再硬截断 600 行；短文本不得覆盖已完成的 source=long_mix 缓存
+                        _dur_rt = 180.0
+                        try:
+                            _dur_rt = float((item or {}).get('page_duration') or (item or {}).get('duration') or 0) or 180.0
+                            if _dur_rt >= 900.0 and len(lines) < 600:
+                                try:
+                                    import lyrics as _lyr_g
+                                    _old = _lyr_g._read_cache(key) or {}
+                                    _old_n = len(_old.get('lines') or [])
+                                    if _old.get('source') == 'long_mix' and _old_n >= 600:
+                                        res = {'ok': False, 'key': key, 'error':
+                                               '当前仅提供 %d 行文本，不足覆盖 %.0f 秒长视频；已保留原 %d 行长混音歌词，未覆盖。请提供全量歌词或改用分段重打轴。'
+                                               % (len(lines), _dur_rt, _old_n)}
+                                        send_json(self, 200, res)
+                                        return
+                                except Exception:
+                                    pass
+                        except Exception:
+                            pass
+                        res = _rt.retime_lines(item, lines if _dur_rt >= 900.0 else lines[:600],
+                                               source=_sig_src, match=_sig_match)
                 finally:
                     _tm_rt.finish_task(_ctx_rt)
                 _retime_dedupe_store(key, _sig_rt, res)

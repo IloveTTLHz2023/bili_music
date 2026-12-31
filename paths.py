@@ -121,6 +121,19 @@ def resource_path(name):
     return os.path.join(RESOURCE_DIR, name)
 
 
+def project_root():
+    """程序根目录（源码运行时为源码目录，冻结时为程序所在目录）。
+
+    供各模块替代 __file__ 手写根路径计算；可写数据根目录请用 root_dir()。
+    """
+    return PROGRAM_DIR if IS_FROZEN else SOURCE_DIR
+
+
+def resource_root():
+    """只读资源根目录（冻结时为 _MEIPASS 解压目录，否则为源码目录）。"""
+    return RESOURCE_DIR
+
+
 def _install_no_window_guard():
     """全局禁止子进程弹出 CMD/PowerShell/ffmpeg 黑框闪烁（app、lyrics、asr、ffmpeg 调用全覆盖）。
 

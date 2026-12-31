@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import app
 import paths
 
-BASE = paths.RESOURCE_DIR if paths.IS_FROZEN else paths.SOURCE_DIR
+BASE = paths.resource_root()
 LYRIC_DIR = paths.dir('lyrics')
 os.makedirs(LYRIC_DIR, exist_ok=True)
 

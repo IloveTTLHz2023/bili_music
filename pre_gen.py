@@ -591,6 +591,21 @@ def _process_key(k):
         scfg = {'budget': 'balanced'}
     budget = str(scfg.get('budget') or 'balanced')
 
+    # W79-LyrTool：后台闲时预生成不覆盖已有的曲库原词推荐缓存（防把默认推荐原词偷换成纯 ASR 听写，并省后台 GPU）
+    try:
+        _cur_c = _lyr()._read_cache(k)
+        if isinstance(_cur_c, dict) and _cur_c.get('ok') and len(_cur_c.get('lines') or []) >= 8:
+            _csrc = str(_cur_c.get('source') or '')
+            if _csrc in ('netease', 'kugou', 'kuwo', 'migu', 'lrclib', 'bilibili', 'bitran', 'long_mix') and not _cur_c.get('asr_only'):
+                with _LOCK:
+                    _record_done_item(k, title, 'skipped', len(_cur_c.get('lines') or []), '已有推荐原词缓存，后台预生成不覆盖')
+                    _RUN.update({'state': 'idle', 'cur_key': '', 'cur_name': '', 'stage': '已有推荐原词，保留不覆盖', 'pct': 0.0,
+                                 'message': '已为「%s」保留原推荐歌词（%d 行），未用后台听写覆盖' % (title[:30], len(_cur_c.get('lines') or []))})
+                    _save_locked()
+                return
+    except Exception:
+        pass
+
     # 若用户手动生成/当前播放曲前台优先任务正在跑，非当前首立即让位，不烧后台算力
     if _manual_pending(k) or _priority_pending(k):
         _yield_fg = (not _manual_pending(k)) and _priority_pending(k)

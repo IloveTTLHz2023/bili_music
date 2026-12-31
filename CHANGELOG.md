@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+### 2026-12-31 W85 混剪歌词只留实唱原词 + 代码合并简化
+- 长混剪新算法 `sung_excerpt`：以全片人声证据（优先本地已缓存全片 ASR，其次 B 站平台 AI 字幕，1s 级零 GPU 获取）锚定官方 LRC 原词，只输出真实唱到的行，支持副歌回跳重复唱段；不再输出名单与未唱句。
+- 歌名错字纠正：歌名候选池 + 网易云歌词正文反搜双路并发建池，自动修正「弹窗→探窗」「赤怜→赤伶」等评论歌单错别字；候选池带内存缓存并随任务结束释放。
+- 删除外推铺满 `extrapolate_lrc_lines` 与比例硬铺 `place_lines_proportional`（含全部调用与导出共 109+ 行），移除 survival 段的整首 `timed_shift` 硬平移与短探测 GPU ASR 错字兜底。
+- 全片字幕证据读取修复：本地残缺 ASR 缓存（覆盖 <85% 时长）不再短路全片字幕；`_asr_read_cached` 在本地缓存不完整时回退拉取 B 站全片 AI 字幕作人声证据（文本仍只用官方 LRC）。
+- 生产 survival 段统一合并入口 `_run_sung_excerpt_segment`：无可靠实唱匹配时本段留空封口（间奏不再被错填词）。
+- 缓存/断点版本：`MODULE_VERSION` 升级为 `longmix-1.2-sungexcerpt`，旧版 survival 比例硬铺/外推缓存与 `.long_mix_state` 断点自动判为失效并触发重算。
+- 模型开放同步：歌词选词模型从限制 1B/1.7B 放开至最高 35B，并允许用户显式指定模型优先介入（同步此前未入库的生产策略改动）。
+- 第三阶段路径统一第 1 步：`paths.py` 新增 `project_root()` / `resource_root()`，迁移 `lyrics.py` / `danmaku.py` / `comments.py` / `lyric_archive.py` / `media_tier_policy.py` / `mashup_lyric.py` / `long_mix_lyric.py` 的目录解析；修复 `_prod_store_paths` 误调不存在的 `paths.get`。
+- 新增离线测试 `tests/test_sung_excerpt.py`（实唱裁剪/副歌重复/名单过滤/候选消歧）与 `tests/test_paths_unified.py`（路径等价自检）；混剪回归 13/13 PASS。
+- 实跑落盘验证：11 首古风 DJ 串烧由旧 151 句（含大量未唱原词）降为 126 句实唱原词；38 首超长串烧（10069s）由旧 1740 句降为 1356 句实唱原词，38/38 段全部对齐成功。
+
 ### 2026-12-31 W84
 - 长混音用B站平台字幕作为演唱片段证据（不输出AI错字），8/11段精确对齐实际唱段、3段原词兜底，过滤制作名单/授权声明；BV1ReS7z2Ec8 151句 auto long_mix。
 
