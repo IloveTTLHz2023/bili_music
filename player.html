@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
+<!--w82PerfHeadStart-->
+<script id="w82IntervalGuard">(function(){ if(window.__w82IntGuard) return; window.__w82IntGuard=true; var _si=window.setInterval; window.setInterval=function(fn,ms){ if(typeof fn!=='function') return _si.apply(window,arguments); var a=Array.prototype.slice.call(arguments,2); return _si.apply(window,[function(){ if(document.hidden) return; return fn.apply(window,a); }, ms]); }; })();</script>
+<!--w82PerfHeadEnd-->
 <meta charset="utf-8">
 <script id="w72MainPerf_Gov">
 (function(){
@@ -7395,7 +7398,7 @@ setTimeout(syncLiveWallpaperStatus, 1800);
       fetch('/api/desktop_live/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
     }catch(e){}
   }
-  setInterval(push, 110);
+  window.__bmWallPushTick = push;
 })();
 
 function liveWpPaintBtn(){
@@ -7491,7 +7494,11 @@ function initLiveDesktopWallpaper(){
     /* W64-P9：壁纸窗请求状态时刷新时间戳，8s 内放行广播 */
     liveWpChan.onmessage = e => { if (e.data && e.data.type === 'want_state'){ window.__wpStateWantedAt = Date.now(); pushDesktopLiveState(); } };
   }
-  setInterval(pushDesktopLiveState, 120);
+  /* W82：把壁纸状态推送与主窗口同步推送合并到同一个定时器（原来 120ms + 110ms 两条常驻轮询） */
+  setInterval(function(){
+    try{ if (typeof window.__bmWallPushTick === 'function') window.__bmWallPushTick(); }catch(e0){}
+    try{ pushDesktopLiveState(); }catch(e1){}
+  }, 120);
   // 定时同步按钮状态（例如用户在系统里关掉了壁纸窗，按钮自动跟着变回未开启）
   setInterval(() => {
     const pop = document.getElementById('sysSetPop');
@@ -25488,6 +25495,14 @@ function _fxFrameBody(now){
   let targetFps = window.__PERF_FPS__ || (window.__WP_MODE__ ? 40 : 60);
   try{ if (window.__bmAnim && typeof window.__bmAnim.fxFps === 'function'){ const _af = window.__bmAnim.fxFps(); if (_af > 0) targetFps = _af; } }catch(e){}
   const baseMs = fxRafBaseMs > 2 ? fxRafBaseMs : 16.67;
+  /* W82：主界面（非舞台）环绕绘制做轻量合并：播放中上限 45fps；暂停/无音频时降到 160ms 仅维持静态画面与几何同步 */
+  try{
+    if (!window.__WP_MODE__ && !(typeof fxStageOn !== 'undefined' && fxStageOn)){
+      if (targetFps > 45) targetFps = 45;
+      var _pausedHome = !(typeof audio !== 'undefined' && audio && !audio.paused && !audio.ended);
+      if (_pausedHome) targetFps = Math.min(targetFps, 7);
+    }
+  }catch(e){}
   let stepMs = Math.max(1, Math.round((1000 / targetFps) / baseMs)) * baseMs - 1.2;
   /* W64-P2：当前没有任何可见绘制（首页无环绕/背景特效，全屏舞台未开）时，本循环只剩频谱平滑 + 情绪/主题色计算，
      降到 ~15Hz（默认 66ms，window.__bmW64Perf.fxIdleMs 可调，设 0 关闭）；有绘制时仍按原 60fps 运行。 */
@@ -149036,6 +149051,27 @@ html body[data-lyr-fill="accent"]{ --bm34-fill-c: var(--fxpk, var(--uni-accent, 
       }
       var vb = { cx: r.left + r.width * 0.5, cy: r.top + r.height * 0.5, half: Math.min(r.width, r.height) * 0.5 };
       if (cache.shape === 'circle'){
+        /* W82：圆形封面（黑胶/CD/律动）旋转时，方形布局盒的 axis-aligned getBoundingClientRect 会周期性胀缩
+           （|cos|+|sin| 最大差 41%），导致环绕半径/封面包围盒“呼吸”。按 rotate/transform 角度补偿回真实视觉半径。 */
+        try{
+          /* 布局尺寸不受 rotate 影响：圆形黑胶/CD 用布局边长作为稳定视觉半径（消除旋转导致的包围盒呼吸） */
+          var _cw0 = cov.clientWidth || cov.offsetWidth || 0, _ch0 = cov.clientHeight || cov.offsetHeight || 0;
+          var _base0 = Math.min(_cw0, _ch0) * 0.5;
+          if (_base0 > 4){ vb.half = _base0; throw 'w82_use_layout'; }
+          var _ang = 0, _rotRaw = String(cs.rotate || '');
+          if (_rotRaw && _rotRaw !== 'none'){
+            var _rm = _rotRaw.match(/([-0-9.]+)deg/);
+            if (_rm) _ang += parseFloat(_rm[1]) * Math.PI / 180;
+          }
+          var _tfRaw = String(cs.transform || '');
+          var _mm = _tfRaw.match(/^matrix\(([^)]+)\)/);
+          if (_mm){
+            var _vv = _mm[1].split(',').map(Number);
+            if (_vv.length >= 2 && (Math.abs(_vv[1]) > 1e-4 || Math.abs(_vv[0] - 1) > 1e-4)) _ang += Math.atan2(_vv[1], _vv[0]);
+          }
+          var _rf = Math.abs(Math.cos(_ang)) + Math.abs(Math.sin(_ang));
+          if (isFinite(_rf) && _rf > 0.2) vb.half = vb.half / _rf;
+        }catch(e0){}
         return { shape:'circle', cornerR: cache.cornerR, cornerRScaled: vb.half, cx: vb.cx, cy: vb.cy, half: vb.half };
       }
       var sx = cache.ow > 1 ? r.width / cache.ow : 1;
@@ -149409,3 +149445,25 @@ html body.bm-stage-on #app *{
 }
 </style>
 <!--w50ScreenFixEnd-->
+
+<!--w82PerfEndStart-->
+<style id="w82GlowKillCss">
+/* W82：W23 卡片渐变呼吸虽已静态化关键帧，但仍常驻动画实例；直接取消，保留渐变底色 */
+html.bm-cg-card-on body #stage .now-card.now-card::after,
+html.bm-cg-card-on body #stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after{ animation: none !important; }
+</style>
+<script id="w82PerfEndJs">
+(function(){
+  if (window.__w82PerfEnd) return; window.__w82PerfEnd = true;
+  function killGlow(){
+    try{
+      document.getAnimations().forEach(function(a){
+        if (a.animationName === 'bmW23GlowBreath'){ try{ a.cancel(); }catch(e){} }
+      });
+    }catch(e){}
+  }
+  setTimeout(killGlow, 800); setTimeout(killGlow, 2200);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) setTimeout(killGlow, 300); });
+})();
+</script>
+<!--w82PerfEndEnd-->
