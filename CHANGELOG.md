@@ -4,6 +4,17 @@
 
 ## Unreleased
 
+### 2026-12-31 W89 设置重做起步：参数注册表（数据层单一真源）+ player.html 继续外置
+- **新增 `static/player/bmParamRegistry.js`（`window.__bmParams`，`w89-params-1`）**：设置重做 T1 的第一步（W86 `redundancy_plan.md` A1/B5 落地）。
+  - 能力：`register/get/set/clear/migrate/audit/list/group`；读「主键 → legacy 旧键顺序兜底 → 默认值」，写「主键 + 旧键双写一个版本周期 + 复用既有 `window.__bmUiPrefsTouch` 同步」，数值/枚举带范围与白名单校验，加载时自动把旧键值迁移到主键（不删旧键）；`audit()` 输出 `legacy-only / legacy-diverge / invalid / group-multi` 冲突报告。
+  - 不建 DOM、不建定时器 / rAF / 新网络请求；脚本在 `<head>` 最先执行（`<meta charset>` 之后）。
+  - 首批登记 7 个低风险参数：`autoVol`(`bm_autovol_v1`)、`dmzone`(`bm_uni_dm_zone_v1` ← `uni_dm_zone_v1`)、`pmpure`(`bm_pm_pure_card_v1` ← `pm_pure_card_v1`)、`pmscale`(`bm_pm_card_scale_v1` ← `pm_card_scale_v1`, 0.6–1.4)、`lyricBoxH`(`bm_lyric_box_h` ← `lyric_box_h`, 0–520)、`ktvAccomp`(`bm_ktv_accomp_pref` ← `bm_ktv_audio_pref`/`bm_accomp_pref`)、`ktvMv`(`bm_ktv_mv_pref`)。
+  - 接线点：纯净卡片/卡片缩放读写、弹幕显示区初始读 + 3 处写（含 `__bmDmSetZone`）、自动音量 `saveLS()` 改走注册表（补齐 `ui_prefs` 同步，对应 W86 A1-8）。外观/主题/特效域未动（W86 C 节）。
+  - 冒烟（`smoke_w89_params.py`）：旧键兜底 `true`、双写 `0/0`、缩放 `1.2`、越界钳制 `1.4`、非法值拒绝 `false`、`__bmDmSetZone('stage')` 双键一致、非法弹幕区回 `band`、`autoVol` 写 `bm_autovol_v1=1`；`audit()` 正确列出加载期旧键 `legacy-only` 两项（`lyric_box_h=280`、`bm_ktv_audio_pref=auto`）；0 报错。
+- **player.html 第 10 批外置 23 块**（备份 `player.html.bak_before_w89_split1_20261231`）：`bmAiPanelV2Js`、`bmW7SyncJs`、`bmUnifiedKaraCoreJs`、`bmKwRedoJs`、`bmW12LmJs`、`bmTempoScript`、`bmW1RateFsJs`、`bmInterW17Js`、`bmW9FtJs`、`bmLlmSwitchJs`、`bmPerfGuardJs`、`bmW9FxRestoreJs`、`bmW4CoverHideJs`、`bmW66AnimJs`、`bmMoodPlW60Js`、`bmLayoutFixV2Js`、`bmW2ToolbarJs`、`bmW19LyricAnimJs`、`bmMultiPControllerJs`、`bmKtvW18Js`、`bmS2Js`、`pmScopeListMgrJs`、`bmAutoVolW20Js`。累计 **308 块 → 309 个外置文件（203 CSS + 106 JS）**，`player.html` 2,402,115 字节（原 8,212,255，−71%），内联 `<script>` 105。
+- 冒烟：309 个资源全部 200 加载、203 张外置样式表（4 张纯注释 0 规则与拆前一致）、106 个外置脚本、W73 面板可开、0 报错；`smoke_w88_fx.py` 复跑一致（三形态 `scale 1.107 / translate -2.4px 1.22px / glow 0.14`，环绕稳态 0 误触发，拍点 before 0/0.02 → peak 1 → 80ms 0.51）。
+- 仍然保持：K 歌入口继续隐藏，等「设置重做 + MV 按 v14/v15 拼装」全部做完并检验通过后再开放（用户 2026-12-31 决定）。
+
 ### 2026-12-31 W88 动次打次恢复 + 环绕拍点收紧 + 路径统一第 2 步
 - **动次打次彻底修复**（根因两条）：① W21 节拍引擎的测试/注入钩子对象 `T` 丢失声明，`isPlaying()` 每帧抛 `ReferenceError` 被 try/catch 静默吞掉，整个引擎从不产出包络；② `onFrame()` 里唯一的封面写入行 `writeEnvelopeVisual(...)` 被 W46 注释停用。现补回 `T = {playing, analyserFn, energy}` 并恢复拍点写入：`scale`（拍点胀缩 ≤14%）+ `translate`（拍桌式 23~25Hz 衰减震颤 ≤3.4px）+ 独立辉光层 `opacity ≤0.14`，只写合成器属性、不写 `filter/box-shadow`、不新增 rAF/定时器/节点（辉光层沿用已有 `.bm60-beat-glow`）。纯封面 / 黑胶唱片 / CD 镜面统一生效（独立 `scale/translate` 与 `vinylspin` 的 `rotate` 并行合成，不盖唱片自转）。冒烟实测三形态均得到 `scale:1.107 / translate:-2.4px 1.22px / glow:0.14`，暂停/关闭后还原。
 - **环绕拍点收紧（不再缓慢膨胀收缩）**：`fxShowStep` 兜底鼓点检测由「低频高于慢均线×1.22 每 250ms 触发」改为「正向突增 flux + 相对基线阈值 + 190ms 不应期」，包络衰减加快到 8.4/s（约 120ms），冲击波最多叠 3 个，拍间保持静止；`fxShowDrawCircle` 与 `drawRingOn` 通用环族按拍点包络短促外扩 14% / 10%，形成打点而非呼吸。暂停/无音频仍完全静止（沿用 W80 基线）。环绕律动无需另开开关即自动跟拍；开启「动次打次」后与封面共用同一拍点包络。
