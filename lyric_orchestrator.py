@@ -3083,7 +3083,17 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
         if not _p0_inst and _is_long_mix_branch(item):
             try:
                 import long_mix_api as _lmapi_u
-                r_lm = _lmapi_u.lyrics_response(item, key, force=bool(force_refresh))
+                # W87：串烧分流——完整歌曲串烧走 long_mix，剪辑歌曲串烧走 mashup 多歌混剪工作流
+                _item_lm = item
+                try:
+                    import medley_router as _mr_u
+                    _cls_u = _mr_u.classify_item(item)
+                    if _cls_u.get('type'):
+                        _item_lm = dict(item)
+                        _item_lm['medley_type'] = _cls_u['type']
+                except Exception:
+                    pass
+                r_lm = _lmapi_u.lyrics_response(_item_lm, key, force=bool(force_refresh))
                 if isinstance(r_lm, dict):
                     r_lm = dict(r_lm, key=key)
                     r_lm['lines'] = [list(x) if isinstance(x, (list, tuple)) else (dict(x) if isinstance(x, dict) else x)
@@ -3100,7 +3110,7 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                         lyr._attach_cached_trans(key, r_lm)
                     except Exception:
                         pass
-                    r_lm.setdefault('path_id', 'L_long_mix_unified')
+                    r_lm.setdefault('path_id', 'C_clip_medley_unified' if str(r_lm.get('medley_workflow') or '') == 'clip_medley' else 'L_long_mix_unified')
                     if (len(r_lm.get('lines') or []) >= 4 or r_lm.get('instrumental') or r_lm.get('mashup_preserved')
                             or _dur_of(item) > 1200 or ctx.is_cancelled()):
                         return r_lm

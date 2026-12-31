@@ -1164,6 +1164,11 @@ class LongMixScheduler:
         self.clock = self.deps.get('clock') or time.time
         self.force = bool(force or self.cfg.get('force'))
         self.rate = max(0.25, min(8.0, _fnum(self.item.get('playback_rate', self.cfg.get('playback_rate', 1.0)), 1.0)))
+        # W87：串烧分流——完整歌曲串烧走既有 long_mix 拼接；剪辑歌曲串烧走既有 mashup 多歌混剪工作流
+        _wf = str(self.cfg.get('medley_workflow') or self.item.get('medley_type') or 'full').strip().lower()
+        self.medley_workflow = 'clip' if _wf in ('clip', 'clip_medley', 'edited', 'mix', 'remix') else 'full'
+        self._clip_done = False
+        self._clip_result = None
 
         # 运行状态
         self.started_at = self._now()
@@ -3264,8 +3269,69 @@ class LongMixScheduler:
             self._maybe_checkpoint()
             return self.snapshot()
 
+    def _run_clip_workflow(self):
+        """W87 剪辑歌曲串烧工作流：复用 mashup_lyric.compose_mashup（ASR 逐句归属原词 + 锚点吸附）。
+        失败时自动回退既有完整长混剪路径，不新增线程/定时器。"""
+        if self._clip_done:
+            return
+        self._clip_done = True
+        try:
+            self._emit({'type': 'clip_medley_start', 'key': self.key, 'duration': round(self.dur, 2)})
+        except Exception:
+            pass
+        res = None
+        try:
+            import medley_clip as _mc
+            res = _mc.compute_clip(self.item, deps=self.deps, emit=self._emit)
+        except Exception as _e:
+            res = {'ok': False, 'error': str(_e)[:120]}
+        if not isinstance(res, dict) or not res.get('ok') or not res.get('lines'):
+            self._emit({'type': 'clip_medley_fallback', 'key': self.key,
+                        'reason': str((res or {}).get('error') or '')[:120]})
+            self.medley_workflow = 'full'
+            return
+        self._clip_result = res
+        self.lines = [[round(float(t), 2), str(tx)] for t, tx in res['lines']]
+        self._times = [x[0] for x in self.lines]
+        self.version = 0
+        self.tier = 'full'
+        self.degraded_reasons = []
+        self.timeline_suspect = False
+        self.survival_inited = True
+        self.segments = []
+        for ms in (res.get('segments') or []):
+            st = _fnum(ms.get('start'), 0.0)
+            en = _fnum(ms.get('end'), self.dur)
+            if en <= st:
+                en = min(self.dur, st + 1.0)
+            seg = self._new_segment(st, en, True, name_hint=str(ms.get('name') or ''), timed=True, kind='song')
+            seg['finalized'] = True
+            seg['sealed'] = True
+            seg['status'] = 'done' if int(ms.get('lines_count') or 0) > 0 else 'skipped'
+            seg['source'] = 'clip_mashup'
+            seg['lyric_name'] = str(ms.get('name') or '')
+            seg['lines_count'] = int(ms.get('lines_count') or 0)
+            seg['score'] = 1.0
+            self.segments.append(seg)
+        if not self.segments:
+            seg = self._new_segment(0.0, self.dur, True, name_hint='', timed=True, kind='song')
+            seg['finalized'] = True
+            seg['sealed'] = True
+            seg['status'] = 'done'
+            seg['source'] = 'clip_mashup'
+            seg['lines_count'] = len(self.lines)
+            self.segments.append(seg)
+        self._reindex_segments()
+        self.stats['segments_done'] = sum(1 for s in self.segments if s.get('status') == 'done')
+        self.stats['segments_skipped'] = sum(1 for s in self.segments if s.get('status') == 'skipped')
+        self.playlist_source = self.playlist_source or '剪辑串烧（多歌混剪工作流）'
+        self._finish()
+
     def _step(self):
         if self.done:
+            return
+        if self.medley_workflow == 'clip':
+            self._run_clip_workflow()
             return
         if self.tier in ('full', 'fast'):
             # 跳转/播放头落在未识别区：先识别落点区间，尽快出当前歌词
@@ -3421,6 +3487,9 @@ class LongMixScheduler:
         seg_done = [s for s in self.segments if s.get('kind') != 'intro']
         names = [s.get('lyric_name') or s.get('name_hint') or '' for s in seg_done]
         note = '动态分段拼接：%d 段，已出 %d 句' % (len(seg_done), len(self.lines))
+        _clip_res = self._clip_result if isinstance(self._clip_result, dict) else None
+        if _clip_res:
+            note = str(_clip_res.get('align_note') or note)
         _ex_n = sum(1 for s in seg_done if s.get('sung_excerpt'))
         if _ex_n and _ex_n >= max(1, len(seg_done) // 2):
             note += '；按全片人声证据裁剪原词（只保留实唱句，已剔除未唱段落与名单）'
@@ -3474,6 +3543,16 @@ class LongMixScheduler:
             'llm_model': str((getattr(self, '_llm_last', None) or {}).get('model') or ''),
             'ts': round(self._now(), 3),
         }
+        if _clip_res:
+            out['long_mix_alg'] = 'longmix-1.3-clipmashup'
+            out['source_name'] = '剪辑串烧·多歌混剪工作流'
+            out['medley_workflow'] = 'clip_medley'
+            out['clip_medley'] = True
+            out['clip_evidence_source'] = str(_clip_res.get('evidence_source') or '')
+            out['clip_candidates'] = int(_clip_res.get('candidates') or 0)
+            out['clip_mashup_stats'] = dict(_clip_res.get('mashup_stats') or {})
+        else:
+            out['medley_workflow'] = 'full_medley'
         if self.error:
             out['error'] = self.error
         return out
@@ -3686,7 +3765,7 @@ def _align_evidence_stream(ev_sub, et_sub, ref_str, line_spans):
         best_cl = max(clusters, key=lambda cl: (max(x[1] for x in cl), sum(x[1] for x in cl)))
         max_ov = max(x[1] for x in best_cl)
         sum_ov = sum(x[1] for x in best_cl)
-        if not ((max_ov >= 3 and max_ov >= L * 0.34) or sum_ov >= max(4, L * 0.58)):
+        if not ((max_ov >= 3 and max_ov >= L * 0.25) or sum_ov >= max(4, L * 0.42)):
             continue
         w_sum = float(sum(x[1] for x in best_cl))
         t_start = sum(x[0] * x[1] for x in best_cl) / w_sum
@@ -3790,15 +3869,15 @@ def align_sung_excerpt(cand_lines, ev_lines, seg_start, seg_end):
         ci0, ci1 = r0['ci'], r1['ci']
         dc = ci1 - ci0 - 1
         dt = r1['t'] - r0['t']
-        if 1 <= dc <= 2 and 2.5 < dt <= 26.0:
+        if 1 <= dc <= 5 and 2.0 < dt <= 60.0:
             lt0, lt1 = cand[ci0][0], cand[ci1][0]
             if lt1 > lt0:
                 lrc_dt = lt1 - lt0
-                if 0.5 <= lrc_dt / dt <= 2.0:
+                if 0.35 <= lrc_dt / dt <= 2.8:
                     for cc in range(ci0 + 1, ci1):
                         frac = max(0.15, min(0.85, (cand[cc][0] - lt0) / lrc_dt))
                         ti = r0['t'] + frac * dt
-                        if not any(abs(ti - r['t']) < 1.8 for r in rows):
+                        if not any(abs(ti - r['t']) < 1.6 for r in rows):
                             extra.append({'t': round(ti, 2), 'txt': cand[cc][1], 'conf': 0.2})
     final_lines = []
     for r in sorted(rows + extra, key=lambda r: r['t']):

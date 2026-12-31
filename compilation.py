@@ -114,9 +114,19 @@ _PLAYLIST_JUNK_RE = re.compile(
     r'！{2,}|！\?|\?{2,}|歌单模板|素材来源|背景素材|https?://|www\.', re.I)
 
 
+# W87：评论区/简介里把聊天口嗨、分区标题、等级测试标签当歌名的过滤（"纯路人刷到了""第一首听过""▶ TOP100-91"…）
+_PLAYLIST_CHATTER_RE = re.compile(
+    r'(?:听过|看过|刷到|笑死|前排|沙发|打卡|考古|泪目|爷青回|dna\s*动|一响).{0,4}$|'
+    r'听过\s*$|^第[一二三四五六七八九十\d]+首|'
+    r'^[▶◀▼▲►]|^\s*TOP\s*\d+|第\s*\d+\s*[-~—]\s*\d+\s*名|'
+    r'等级测试|统计规则|规则\s*[:：]?$|最佳\s*\d+|^\s*\d+\s*[-~—]\s*\d+\s*$', re.I)
+
+
 def _playlist_name_ok(p):
     s = str(p or '').strip()
     if not s or _PLAYLIST_JUNK_RE.search(s):
+        return False
+    if _PLAYLIST_CHATTER_RE.search(s):
         return False
     if not (1 <= len(_norm_simple(s)) <= 22):
         return False
