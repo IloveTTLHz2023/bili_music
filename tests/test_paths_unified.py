@@ -100,5 +100,38 @@ class PathsUnifiedTest(unittest.TestCase):
                              os.path.normcase(os.path.abspath(paths.project_root())), mod.__name__)
 
 
+    def test_w89_migrated_module_dirs_round5(self):
+        """W89 第 5 小步：asr_anchor/hardsub_region/voice_asr_short/demand_inbox/perf_tasks/bgm_rhythm_lyric 目录常量统一。"""
+        import paths
+        import asr_anchor
+        import hardsub_region
+        import voice_asr_short
+        try:
+            import demand_inbox
+        except Exception:
+            demand_inbox = None   # 公开包未收录（.gitignore: demand_inbox*），本地有则断言
+        import perf_tasks
+        import bgm_rhythm_lyric
+        self.assertEqual(os.path.normcase(os.path.abspath(asr_anchor.HERE)),
+                         os.path.normcase(os.path.abspath(paths.project_root())))
+        self.assertEqual(os.path.normcase(os.path.abspath(hardsub_region.HERE)),
+                         os.path.normcase(os.path.abspath(paths.project_root())))
+        self.assertEqual(os.path.normcase(os.path.abspath(voice_asr_short.HERE)),
+                         os.path.normcase(os.path.abspath(paths.resource_root())))
+        if demand_inbox is not None:
+            self.assertEqual(os.path.normcase(os.path.abspath(demand_inbox._BASE_DIR)),
+                             os.path.normcase(os.path.abspath(paths.project_root())))
+        # perf_tasks / bgm_rhythm_lyric 为函数内局部解析：模块可导入且不再直接引用 __file__ 目录
+        self.assertTrue(callable(getattr(perf_tasks, '_get_psutil', None)))
+        self.assertTrue(callable(getattr(bgm_rhythm_lyric, '_get_lib_items_readonly', None)))
+        import inspect
+        src_ps = inspect.getsource(perf_tasks._get_psutil)
+        self.assertNotIn("cands = [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime_pkgs')]", src_ps)
+        self.assertIn('_paths.resource_root()', src_ps)
+        src_bg = inspect.getsource(bgm_rhythm_lyric._get_lib_items_readonly)
+        self.assertIn('_paths.project_root()', src_bg)
+        self.assertIn('proj = _paths.project_root()', src_bg)
+
+
 if __name__ == '__main__':
     unittest.main()

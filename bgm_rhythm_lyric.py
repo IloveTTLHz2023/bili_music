@@ -649,7 +649,11 @@ def _get_lib_items_readonly():
     now = time.time()
     if _LIB_CACHE.get('items') is not None and (_LIB_CACHE.get('injected') or now - _LIB_CACHE.get('at', 0.0) < 20.0):
         return _LIB_CACHE.get('items') or []
-    proj = os.path.dirname(os.path.abspath(__file__))
+    try:
+        import paths as _paths
+        proj = _paths.project_root()
+    except Exception:
+        proj = os.path.dirname(os.path.abspath(__file__))
     lib_p = os.path.join(proj, 'library.json')
     try:
         st = os.stat(lib_p)

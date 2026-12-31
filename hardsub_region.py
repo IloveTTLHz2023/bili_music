@@ -23,7 +23,11 @@ __all__ = ['detect_subtitle_region', 'suggest_cover_placement', 'analyze_pil_fra
            'detect_embedded_music_visual', 'detect_embedded_for_video',
            'get_cached_embedded', 'put_cached_embedded']
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    HERE = _paths.project_root()
+except Exception:
+    HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE_FILE = os.path.join(HERE, 'curated_playlists', 'hardsub_region_cache.json')
 CACHE_VERSION = 1
 CACHE_MAX_ITEMS = 2000

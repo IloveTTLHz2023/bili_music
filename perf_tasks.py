@@ -37,7 +37,12 @@ def _get_psutil():
     # 只用当前解释器自身或项目 runtime_pkgs 中同 ABI 的 psutil。
     try:
         import sys
-        cands = [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime_pkgs')]
+        try:
+            import paths as _paths
+            _pt_dir = _paths.resource_root()
+        except Exception:
+            _pt_dir = os.path.dirname(os.path.abspath(__file__))
+        cands = [os.path.join(_pt_dir, 'runtime_pkgs')]
         try:
             import paths as _paths
             cands.append(os.path.join(_paths.dir('asr'), 'runtime_pkgs'))

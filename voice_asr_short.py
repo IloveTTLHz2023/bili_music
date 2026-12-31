@@ -22,7 +22,11 @@ import sys
 import time
 import wave
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    HERE = _paths.resource_root()
+except Exception:
+    HERE = os.path.dirname(os.path.abspath(__file__))
 SR = 16000
 SILENCE_RMS = 0.0025
 
