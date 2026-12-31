@@ -63,7 +63,10 @@ def _clean_song_name(s):
 
 def _extract_timed(text, total_dur=0):
     out = []
-    for raw in (text or '').splitlines():
+    # W81：B站评论/简介时间轴常用全角冒号（如「0：01 天后」「1：05：52 红叶寺」），
+    # 旧正则只认半角 ':'，导致时间轴被当歌单编号拼入歌名、整首 38 首串烧分段错位。统一转半角再解析。
+    text = (text or '').replace('：', ':').replace('﹕', ':')
+    for raw in text.splitlines():
         line = raw.strip()
         if not line or len(line) > 300:
             continue

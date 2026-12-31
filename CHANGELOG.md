@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### 2026-12-31 近期歌词诊断
+- 修复 B 站评论全角冒号时间轴解析（38首串烧歌名/切段错位），`timed_shift` 保留原词锚定精确段起点；38段1740句约20s。
+- 简介「演唱：」作为人声证据，避免误判纯音乐；AI猫雷 I got 采用B站平台AI 98句。
+
 ### 2026-12-31 W52 收尾与最终交接
 - 核实 W52 已全部落地：1B 提示词相对时长增强、Marlin 不替换默认、B站云字幕/本机全ASR面板选项可用、P6 云字幕↔本地全ASR自动切换；`test_asr_autoswitch.py` 9/9 PASS。
 - 同步生产 W52 文件到公开包（player.html / lyric_orchestrator.py / lyric_asr_autoswitch.py / lyrics.py / mashup_lyric.py / w56_degrade_policy.py / long_mix_lyric.py / long_mix_api.py / skills/compact_prompt.py）。

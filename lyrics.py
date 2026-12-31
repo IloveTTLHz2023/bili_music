@@ -3363,7 +3363,9 @@ def _is_instrumental_like(item):
         return False
     t = str(item.get('title') or '') + ' ' + str(item.get('part') or '')
     tname = str(item.get('tname') or '')
-    has_vocal_word = bool(_VOCAL_ACT_TITLE_RE.search(t)) or bool(_VOCAL_TNAME_RE.search(tname))
+    _desc_v = str(item.get('desc') or '')[:400]
+    has_vocal_word = (bool(_VOCAL_ACT_TITLE_RE.search(t)) or bool(_VOCAL_TNAME_RE.search(tname))
+                      or bool(re.search(r'(?:演唱|翻唱|原唱|cover|vocal)\s*[:：]', _desc_v, re.I)))
     if _INST_TNAME_RE.search(tname) and not has_vocal_word:
         return True
     if _INST_TITLE_RE.search(t) and (re.search(r'无人声|无唱词', t) or not has_vocal_word):

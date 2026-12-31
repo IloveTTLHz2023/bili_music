@@ -3040,15 +3040,30 @@ class LongMixScheduler:
                         pass
                     info = fit
                 else:
-                    # W79-LongMix：对齐失败时优先用真实 ASR 实证行（时间对得上），不再把候选原词比例硬铺满整窗
-                    asr_clean = clean_asr_lines(asr_lines, seg_start, seg_end,
-                                                {'min_line_gap': float(self.cfg['min_line_gap'])})
-                    if len(asr_clean) >= 3:
-                        lines = asr_clean
-                        source = source or 'asr_fallback'
-                        seg['asr_only'] = True
-                    else:
-                        lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
+                    # W81：精确时间轴目录（timed_fixed）下 ASR 对齐失败时，优先把候选原词的原始时间轴
+                    # 平移到本段精确起点（保留完整原词，避免用 ASR 误字替代或整段均分错位）。
+                    _used_shift = False
+                    if self.timed_fixed and cand:
+                        try:
+                            _shift = seg_start + 0.4 - float(cand[0][0])
+                            _shifted = [[round(float(t) + _shift, 2), txt] for t, txt in cand]
+                            _shifted = [x for x in _shifted if seg_start - 0.5 <= x[0] <= seg_end + 0.5]
+                            if len(_shifted) >= max(3, int(len(cand) * 0.5)):
+                                lines = _shifted
+                                seg['timed_shift'] = True
+                                _used_shift = True
+                        except Exception:
+                            _used_shift = False
+                    if not _used_shift:
+                        # W79-LongMix：对齐失败时用真实 ASR 实证行（时间对得上），避免把候选原词硬铺满整窗
+                        asr_clean = clean_asr_lines(asr_lines, seg_start, seg_end,
+                                                    {'min_line_gap': float(self.cfg['min_line_gap'])})
+                        if len(asr_clean) >= 3:
+                            lines = asr_clean
+                            source = source or 'asr_fallback'
+                            seg['asr_only'] = True
+                        else:
+                            lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
                     info = fit
                     low = True
                     self.timeline_suspect = True
