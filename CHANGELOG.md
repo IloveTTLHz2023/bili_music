@@ -14,8 +14,9 @@
   - 第二批 5 块 → 7 文件（5 CSS + 2 JS）：`w74Quality`(css+js)、`w78MinHome`(css+js)、`w34SubFill`(css)、`w44NoBreath`(css)、`w50ScreenFix`(css)；
   - 第三批 8 块（无 Start/End 标记的尾部独立内联模块，顺序扫描真实 `<script>` 标签、跳过注释内假标签）→ 8 JS：`w72Fix3Js`、`w73AppearJs`、`w73ModelFixJs`、`w73PerfJs`、`w73InferJs`、`stageSceneJs`、`lyricMaskFixJs`、`w75PregenSyncJs`；
   - 第四批 16 块（中段独立模块）→ 16 JS：`bmW22FsCoverJs`、`bmCoverCardW22Js`、`bmW22StageNoScrollJs`、`bmStageGenreJs`、`bmStageAvoidJs`、`bmBgmRhythmBtnJs`、`bmW25FxFixJs`、`bmW26KtvJs`、`bmW26PerfJs`、`bmW27UiFixJs`、`bmW27FxSyncJs`、`bmD2MorePopJs`、`bmW29UiFixJs`、`bmW30BarCtrlJs`、`bmW41FxCoverDragJs`、`bmW44KtvLyricJs`；
-  - 第五批 8 块（大块核心模块）→ 8 JS：`bmCoverFxW21Js`（1463 行）、`bmW24LyricScopeJs`、`bmW24StageAutoJs`（4018 行）、`bmCardsUiW24Js`（2905 行）、`bmKtvW24Js`（3896 行）、`bmW9ListsJs`（3031 行）、`bmW22SettingsJs`、`bmMonWorkJs`（2782 行）。累计 **47 块 → 57 文件（13 CSS + 44 JS）**，`player.html` 6655689 字节、内联 script 145、外置 script 44 / link 13；`bmCoverFxW21Js` 外置后动效冒烟复跑一致（三形态 `scale 1.107 / translate -2.4px 1.22px / glow 0.14`，环绕稳态 0 误触发，拍点 before 0/0.02 → peak 1 → 80ms 0.51）。
-  - 冒烟：57 个资源全部 200 加载、13 张外置样式表规则解析正常、44 个外置脚本全局就绪、W73 面板可开、0 报错；`/player_assets/..%2Fplayer.html`、`nope.js`、`sub/x.js` 均 404。
+  - 第五批 8 块（大块核心模块）→ 8 JS：`bmCoverFxW21Js`（1463 行）、`bmW24LyricScopeJs`、`bmW24StageAutoJs`（4018 行）、`bmCardsUiW24Js`（2905 行）、`bmKtvW24Js`（3896 行）、`bmW9ListsJs`（3031 行）、`bmW22SettingsJs`、`bmMonWorkJs`（2782 行）；
+  - 第六批 10 块 → 10 JS：`bmW15eJs`、`bmPerfHwJs`、`bmFxcontrolW18Js`、`bmW8LcJs`、`bm16PlaybarCoverJs`、`bmW15DJs`、`bmBoardW22Js`、`bmMotionThemeJs`、`bmW14Js`、`bmAiTierW56Js`。累计 **57 块 → 67 文件（13 CSS + 54 JS）**，`player.html` 5837829 字节、内联 script 135、外置 script 54 / link 13；外置后动效冒烟一致（三形态 `scale 1.107 / translate -2.4px 1.22px / glow 0.14`，环绕稳态 0 误触发，拍点 before 0/0.02 → peak 1 → 80ms 0.51）。
+  - 冒烟：67 个资源全部 200 加载、13 张外置样式表规则解析正常、54 个外置脚本全局就绪、W73 面板可开、0 报错；`/player_assets/..%2Fplayer.html`、`nope.js`、`sub/x.js` 均 404。
   - 回滚：`player.html.bak_before_w88_split_20261231` + `player.html.bak_before_w88_split2_20261231` + `app.py.bak_before_w88_split_20261231` + `build_exe.py.bak_before_w88_split_20261231`，或重跑 `extract_player_assets.py --revert`（第一批）/ `extract_player_assets_any.py --revert`（第三批）。
 - 新增只读调试句柄 `window.__bmFxRing`（`step/state/waves/drawRing`，不建循环/定时器/节点），供离线冒烟读取环绕包络。
 
