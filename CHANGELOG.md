@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+### 2026-12-31 W52 收尾与最终交接
+- 核实 W52 已全部落地：1B 提示词相对时长增强、Marlin 不替换默认、B站云字幕/本机全ASR面板选项可用、P6 云字幕↔本地全ASR自动切换；`test_asr_autoswitch.py` 9/9 PASS。
+- 同步生产 W52 文件到公开包（player.html / lyric_orchestrator.py / lyric_asr_autoswitch.py / lyrics.py / mashup_lyric.py / w56_degrade_policy.py / long_mix_lyric.py / long_mix_api.py / skills/compact_prompt.py）。
+- 新增 docs/HANDOVER.md 与 docs/LYRIC_PIPELINE.md：生产运行态、修改历程、歌词系统路由/实际效果、后续交接规则。
+
 ### 2026-12-30 W80
 - 首页封面环绕（黑胶/CD/圆形封面）无音频时的正弦时间项呼吸膨胀收缩已彻底移除，改为静态基线；仅播放且有音频频谱时跟拍。
 

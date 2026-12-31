@@ -1580,8 +1580,13 @@ def asr_script_conflict(lines, asr_lines, asr_lang='', item=None, probe=None):
     return False, ''
 
 
+_tls_dummy = None
+_PROBE_MANUAL_TLS = __import__('threading').local()
+
 def _candidate_script_version_block(item, lines, song_name=''):
     """自动候选的语种版本守卫：英文版拒中文填词版；中文歌名（未标日文版）拒日文假名主导词。"""
+    if getattr(_PROBE_MANUAL_TLS, 'manual', False):
+        return ''
     if not lines:
         return ''
     hint = _title_lang_hint(item)
@@ -2851,7 +2856,8 @@ _CREDIT_ROLE_RE = re.compile(
     r'作曲|作词|编曲|制作|混音|母带|录音|乐队|乐团|合唱|指挥|演奏|演唱|制谱|曲绘|插画|视觉|统筹|企划|宣推|宣发|宣传|推广|营销|发行|出品|版权|顾问|'
     r'尺八|筝|琵琶|二胡|笛|箫|唢呐|扬琴|马头琴|钢琴|小提琴|中提琴|大提琴|吉他|贝斯|鼓|键盘|弦乐|管弦|配器|后期|美术|设计|封面|海报|文案|监制|策划|协力|感谢|'
     r'歌手|cover\s*by|人声|和声|合成器|现场|programming|engineer|composer|lyricist|arranger|producer|mix|master|recording|vocals?|orchestra|choir|conductor|copyist|'
-    r'guitar|bass|drums|piano|keyboard|shakuhachi|koto|erhu|guzheng|pipa|flute|violin|cello|viola|synthesizer|language\s*consultant|studio|soundtrack', re.I)
+    r'guitar|bass|drums|piano|keyboard|shakuhachi|koto|erhu|guzheng|pipa|flute|violin|cello|viola|synthesizer|language\s*consultant|studio|soundtrack|'
+    r'原唱|原曲|翻唱|填词|音乐总监|音响总监|舞台总监|总监|打击乐|弹拨儿|和音|合音|PGM|Program|Programmer|音频编辑|舞美|舞蹈|灯光|摄影|厂牌|专辑介绍|故事背景|调教', re.I)
 
 
 def _is_credit_line(txt):
@@ -4137,6 +4143,11 @@ def _lrclib_pool_add(pool, c, item, queries, q, dur):
         return 0.0
 
 
+# W48：/api/get 负缓存（同 歌名|歌手|时长 失败后 30 分钟内不再重复请求，避免 404 刷屏与无谓网络）
+_LRCLIB_GET_MISS = {}
+_LRCLIB_GET_MISS_TTL = 1800.0
+
+
 def _match_lrclib(item, queries, want_alts=False):
     dur = _it_dur(item)
     pool = {}
@@ -4161,17 +4172,26 @@ def _match_lrclib(item, queries, want_alts=False):
     except Exception as _eq:
         app.log('lrclib q exact get failed:', repr(_eq)[:80])
     if sig:
-        try:
-            _lrclib_rate_wait()
-            one = _http_json_any('https://lrclib.net/api/get?' + urllib.parse.urlencode(sig),
-                                 headers={'User-Agent': UA, 'Accept': 'application/json'},
-                                 timeout=_LRCLIB_GET_TIMEOUT)
-            if isinstance(one, dict) and not one.get('instrumental'):
-                sc_one = _lrclib_pool_add(pool, one, item, queries, sig['track_name'], dur)
-                get_hit = (sc_one >= 32.0 and bool((one.get('syncedLyrics') or '').strip()
-                                                   or (one.get('plainLyrics') or '').strip()))
-        except Exception as e:
-            app.log('lrclib get failed:', sig.get('track_name'), repr(e)[:100])
+        _ck48 = '|'.join([str(sig.get('track_name') or ''), str(sig.get('artist_name') or ''), str(sig.get('duration') or '')])
+        _mt48 = _LRCLIB_GET_MISS.get(_ck48)
+        if _mt48 and (time.time() - _mt48) < _LRCLIB_GET_MISS_TTL:
+            sig = None
+        else:
+            try:
+                _lrclib_rate_wait()
+                one = _http_json_any('https://lrclib.net/api/get?' + urllib.parse.urlencode(sig),
+                                     headers={'User-Agent': UA, 'Accept': 'application/json'},
+                                     timeout=_LRCLIB_GET_TIMEOUT)
+                _LRCLIB_GET_MISS.pop(_ck48, None)
+                if isinstance(one, dict) and not one.get('instrumental'):
+                    sc_one = _lrclib_pool_add(pool, one, item, queries, sig['track_name'], dur)
+                    get_hit = (sc_one >= 32.0 and bool((one.get('syncedLyrics') or '').strip()
+                                                       or (one.get('plainLyrics') or '').strip()))
+            except Exception as e:
+                _LRCLIB_GET_MISS[_ck48] = time.time()
+                if len(_LRCLIB_GET_MISS) > 400:
+                    _LRCLIB_GET_MISS.clear()
+                app.log('lrclib get failed:', sig.get('track_name'), repr(e)[:100])
     # 手动/显式查询如 “WAVE niki”：额外按 track_name=首词 + artist_name=其余 精确检索一次，
     # 避免 /api/search?q= 被同名曲（Wave - The Hit Co./Ocean wave 等）挤掉正确版本。
     try:
@@ -5056,8 +5076,8 @@ def _mark_cache_suspect(key, cached, reason):
         return ''
 
 
-def probe_sources(item, q='', only=None):
-    """src=list 或多选 src=a,b,c：并发探测所选源，返回可用性/行数/歌词时长/时间轴覆盖率。"""
+def probe_sources(item, q='', only=None, manual=False):
+    """src=list 或多选 src=a,b,c：并发探测所选源，返回可用性/行数/歌词时长/时间轴覆盖率。manual=True 仅手动面板只读探测，放宽自动语种版本拦截。"""
     key = item.get('key') or item.get('bvid') or ''
     queries = _queries_for(item, q)
     dur = _it_dur(item)
@@ -5069,7 +5089,14 @@ def probe_sources(item, q='', only=None):
            for pid, name, _ in chosen}
     t0 = time.time()
     ex = ThreadPoolExecutor(max_workers=max(1, len(chosen)))
-    futs = {ex.submit(_run_provider_cached, pid, item, queries, False): pid for pid, _, _ in chosen}
+    def _prov_job(p):
+        if manual:
+            _PROBE_MANUAL_TLS.manual = True
+        try:
+            return _run_provider_cached(p, item, queries, False)
+        finally:
+            _PROBE_MANUAL_TLS.manual = False
+    futs = {ex.submit(_prov_job, pid): pid for pid, _, _ in chosen}
     try:
         for fut in as_completed(futs, timeout=32):
             pid = futs[fut]
@@ -5499,9 +5526,10 @@ def _get_lyrics_core(item, src='auto', q=None, force=False):
             ht = bool(res.get('has_time', True))
             ok_v, why = _validate_lines(res['lines'], _eff_dur(res, dur), True) if ht else (True, '')
             res = dict(res)
-            if ht and res.get('auto_offset') is None and src not in ('asr', 'bcut'):
+            # W79-LyrTool：原平台 LRC 时间轴可信时直接保留原生轴（毫秒级、不剔句）；仅原轴不可信时才做音频重排救援
+            if ht and not ok_v and res.get('auto_offset') is None and src not in ('asr', 'bcut'):
                 try:
-                    al_lines, al_off, al_note, al_ok = manual_audio_align(res['lines'], item, dur, force=not ok_v)
+                    al_lines, al_off, al_note, al_ok = manual_audio_align(res['lines'], item, dur, force=True)
                     if al_lines is not None and (al_ok or not ok_v):
                         ok2, why2 = _validate_lines(al_lines, dur, True)
                         if ok2 or (not ok_v and karaoke_relaxed_ok(al_lines, dur)):
@@ -6183,7 +6211,7 @@ def _cand_search_pool(pid, queries):
     return []
 
 
-def get_candidates(item, pid, q='', limit=10):
+def get_candidates(item, pid, q='', limit=20):
     """返回某歌词源的多个候选（含真实歌词时间信息，供前端列出/预览/手动选用）。"""
     pid = (pid or '').strip().lower()
     if pid not in PROVIDER_MAP:
@@ -6208,12 +6236,28 @@ def get_candidates(item, pid, q='', limit=10):
     pool.sort(key=_sc, reverse=True)
     want = _item_langs(item)[0] if _item_langs(item) else ''
     out = []
-    for sn in pool[:max(limit, 12)]:
+    # W79-LyrTool：候选池取更宽（2 倍窗口，最多 32 条）+ 并发拉取歌词正文（原串行拉 12 个版本需数十秒）
+    cand_slice = pool[:min(len(pool), max(limit * 2, 24), 32)]
+    fetched = {}
+    def _fetch_cand(item_idx):
+        idx_c, sn_c = item_idx
         try:
-            lines = _cand_fetch(pid, sn)
+            return idx_c, _cand_fetch(pid, sn_c)
         except Exception:
-            lines = None
-        if not lines or len(lines) < 3:
+            return idx_c, None
+    try:
+        with ThreadPoolExecutor(max_workers=8) as _cex:
+            for idx_c, ls_c in _cex.map(_fetch_cand, list(enumerate(cand_slice))):
+                fetched[idx_c] = ls_c
+    except Exception:
+        for idx_c, sn_c in enumerate(cand_slice):
+            try:
+                fetched[idx_c] = _cand_fetch(pid, sn_c)
+            except Exception:
+                fetched[idx_c] = None
+    for idx_c, sn in enumerate(cand_slice):
+        lines = fetched.get(idx_c)
+        if not lines or len(lines) < 2:
             continue
         ok_v, why = _validate_lines(lines, dur, True)
         last_t = max(float(x[0]) for x in lines)
@@ -11641,7 +11685,7 @@ def get_lyric_by_candidate(item, pid, cid, q=''):
     return res
 
 
-def get_lyrics(item, src='auto', q=None, force=False):
+def get_lyrics(item, src='auto', q=None, force=False, probe=False):
     """统一歌词入口：注音同步、自动模式下日语错配拦截、无匹配 LRC 时本地 GPU ASR 兜底、附已有缓存译文。"""
     t0 = time.time()
     if not item:
@@ -11650,6 +11694,15 @@ def get_lyrics(item, src='auto', q=None, force=False):
     src_n = (src or 'auto').lower()
     q_s = (q or '').strip()
     dur = _it_dur(item)
+    if probe:
+        # W79-LyrTool：歌词工具面板纯探测入口——只查可用性与候选信息，绝不写缓存、绝不改当前播放歌词
+        if src_n == 'list':
+            ids = None
+        else:
+            ids = [x for x in src_n.split(',') if x in PROVIDER_MAP]
+            if not ids:
+                return {'ok': False, 'error': '未知探测源：' + str(src), 'sources': []}
+        return probe_sources(item, q_s, only=ids, manual=True)
 
     # 列表探测 / 多选源 / 手动指定源：走原核心逻辑，出口统一注音同步
     if src_n == 'list' or ',' in src_n or (src_n != 'auto' and src_n in PROVIDER_MAP):

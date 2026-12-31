@@ -9449,6 +9449,7 @@ async function pollCloudTick(key, mode){
   if (j && j.state === 'done'){
     stopCloudPoll();
     lyricSrcProbe.key = '';
+    try{ if (window.__bmW52PanelRefresh) window.__bmW52PanelRefresh(); }catch(e0){}
     const lyr = j.lyric;
     if (lyr && lyr.ok && lyr.lines && lyr.lines.length){
       lyricCache.set(key, lyr);
@@ -9469,6 +9470,7 @@ async function pollCloudTick(key, mode){
   }
   if (j && j.state === 'error'){
     stopCloudPoll();
+    try{ if (window.__bmW52PanelRefresh) window.__bmW52PanelRefresh(); }catch(e0){}
     if (mode === 'switch'){
       lyricStatus = 'none';
       renderLyric(false, '云字幕识别失败：' + (j.error || '未知原因'));
@@ -9996,6 +9998,7 @@ async function pollAsr(key){
   }
   asrRunning = false;
   if (j.status === 'done'){
+    try{ if (window.__bmW52PanelRefresh) window.__bmW52PanelRefresh(); }catch(e0){}
     if (asrVerifyKey === key || asrManualKey !== key){
       asrVerifyKey = '';
       setAsrHint(key, '识别完成，正在核对歌词匹配…');
@@ -25623,6 +25626,13 @@ function cmPlayLocalItem(it){
 }
 window.BmPlayAdhoc = function(it){ try{ return cmPlayLocalItem(it); }catch(e){ return false; } };
 if (!window.__bmPlayMode) window.__bmPlayMode = 'normal';
+/* W52：云字幕/本机识别完成后，如歌词工具面板正打开则刷新歌词源列表状态 */
+window.__bmW52PanelRefresh = function(){
+  try{
+    var p = document.getElementById('bmLyricConsolePanel');
+    if (p && p.classList.contains('bmlt-on') && window.__bmW8Lc && typeof window.__bmW8Lc.probe === 'function') window.__bmW8Lc.probe('');
+  }catch(e){}
+};
 window.__bmMain = {
   get lyricData(){ return lyricData; },
   get ktvOffset(){ return (typeof ktvOffset === 'number') ? ktvOffset : 0; },
@@ -25682,6 +25692,9 @@ window.__bmMain = {
   renderQueue: function(){ try{ renderQueue(); }catch(e){} },
   reloadLyric: function(k, opt){ return loadLyric(k || curKey, opt || { force: true }); },
   delLyricCache: function(k){ try{ lyricCache.delete(k); }catch(e){} },
+  /* W52：歌词选项里「B站云字幕在线生成 / 本地全 ASR」可直接触发（供歌词工具面板调用） */
+  bcutGenerate: function(k, force){ try{ return bcutGenerateAndShow(k || curKey, !!force); }catch(e){ return null; } },
+  asrManual: function(){ try{ return asrManual(); }catch(e){ return null; } },
   closeSrcPop: function(){ try{ closeLyricSrcPop(); }catch(e){} },
   setFxTestTime: function(t){ window.__bmFxTestT = t; fxStageLyricSync(); },
   testLoadLyric: function(lines){ lyricData = { ok: true, _lines: lines, lines: lines.map(function(x){ return [x.t, x.text]; }) }; lyricKey = curKey; lyricStatus = 'ok'; fxStageLyrCache = ''; },
@@ -58788,14 +58801,22 @@ html body #bmLyricConsolePanel #bmW5MlSec .bm-w5-ml-note{ margin-top:0; font-siz
       else setSrcStatus('「' + (s.name || srcId) + '」未直接命中首选，点右侧「换版本」搜索该平台候选版本', '');
       return;
     }
-    // 本机识别无字幕时旧逻辑会触发 ASR 任务；这里改为内联提示，避免误触耗时任务
+    // W52：本机识别无字幕时直接启动本机全 ASR（未部署离线组件时由 asrManual 引导下载部署）
     if (srcId === 'asr' && (!s.ok || s.has_time === false)){
-      setSrcStatus('本机识别还没有这首歌的字幕：可点「生成字幕（智能一键）」，或先完整播放一遍再试', 'err');
+      setSrcStatus('正在启动本机全 ASR 识别（首次使用会引导下载离线组件）…', 'work');
+      try{
+        if (window.__bmMain && typeof window.__bmMain.asrManual === 'function'){ window.__bmMain.asrManual(); }
+        else setSrcStatus('本机识别入口不可用，请刷新页面后重试', 'err');
+      }catch(e){ setSrcStatus('启动本机识别失败：' + ((e && e.message) || '未知'), 'err'); }
       return;
     }
-    // B站云字幕未生成时旧逻辑会提交云端任务；这里引导用内联的智能一键生成
+    // W52：B站云字幕未生成时直接发起在线云识别（必剪云端），完成后自动应用并刷新本面板
     if (srcId === 'bcut' && !s.ok){
-      setSrcStatus('B站云字幕需云端生成：请直接点下方「生成字幕（智能一键）」，面板内会显示进度', 'err');
+      setSrcStatus('正在启动 B站云字幕在线识别（必剪云端，约十几秒）…', 'work');
+      try{
+        if (window.__bmMain && typeof window.__bmMain.bcutGenerate === 'function'){ window.__bmMain.bcutGenerate(key, false); }
+        else setSrcStatus('云字幕入口不可用，请刷新页面后重试', 'err');
+      }catch(e){ setSrcStatus('启动云字幕失败：' + ((e && e.message) || '未知'), 'err'); }
       return;
     }
     var q = state.srcQ || '';
@@ -79727,7 +79748,7 @@ html body #bmW15eUkBtn{ border-color:rgba(94,242,255,.4); color:#c9f7ff; }
       ring: { on:false, value:'mc_ring' },
       ringLen: { on:false, value:36 },
       bgfx: { on:false, enabled:true, style:'wmp_bars_waves', alpha:62, blend:'screen' },
-      stageBg: { on:false, value:'mvblur' },
+      stageBg: { on:false, value:'mv' },
       backdrop: { on:false, value:'clear' },
       coverFrame: { on:false, show:true, style:'plain' },
       cover: { on:false, show:true, x:0.03, y:0.72, size:0.24 },
@@ -79833,7 +79854,7 @@ html body #bmW15eUkBtn{ border-color:rgba(94,242,255,.4); color:#c9f7ff; }
   function bgStyleNow(){ try{ var s = $('fxBgArtSel'); if (s && s.value && s.value !== 'off') return s.value; }catch(e){} return 'wmp_bars_waves'; }
   function bgAlphaNow(){ try{ var r = lpSel('[data-lrng="bgFxAlpha"][data-lscope="fx"]'); if (r && r.value !== '') return Number(r.value) || 62; }catch(e){} return 62; }
   function bgBlendNow(){ try{ var s = lpSel('[data-lsel="bgBlend"][data-lscope="fx"]'); if (s && s.value) return s.value; }catch(e){} return 'screen'; }
-  function stageBgNow(){ try{ var s = $('fxBgModeSel'); var v = s ? String(s.value || '') : ''; if (v === 'mv' || v === 'mvblur' || v === 'solid') return v; }catch(e){} return 'mvblur'; }
+  function stageBgNow(){ try{ var s = $('fxBgModeSel'); var v = s ? String(s.value || '') : ''; if (v === 'mv' || v === 'mvblur' || v === 'solid') return v; }catch(e){} return 'mv'; }
   function backdropNow(){ try{ var s = $('fxFxBackdropSel'); if (s && s.value) return s.value; }catch(e){} return 'clear'; }
   function coverOnNow(){ try{ var st = $('fxStage'); if (st) return !(st.classList.contains('fxs-cover-off') || st.classList.contains('fxs-no-cover')); }catch(e){} return true; }
   function coverStyleNow(){
@@ -88534,7 +88555,7 @@ html body .w18-ui .w18-tip{ white-space:normal !important; }
     var out = {
       auto: !!W.auto, cover: { show: true, x: 0.03, y: 0.72, size: 0.24 },
       coverStyle: 'plain', coverShow: true, stage: 'off', ringLen: 36,
-      bgOn: false, bgStyle: 'wmp_bars_waves', bgAlpha: 62, stageBg: 'mvblur', backdrop: 'clear',
+      bgOn: false, bgStyle: 'wmp_bars_waves', bgAlpha: 62, stageBg: 'mv', backdrop: 'clear',
       lyricMode: 'auto', lyricHidden: false, lyricAnim: 'fade', blurBg: 16, blurBd: 16, beatStrength: 33
     };
     var d = {}, dom = {}, st = {};
@@ -105991,7 +106012,7 @@ html body #fxStage.bm-w26-inlay .bm-w26-sq-inlay{ box-sizing:border-box !importa
       coverSize: 0.34,
       ring: { on: true, style: 'mc_ring', len: 44, strength: 0.88 },
       bgfx: { on: true, style: 'wmp_bars_waves', alpha: 50, blend: 'screen' },
-      stageBg: 'mvblur',
+      stageBg: 'mv',
       lyricShow: true, lyricMode: 'classic',
       lyricFont: { tier: 'normal', scale: 1.02 },
       preferZones: ['center']
@@ -106004,7 +106025,7 @@ html body #fxStage.bm-w26-inlay .bm-w26-sq-inlay{ box-sizing:border-box !importa
       coverSize: 0.27,
       ring: { on: false, style: 'mc_ring', len: 24, strength: 0 },
       bgfx: { on: true, style: 'wmp_mystify', alpha: 26, blend: 'screen' },
-      stageBg: 'mvblur',
+      stageBg: 'mv',
       lyricShow: true, lyricMode: 'right',
       lyricFont: { tier: 'large', scale: 1.16 },
       preferZones: ['left_side', 'left_bottom', 'left_top']
@@ -106577,7 +106598,7 @@ html body #fxStage.bm-w26-inlay .bm-w26-sq-inlay{ box-sizing:border-box !importa
       p.bgfx.on = true;
       p.bgfx.alpha = Math.min(64, Math.round(Math.max(num(p.bgfx.alpha, 36), 36) * 1.2));  /* 封顶 ≤64 防刺眼/糊屏 */
       if (p.bgfx.style === p.ring.style) p.bgfx.style = (p.ring.style === 'mc_ring' ? 'wmp_mystify' : 'wmp_bars_waves');
-      if (p.stageBg === 'solid' && wp !== 'lowfi') p.stageBg = 'mvblur';
+      if (p.stageBg === 'solid' && wp !== 'lowfi') p.stageBg = 'mv';
       /* 封面尺寸不随高挡放大，避免遮挡歌词 */
     }
     return p;
@@ -106968,7 +106989,7 @@ html body #fxStage.bm-w26-inlay .bm-w26-sq-inlay{ box-sizing:border-box !importa
             if (HARD_RING_DUP[p.bgfx.style]) p.bgfx.style = 'wmp_bars_waves';
             p.bgfx.blend = p.bgfx.blend || 'screen';
           }
-          if (partAutoOn('bgfx') && !isLocked('bgfx') && !isLocked('stageBg') && p.stageBg === 'solid' && scene.hasVideo) p.stageBg = 'mvblur';
+          if (partAutoOn('bgfx') && !isLocked('bgfx') && !isLocked('stageBg') && p.stageBg === 'solid' && scene.hasVideo) p.stageBg = 'mv';
         }
       } else if (richAction === 'full' && !scene.hasVideo){
         /* 纯音频主场：低档位也保留封面，标准/高档补齐封面与环 */

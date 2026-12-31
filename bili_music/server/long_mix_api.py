@@ -147,7 +147,14 @@ def is_candidate(item):
             if isinstance(cur, dict) and cur.get('ok') and isinstance(cur.get('lines'), list) and len(cur.get('lines')) >= 4:
                 if not _is_lm_cache(cur):
                     src = str(cur.get('source') or '')
-                    if src and src != 'asr_local':
+                    # W79-Iter5：普通缓存若只覆盖极短片段（如 12652s 视频只有 32 行），不能阻断长混剪接管
+                    _dur = float(it.get('duration') or it.get('page_duration') or 0) or 0.0
+                    _last = 0.0
+                    for _x in cur['lines']:
+                        try: _last = max(_last, float(_x[0]))
+                        except Exception: pass
+                    _covers = (_dur > 0 and _last >= _dur * 0.5)
+                    if src and src != 'asr_local' and _covers:
                         return False
         except Exception:
             pass

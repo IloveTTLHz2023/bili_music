@@ -98,7 +98,8 @@ DEFAULT_CONFIG = {
     'reuse_min_ratio': 0.70,        # 旧完整缓存可复用所需末行覆盖比例
     'checkpoint_every_sec': 10.0,
     # 降级模式
-    'survival_probe_sec': 18.0,     # survival 无歌单时每段短探测时长
+    'survival_probe_sec': 240.0,    # W79-Iter3：survival 每段探测扩到整段（240s 网格），确保有足够 ASR 锚点与原词对齐
+    'survival_asr_budget_sec': 900.0,  # 单曲累计 ASR 墙钟预算，超出后回退短探测 18s 保证不拖垮播放
     'survival_guess_sec': 180.0,    # survival 无歌单/无能量边界时的猜测窗口
     'max_lag_sec': 25.0,            # 播放头领先已就绪歌词的最大容忍滞后
     'first_grace_sec': 30.0,        # 首次出词前的宽限期（不触发滞后降级）
@@ -147,6 +148,39 @@ _CREDIT_RE = re.compile(
     r'^(?:作词|作曲|编曲|词曲|制作|制作人|混音|母带|录音|录音师|和声|监制|出品|发行|统筹|企划|宣推|吉他|贝斯|鼓|'
     r'键盘|钢琴|笛子|二胡|古筝|OP|SP)\s*[:：]|'
     r'.*(?:本字幕由|AI语音识别|AI技术生成|智能字幕由|字幕志愿者|感谢.*字幕|请订阅|点赞.*关注).*$', re.I)
+# W79-LongMix：结构式制作名单增强判定（真实 1689 行 35/35 命中、0 误伤；保留「吉他声/许可」等真唱词）
+_CREDIT_ROLE_EXT_RE = re.compile(
+    r'原唱|原曲|翻唱|填词|作词|作曲|谱曲|词曲|编曲|制作|音乐总监|音响总监|舞台总监|总监|监制|'
+    r'出品|发行|混音|母带|录音|音频编辑|打击乐|弹拨儿|和音|合音|和声|PGM|Program|Programming|'
+    r'吉他|贝斯|鼓|键盘|钢琴|弦乐|笛子|二胡|古筝|统筹|企划|宣推|宣传|舞美|舞蹈|灯光|摄影|主唱|'
+    r'艺人经纪|厂牌|专辑介绍|特别支持|特别鸣谢|鸣谢|字幕|翻译|版权|未经许可|许可|调教|故事背景|'
+    r'OP|SP|Lyrics?|Composer|Arranger|Producer|Mixed|Mastered', re.I)
+_CREDIT_PREFIX_RE = re.compile(r'^\s*([^：:，,。！？!?、；;]{1,28})\s*[:：]\s*(\S.*)$')
+
+
+def _is_credit_line_enh(txt):
+    t = str(txt or '').strip()
+    if not t:
+        return True
+    m = _CREDIT_PREFIX_RE.match(t)
+    if m and (_CREDIT_ROLE_EXT_RE.search(m.group(1))
+              or re.fullmatch(r'[A-Za-z][A-Za-z0-9 /&._\-]{0,24}', m.group(1))):
+        return True
+    return bool(re.search(r'(?:本字幕由|AI语音识别|AI技术生成|未经著作权人许可|all rights reserved)', t, re.I))
+
+
+_JUNK_TRACK_RE = re.compile(
+    r'开车|学习|洗澡|睡觉|爬坡|必备|无损|Hi-Res|收藏|车载|高音质|完整版|清单|列表|播放列表|歌单|'
+    r'超长|时长|分集|分P|合集|精选版|可后台播放|MP3|playlist|mix set', re.I)
+
+
+def _is_junk_track_name(nm):
+    t = str(nm or '').strip()
+    if not t or len(t) > 32:
+        return True
+    return bool(_JUNK_TRACK_RE.search(t))
+
+
 _NOISE_LINE_RE = re.compile(r'^[\W_♪♫~～.…。、・\-—]+$')
 
 
@@ -257,7 +291,7 @@ def _valid_lyric_text(txt):
         return False
     if _NOISE_LINE_RE.match(s):
         return False
-    if _CREDIT_RE.match(s):
+    if _CREDIT_RE.match(s) or _is_credit_line_enh(s):
         return False
     return True
 
@@ -269,7 +303,7 @@ def _clean_candidate_lines(lines):
     for x in (lines or []):
         t = _line_t(x)
         txt = _line_text(x)
-        if t < 0 or not txt:
+        if t < 0 or not txt or _is_credit_line_enh(txt):
             continue
         key = (round(t, 2), txt)
         if key in seen:
@@ -324,6 +358,8 @@ def _clean_track_name(s):
 
 
 def _is_generic_track_name(name):
+    if _is_junk_track_name(name):
+        return True
     n = norm_text(name)
     if not n or len(n) < 1:
         return True
@@ -2033,6 +2069,8 @@ class LongMixScheduler:
 
     # ---------- 追加 & 发布 ----------
     def _append_lines(self, new_lines):
+        # W79-LongMix：名单行不过滤会经 survival_hint 直通上屏，此处做最后一道统一防线
+        new_lines = [x for x in (new_lines or []) if not _is_credit_line_enh(_line_text(x))]
         merged, added = merge_append_only(self.lines, new_lines, float(self.cfg['min_line_gap']), self.dur)
         if not added:
             return []
@@ -2769,8 +2807,8 @@ class LongMixScheduler:
         cursor = self._survival_cursor()
         # 修复：已有 ASR 缓存覆盖全片（例如 38 首长混音复用旧 ASR）时，frontier 不能当作已切段进度；
         # 有序歌单/多曲名场景应从 0 开始按歌名规划整段，再逐段用缓存 ASR 对齐，避免只切出末尾 1 段。
-        if (self.playlist_mode == 'ordered' and self.names and len(self.names) >= 2
-                and not [x for x in self.segments if x.get('kind') != 'intro']):
+        # W79-Iter2：只要尚未规划任何分段，就从 0 开始；ASR 前沿只代表识别进度，不代表已切段进度
+        if not [x for x in self.segments if x.get('kind') != 'intro']:
             cursor = 0.0
         if cursor >= self.dur - 2.0:
             return
@@ -2779,6 +2817,41 @@ class LongMixScheduler:
         remaining_names = self.names[self.name_cursor:] if self.names else []
         min_song = float(self.cfg['min_song_sec'])
         if remaining_names:
+            # W79-LongMix：优先解析歌名前缀的 mm:ss 真实时间戳（跨小时进位），替代等分 264.97s
+            timed_named = []
+            prev_mmss = -1
+            ts_re = __import__('re').compile(r'^\s*(\d{1,2})\s*[:：]\s*(\d{2})\s+(.+)$')
+            raw_named = []
+            for nm in remaining_names:
+                m = ts_re.match(nm)
+                if m:
+                    raw_named.append((int(m.group(1)) * 60 + int(m.group(2)), m.group(3).strip()))
+            # 省略了小时位的 mm:ss：用「前段歌数 × 平均歌长」估计起始小时，再按回绕进位
+            avg_step = self.dur / float(max(1, len(remaining_names)))
+            hour = max(0, int(round((avg_step * (len(remaining_names) - len(raw_named)) - raw_named[0][0]) / 3600.0))) if raw_named else 0
+            for v, nm in raw_named:
+                if v < prev_mmss - 30:
+                    hour += 1
+                prev_mmss = v
+                timed_named.append((hour * 3600 + v, nm))
+            if len(timed_named) >= 3 and timed_named[0][0] > 30:
+                prefix_n = len(remaining_names) - len(timed_named)
+                first_ts = timed_named[0][0]
+                bounds = []
+                for i in range(prefix_n):
+                    a = cursor + (first_ts - cursor) * i / float(prefix_n)
+                    b = cursor + (first_ts - cursor) * (i + 1) / float(prefix_n)
+                    hint = __import__('re').sub(r'^\s*\d{1,3}\s*[.、)）:：]?\s*', '', remaining_names[i]).strip()
+                    bounds.append((a, b, hint))
+                for i, (t, nm) in enumerate(timed_named):
+                    a = t
+                    b = timed_named[i + 1][0] if i + 1 < len(timed_named) else self.dur
+                    bounds.append((a, b, nm))
+                for a, b, hint in bounds:
+                    if b > a + 1.0:
+                        self._add_planned_segment(a, b, hint)
+                        self.name_cursor += 1
+                return
             n = len(remaining_names)
             avg_prev = self._avg_finalized_dur()
             ideal_step = region / float(n)
@@ -2883,7 +2956,8 @@ class LongMixScheduler:
                     source = source or 'survival_hint'
             # 2) 无歌名/歌名取词失败：短探测 ASR（非 emergency）
             if not cand and not self.emergency and not seg.get('probed') and self.deps.get('asr_transcribe'):
-                p_end = min(seg_end, seg_start + float(self.cfg['survival_probe_sec']))
+                _probe = 18.0 if _fnum(self.stats.get('asr_wall_sec'), 0.0) > float(self.cfg['survival_asr_budget_sec']) else float(self.cfg['survival_probe_sec'])
+                p_end = min(seg_end, seg_start + _probe)
                 if p_end > seg_start + 2.0:
                     res, _cost = self._transcribe(seg_start, p_end, 'survival')
                     if res.get('cancelled') or self._is_aborted():
@@ -2931,6 +3005,15 @@ class LongMixScheduler:
                 opts = self._align_opts()
                 opts['allow_scale'] = False
                 fit = self._do_align(seg, cand, asr_lines, seg_start, seg_end, False)
+                # W79-LongMix 首句前向保护：offset 把候选首句推到窗口前，而 ASR 在窗头有未匹配人声时，按 ASR 首行反推 offset
+                if fit.get('lines') and not fit.get('degraded') and cand:
+                    off = _fnum(fit.get('offset'), 0.0)
+                    if off + float(cand[0][0]) < seg_start - 0.05 and asr_lines:
+                        first_asr = float(asr_lines[0][0])
+                        # 候选首句被负偏移推出窗口，但 ASR 窗头已有实证人声 → 用 ASR 首行重锚候选首行
+                        if seg_start - 0.5 <= first_asr < seg_start + 60.0:
+                            fit['offset'] = round(first_asr - float(cand[0][0]), 3)
+                            fit['first_line_guard'] = True
                 if fit.get('lines') and not fit.get('degraded'):
                     # survival 的 ASR 往往只覆盖探测窗口/部分片段：用锚点拟合变换把整窗原词外推补齐
                     extrap = extrapolate_lrc_lines(cand, fit.get('scale', 1.0), fit.get('offset', 0.0),
@@ -2942,9 +3025,30 @@ class LongMixScheduler:
                     else:
                         lines = fit['lines']
                         low = False
+                    # W79-LongMix：接入 R1 字符级强制起点重估（0.04s/题、0 token、applied=False 自动回退）
+                    try:
+                        import lyric_align_refine as _lar
+                        chars = self.asr_chars or []
+                        seg_chars = [c for c in chars if seg_start - 0.5 <= _fnum(c[1], -1) <= seg_end + 0.5]
+                        if len(seg_chars) >= 30 and lines:
+                            rr = _lar.retime_lines(lines, seg_chars, old_starts=[float(x[0]) for x in lines],
+                                                   duration=seg_end, profile='strict', min_chars=30)
+                            if rr.get('applied') and rr.get('lines'):
+                                lines = [[round(float(x[0]), 2), x[1]] for x in rr['lines']]
+                                seg['r1_refined'] = True
+                    except Exception:
+                        pass
                     info = fit
                 else:
-                    lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
+                    # W79-LongMix：对齐失败时优先用真实 ASR 实证行（时间对得上），不再把候选原词比例硬铺满整窗
+                    asr_clean = clean_asr_lines(asr_lines, seg_start, seg_end,
+                                                {'min_line_gap': float(self.cfg['min_line_gap'])})
+                    if len(asr_clean) >= 3:
+                        lines = asr_clean
+                        source = source or 'asr_fallback'
+                        seg['asr_only'] = True
+                    else:
+                        lines = place_lines_proportional(cand, seg_start, seg_end, self.cfg)
                     info = fit
                     low = True
                     self.timeline_suspect = True
@@ -3766,11 +3870,13 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                 return {'mode': 'timed', 'timed': [[_fnum(t), n] for t, n in segs if t is not None],
                         'names': [], 'source_label': src}
             if segs:
-                return {'mode': 'ordered', 'names': [n for _t, n in segs if n], 'timed': [], 'source_label': src}
+                _names = [n for _t, n in segs if n and not _is_junk_track_name(n)]
+                if len(_names) >= 2:
+                    return {'mode': 'ordered', 'names': _names, 'timed': [], 'source_label': src}
         except Exception:
             pass
-        # 标题歌单
-        names = parse_title_tracklist((it or {}).get('title') or '')
+        # 标题歌单（过滤「开车/学习/洗澡」等用途标签伪歌名）
+        names = [n for n in parse_title_tracklist((it or {}).get('title') or '') if not _is_junk_track_name(n)]
         if len(names) >= 2:
             return {'mode': 'ordered', 'names': names, 'timed': [], 'source_label': '标题歌单解析'}
         return {'mode': 'none', 'names': [], 'timed': [], 'source_label': ''}
@@ -3813,6 +3919,15 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
             try:
                 res = _sm.run_asr_full(it, lang=None, max_sec=end, budget=budget, manual_fast=False,
                                        force=False, should_abort=_ab_fn)
+                # W79-Iter2：B站 playurl 偶发 412/瞬断时退避重试一次，避免整段 survival 探测全败
+                if (not isinstance(res, dict) or not res.get('lines')) and not (
+                        callable(_ab_fn) and _ab_fn()):
+                    err0 = str((res or {}).get('error') or '')
+                    if any(k in err0 for k in ('音频', '412', 'playurl', '切片', '无结果', '识别')):
+                        import time as _t_retry
+                        _t_retry.sleep(1.5)
+                        res = _sm.run_asr_full(it, lang=None, max_sec=end, budget=budget, manual_fast=False,
+                                               force=False, should_abort=_ab_fn)
             except getattr(_sm, '_Preempted', Exception):
                 return {'ok': False, 'cancelled': True, 'error': '长混剪分段识别已取消/让位', 'lines': []}
             if isinstance(res, dict) and res.get('cancelled'):

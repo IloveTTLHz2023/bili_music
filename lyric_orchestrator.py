@@ -2825,8 +2825,28 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
             tried.append({'stage': 'P5_asr_fallback', 'ok': True, 'reason': '使用本曲 ASR 原句 %d 行' % len(lines5)})
             return _finish(p5, 'P5_asr_fallback')
 
-    # 若云端自动开启（默认关闭），允许标记后台云识别提示，但不在这里同步等待 150s
+    # W52：平台原词/缓存重打轴/本地对齐/P5 都没产出可靠歌词 → 「B站云字幕 ↔ 本地全 ASR」自动切换兜底
+    # 先尝试 B站云字幕（在线必剪，不占 GPU，可异步 cloud_pending 由前端自动升级）；失败/不适用时切本地全 ASR。
     cloud_kicked = False
+    try:
+        import lyric_asr_autoswitch as _las_w52
+        if _las_w52.enabled() and not ctx.is_cancelled() and not zero_cache:
+            _sw52 = _las_w52.run_auto_switch(
+                item, key=key, dur=dur, deadline=deadline, ctx=ctx,
+                allow_local_asr=bool(allow_local_asr), asr_block=bool(_w56_asr_block or _w62_over_budget),
+                local_tried=bool(can_asr), inst_like=bool(inst_like), exclude=exclude,
+                asr_timeout=float(asr_timeout), asr_max_dur=float(asr_max_dur),
+                asr_max_sec=int(asr_max_sec or 0), asr_rebuild=bool(asr_rebuild or zero_cache),
+                tried=tried)
+            if isinstance(_sw52, dict) and _sw52.get('res'):
+                return _finish(_sw52['res'], str(_sw52.get('path_id') or 'P6_asr_autoswitch'))
+            if isinstance(_sw52, dict):
+                cloud_kicked = bool(_sw52.get('cloud_pending'))
+    except Exception as _sw52_e:
+        tried.append({'stage': 'P6_asr_autoswitch', 'ok': False,
+                      'reason': '自动切换异常：%s' % str(_sw52_e)[:80]})
+
+    # 若云端自动开启（默认关闭），允许标记后台云识别提示，但不在这里同步等待 150s
     if cloud_asr_fallback and tm.cloud_auto_enabled() and not ctx.is_cancelled():
         try:
             import cloud_asr
