@@ -128,6 +128,10 @@ DEFAULT_CONFIG = {
         'on_align_degraded': True,    # 触发位②：对齐失败/降级回退时尝试
         'min_accepted_lines': 2,      # 护栏 accepted 行数下限（护栏通过门槛）
     },
+    # W91 长串烧歌词取舍模式（可配置回退；也可用环境变量 BM_LONGMIX_LYRIC_MODE 覆盖；改后需 force 重新生成长混剪歌词才生效）：
+    #   'excerpt'（默认）= 人声证据裁剪 sung_excerpt（W85 起 + W87 放宽阈值后的生产行为：只留真唱原词句并逐句锚定，召回/对位最好）；
+    #   'full'           = 旧版（W85 之前）survival_hint 行为：整首原词在段内做 ASR 拟合铺满（行数最多，但部分句为比例定位/含未唱句）。
+    'lyric_mode': '',
 }
 
 _MIX_TITLE_RE = re.compile(
@@ -2493,6 +2497,14 @@ class LongMixScheduler:
         except Exception:
             return None
 
+    def _lyric_mode(self):
+        """W91：长串烧歌词取舍模式。'excerpt'（默认，人声证据裁剪）| 'full'（旧版整首原词按段铺，回退用）。"""
+        try:
+            m = str(self.cfg.get('lyric_mode') or os.environ.get('BM_LONGMIX_LYRIC_MODE') or '').strip().lower()
+        except Exception:
+            m = ''
+        return 'full' if m in ('full', 'legacy', 'hint', 'hint_full', 'pre_w85', 'survival_hint') else 'excerpt'
+
     def _run_sung_excerpt_segment(self, seg):
         """统一的人声证据裁剪入口（survival / sealed 普通段共用）：只保留真唱到的原词行，零硬铺外推。"""
         pool_fn = self.deps.get('excerpt_pool')
@@ -2560,7 +2572,7 @@ class LongMixScheduler:
                 return True
             self._finish_segment(seg, cov_end, low=False, skip_reason='segment_no_vocal')
             return True
-        if sealed and self._run_sung_excerpt_segment(seg):
+        if sealed and self._lyric_mode() != 'full' and self._run_sung_excerpt_segment(seg):
             return True
         # 1) 识曲 + 原词
         llm_lines = None   # W43：LLM 找词成功时的最终对齐行（None 表示未启用/未通过）
@@ -2950,7 +2962,7 @@ class LongMixScheduler:
     def _process_survival_segment(self, seg):
         seg_start = float(seg['start'])
         seg_end = _fnum(seg.get('end'), self.dur)
-        if self.deps.get('excerpt_pool'):
+        if self.deps.get('excerpt_pool') and self._lyric_mode() != 'full':
             if self._run_sung_excerpt_segment(seg):
                 return
             # 间奏/无人声（证据行 <2）或原词候选未过实唱置信核验：本段留空封口，宁缺勿错
@@ -3588,6 +3600,7 @@ class LongMixScheduler:
             out['clip_mashup_stats'] = dict(_clip_res.get('mashup_stats') or {})
         else:
             out['medley_workflow'] = 'full_medley'
+        out['lyric_mode'] = self._lyric_mode()   # W91：当前歌词取舍模式（excerpt 默认 / full = 旧版整首原词按段铺）
         if self.error:
             out['error'] = self.error
         return out

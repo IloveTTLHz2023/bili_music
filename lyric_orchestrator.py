@@ -201,6 +201,11 @@ def _own_name_score(res, item, queries):
         if len(nn) < 2:
             continue
         is_latin = bool(re.fullmatch(r'[a-z0-9]+', nn))
+        _hit_lat = ''
+        try:
+            _hit_lat = lyr._title_latin_name_hit(item, p) if is_latin else ''
+        except Exception:
+            _hit_lat = ''
         for idx, qn in enumerate(refs_n):
             if nn == qn:
                 s = 1.0
@@ -218,6 +223,8 @@ def _own_name_score(res, item, queries):
                         s = max(s, min(0.98, 0.72 + 0.25 * (shorter / float(longer))))
             if is_latin and qn_has_cjk(qn) and len(nn) < len(qn) * 0.6 and nn != qn:
                 s = min(s, 0.22)
+            if _hit_lat and _hit_lat == nn and nn in refs_tok[idx]:
+                s = max(s, 0.90)  # W91：标题整词点名的拉丁歌名（中文句子外壳）按高置信歌名命中计
             v = s * 56.0
             if v > best:
                 best = v
@@ -547,7 +554,12 @@ def _validate_and_rank(res, pid, item, queries, dur, medley=False):
     # 语种检查（中文翻唱词配日语原唱等）
     lang_lbl = lyr._lang_of_lines(lines)
     try:
-        sc_lang = lyr._lang_bonus(item, lines)
+        _named_t = ''
+        try:
+            _named_t = lyr._title_latin_name_hit(item, str(res.get('song_name') or ''))
+        except Exception:
+            _named_t = ''
+        sc_lang = lyr._lang_bonus(item, lines, named_title=bool(_named_t))
     except Exception:
         sc_lang = 0.0
     min_ratio = None
@@ -648,6 +660,11 @@ def _asr_corroboration_ok(res, item, pid='', own_ns=None, min_ratio=0.25, min_av
             return True, ''
         if str(pid or res.get('source') or '') in _ASR_GATE_SKIP_SOURCES:
             return True, ''
+        try:
+            if _lyr_g._title_latin_name_hit(item, str(res.get('song_name') or '')):
+                return True, ''  # W91：标题整词点名该歌名（中文句子外壳），不被本机 ASR 误听写否决
+        except Exception:
+            pass
         lines = res.get('lines') or []
         if len(lines) < 4:
             return True, ''

@@ -949,8 +949,11 @@ def _is_zh_dominant_lines(lines):
     return han >= 12 and kana <= 2 and han >= max(8, lat * 0.6)
 
 
-def _lang_bonus(item, lines, song_lang=''):
-    """返回该歌词语种与曲目偏好语种的加分/扣分（英文版强偏好英文原词，中文歌名保护中文原词）。"""
+def _lang_bonus(item, lines, song_lang='', named_title=False):
+    """返回该歌词语种与曲目偏好语种的加分/扣分（英文版强偏好英文原词，中文歌名保护中文原词）。
+
+    W91：named_title=True 表示标题整词点名了该候选的拉丁歌名（中文句子≠中文歌），中文歌名保护不再按假名词扣分。
+    """
     want = _item_langs(item)
     w = want[0] if want else ''
     if not w:
@@ -965,6 +968,8 @@ def _lang_bonus(item, lines, song_lang=''):
         if got == 'en' or not _is_kana_dominant_lines(lines):
             return 16.0
     if hint == 'zh':
+        if named_title:
+            return 8.0 if got == 'ja' else (12.0 if got == 'zh' else 0.0)
         if _is_kana_dominant_lines(lines):
             return -30.0
         if got == 'zh':
@@ -1585,6 +1590,36 @@ def asr_script_conflict(lines, asr_lines, asr_lang='', item=None, probe=None):
 _tls_dummy = None
 _PROBE_MANUAL_TLS = __import__('threading').local()
 
+_LATIN_TITLE_NAME_STOP = frozenset((
+    'the', 'and', 'for', 'with', 'from', 'this', 'that', 'live', 'ver', 'version', 'cover', 'remix',
+    'feat', 'ft', 'official', 'music', 'video', 'song', 'full', 'short', 'mix', 'mashup', 'medley',
+    'dj', 'ai', 'mv', 'pv', 'tv', 'op', 'ed', 'ost', 'bgm', 'hi', 'res', 'part', 'vol', 'top',
+    'new', 'best', 'pro', 'plus', 'demo', 'edit', 'audio', 'lyric', 'lyrics', 'karaoke', 'inst',
+))
+
+
+def _title_latin_name_hit(item, name):
+    """W91：标题是否以独立拉丁词原样点名了候选歌名（例：「【纯手搓】⚡ !把AIZO放大点声! ⚡」→ AIZO）。
+
+    通用规则：中文句子只是外壳、被点名的拉丁词才是真歌名。只认「整词」命中且非泛用版本/格式词；
+    日文「AのB」结构（A 是修饰/艺人名）不算点名。返回命中的归一化词（小写），否则 ''。
+    """
+    try:
+        nn = re.sub(r'[^a-z0-9]+', '', _norm(name or ''))
+    except Exception:
+        return ''
+    if len(nn) < 3 or not re.fullmatch(r'[a-z0-9]+', nn) or nn in _LATIN_TITLE_NAME_STOP:
+        return ''
+    it = item if isinstance(item, dict) else {}
+    raw_title = ' '.join(str(it.get(k) or '') for k in ('main_title', 'title', 'part'))
+    nt = _norm(raw_title)
+    for m in re.finditer(r'(?<![a-z0-9])' + re.escape(nn) + r'(?![a-z0-9])', nt):
+        if nt[m.end():m.end() + 1] == 'の':
+            continue
+        return nn
+    return ''
+
+
 def _candidate_script_version_block(item, lines, song_name=''):
     """自动候选的语种版本守卫：英文版拒中文填词版；中文歌名（未标日文版）拒日文假名主导词。"""
     if getattr(_PROBE_MANUAL_TLS, 'manual', False):
@@ -1599,6 +1634,16 @@ def _candidate_script_version_block(item, lines, song_name=''):
         if re.search(r'中文版|国语版|中文填词|国语填词', nm) and not re.search(r'英文|english', nm, re.I):
             return '视频为英文版本，候选名称标注中文版'
     if hint == 'zh' and _is_kana_dominant_lines(lines):
+        # W91：中文句子外壳里整词点名了拉丁歌名（如「把AIZO放大点声」），不按「中文曲名」拦日文原词
+        # 调用方可能传纯歌名（song_name）或「歌名 - 歌手」组合（match），两者都认
+        _named_lat = _title_latin_name_hit(item, nm)
+        if not _named_lat:
+            for _nm_seg in re.split(r'\s+[-–—]\s+', nm or ''):
+                if _title_latin_name_hit(item, _nm_seg):
+                    _named_lat = _nm_seg
+                    break
+        if _named_lat:
+            return ''
         return '视频为中文曲名且未标日文版，候选为日文假名主导歌词（防精卫类误配日文）'
     return ''
 

@@ -407,13 +407,14 @@
 
   function defScenePref(){ return { enabled: false, strength: 0.4, userOff: false }; }
   function loadBeat(){
-    var b = { syncScenes: false, home: defScenePref(), fs: defScenePref() };
+    var b = { syncScenes: false, mode: 'tempo', home: defScenePref(), fs: defScenePref() };
     try{
       var raw = localStorage.getItem(LS_BEAT_KEY);
       if (raw){
         var j = JSON.parse(raw);
         if (j && typeof j === 'object'){
           if (j.syncScenes === true) b.syncScenes = true;
+          if (j.mode === 'audio') b.mode = 'audio'; else if (j.mode === 'tempo') b.mode = 'tempo';
           if (j.home && typeof j.home === 'object'){
             b.home.enabled = !!j.home.enabled;
             if (j.home.strength != null) b.home.strength = clamp(j.home.strength, 0, 1, 0.4);
@@ -445,7 +446,7 @@
   function saveBeat(){
     try{
       localStorage.setItem(LS_BEAT_KEY, JSON.stringify({
-        v: 2, syncScenes: !!B.syncScenes,
+        v: 2, syncScenes: !!B.syncScenes, mode: (B.mode === 'audio' ? 'audio' : 'tempo'),
         home: { enabled: !!B.home.enabled, strength: Math.round(B.home.strength * 1000) / 1000, userOff: !!B.home.userOff },
         fs: { enabled: !!B.fs.enabled, strength: Math.round(B.fs.strength * 1000) / 1000, userOff: !!B.fs.userOff }
       }));
@@ -483,7 +484,12 @@
     wideBuf: null, wideIdx: 0, wideN: 0, riseRing: null, riseIdx: 0, riseN: 0,
     period: 0, beatAt: -1e9, bpm: 0, ghostCount: 0, idleWritten: false,
     pulseAt: 0, pulsePeak: 0,
-    glowEl: null, glowOwner: null, lastGlowW: -1
+    glowEl: null, glowOwner: null, lastGlowW: -1,
+    /* ===== W91：每帧开销收敛 + 节拍来源双模式（audio / tempo） ===== */
+    scAt: 0, scVal: null, lastNeedAudio: null, audioChkAt: 0,
+    acfBest: 0, acfCnt: 0,
+    tempoLocked: false, tempoNextSec: -1, tempoPeriod: 0, tSongKey: '', tLastCt: -1, tLastTs: 0,
+    oni: null, oniIdx: 0, oniN: 0, tEstPrev: 0, tEstAgree: 0, tEstAt: 0, tempoEstR: 0
   };
 
   function motionPref(){
@@ -679,7 +685,7 @@
      比「相邻 onset 间隔 EMA」稳：漏拍/双拍不会把周期带偏，网格补拍才能贴住真实拍点。 */
   function b60AcfPeriod(){
     var n = Math.min(RA.riseN, RISE_HIST);
-    if (n < 60) return 0;
+    if (n < 60){ RA.acfBest = 0; return 0; }
     var seg = new Float32Array(n), k, idx = (RA.riseIdx - n + RISE_HIST * 2) % RISE_HIST;
     var mean = 0;
     for (k = 0; k < n; k++){ seg[k] = RA.riseRing[(idx + k) % RISE_HIST]; mean += seg[k]; }
@@ -695,6 +701,7 @@
       vals[lag] = v;
       if (v > bestV){ bestV = v; bestLag = lag; }
     }
+    RA.acfBest = bestV || 0;
     if (bestV < 0.18 || !bestLag) return 0;
     var va = vals[bestLag - 1] !== undefined ? vals[bestLag - 1] : bestV;
     var vc = vals[bestLag + 1] !== undefined ? vals[bestLag + 1] : bestV;
@@ -710,6 +717,58 @@
       RA.bpm = Math.round(60000 / RA.period);
     }
     return RA.period;
+  }
+  /* ===== W91：节拍来源双模式 =====
+     audio：实时跟低音/全频谱（W89 宽带 rise + 自相关网格补拍，每 50ms 读一次 analyser）
+     tempo：先用同一套检测学 3~8s 识别本曲 BPM/相位（识别期同时按 onset 出拍，不空窗），锁定后按
+            「歌曲播放时间」固定周期出拍——锁定期完全不读 analyser（零 FFT 读取），每曲只识别一次；
+            换曲 / 拖动进度 / 暂停恢复跳变会自动重新识别。 */
+  function tempoMode(){ return B.mode === 'audio' ? 'audio' : 'tempo'; }
+  function tempoResetLearn(){
+    RA.riseN = 0; RA.riseIdx = 0; RA.wideN = 0; RA.wideIdx = 0; RA.acfCnt = 0; RA.acfBest = 0; RA.lastOnsetW = -1e9;
+    RA.period = 0; RA.beatAt = -1e9; RA.bpm = 0; RA.ghostCount = 0;
+    RA.oniN = 0; RA.oniIdx = 0; RA.tEstPrev = 0; RA.tEstAgree = 0; RA.tEstAt = 0; RA.tempoEstR = 0;
+  }
+  function tempoUnlock(){
+    RA.tempoLocked = false; RA.tempoNextSec = -1; RA.ghostCount = 0;
+  }
+  /* W91 tempo 周期估计：用已检出的 onset 时刻间隔（IOI）中位数，并把「半拍/双拍/漏拍」折叠回 70~180BPM。
+     比整段 rise 自相关更抗 3/2 附点或小节重音（实测 ACF 曾把 115BPM 曲估成 76BPM）。 */
+  function tempoEstimate(){
+    /* 相位相干：对候选周期 p（0.28~0.92s）求 onset 时刻（秒）的圆周相位矢量长度 R；
+       节拍越准 onsets 越集中到同一相位 → R 越大。半拍/双拍通过 70~180BPM 折叠归一。
+       24 个 onset 只需 ~160×24 次三角，约每 0.35s 调一次，开销可忽略。 */
+    var n = Math.min(RA.oniN || 0, 24);
+    if (n < 8) return 0;
+    var arr = [], i, idx0 = (RA.oniIdx - n + 24 * 8) % 24;
+    for (i = 0; i < n; i++) arr.push(RA.oni[(idx0 + i) % 24] / 1000);
+    if (arr[n - 1] - arr[0] < 4) return 0;
+    var bestP = 0, bestR = 0, p, TWO_PI = Math.PI * 2;
+    for (p = 0.28; p <= 0.9201; p += 0.004){
+      var cx = 0, sy = 0;
+      for (i = 0; i < n; i++){
+        var a = ((arr[i] % p) / p) * TWO_PI;
+        cx += Math.cos(a); sy += Math.sin(a);
+      }
+      var R = Math.sqrt(cx * cx + sy * sy) / n;
+      if (R > bestR){ bestR = R; bestP = p; }
+    }
+    RA.tempoEstR = bestR;
+    if (!bestP || bestR < 0.42) return 0;
+    var bpm = 60 / bestP;
+    while (bpm < 70) bpm *= 2;
+    while (bpm > 180) bpm /= 2;
+    return 60000 / bpm;
+  }
+
+  function tempoSongInfo(){
+    try{
+      var a = document.getElementById('audio');
+      if (!a) return null;
+      var ct = Number(a.currentTime);
+      if (!isFinite(ct)) return null;
+      return { ct: ct, key: String(a.currentSrc || a.src || '') };
+    }catch(e){ return null; }
   }
   /* W89：周期改由 b60UpdatePeriod（rise 自相关）维护；保留函数名供旧调用兼容，不再用相邻间隔 EMA 覆盖周期 */
   function b60BeatOnset(nowMs){
@@ -833,6 +892,15 @@
     }catch(e){}
     return out;
   }
+  /* W91：场景目标缓存 120ms——把每帧 1~2 次 sceneTargets（getElementById + isVisibleEl）降为 ~8 次/秒；
+     全屏/K歌/首页切换过渡动画 ~200ms，120ms 足够跟手；resetVisual 会清缓存。 */
+  function sceneTargetsCached(){
+    var nw = (window.performance && performance.now) ? performance.now() : Date.now();
+    if (RA.scVal && RA.scAt && (nw - RA.scAt) < 120) return RA.scVal;
+    RA.scVal = sceneTargets();
+    RA.scAt = nw;
+    return RA.scVal;
+  }
 
   /* 选择写独立 CSS scale 属性的元素：优先封面盒自身（独立 scale 与自转 transform 并行合成，不盖黑胶/CD 自转） */
   function pickScaleEl(wrap){
@@ -919,6 +987,7 @@
     RA.env = 0; RA.pulse = 0; RA.pulseAt = 0; RA.pulsePeak = 0; RA.idleWritten = false;
     // 重置/关闭时清空缓存，确保下次启用、手动切 class（m-plain/m-vinyl/m-cd）或测试 step 立即读取最新可见性与动效开关
     RA.visMap = null; RA.moCacheAt = 0; RA.smpAt = 0;
+    RA.scAt = 0; RA.scVal = null;
   }
 
   /* 生成只让 scale / translate / filter 零时长即时跟随包络、同时保留封面 opacity / transform / border-radius 等位移显隐过渡的 transition 串。
@@ -951,7 +1020,7 @@
      不再每帧写 filter / box-shadow / transition；所有幅度都来自同一个包络 RA.env，
      避免与 A4 抖动、hover 缩放等其它写入者各自直写、互相打架。 */
   function writeEnvelopeVisual(scaleInc, dx, dy, glow, scOpt){
-    var sc = scOpt || sceneTargets();
+    var sc = scOpt || sceneTargetsCached();
     if (!sc.wrap){ resetVisual(); return; }
     var el = sc.scaleEl || sc.wrap;
     /* 切换目标元素时先清理旧元素残留 */
@@ -1044,15 +1113,34 @@
     RA.lastTs = ts;
     RA.frame++; DBG.frames++;
 
-    var sc0 = sceneTargets();
+    var sc0 = sceneTargetsCached();
     var sk = sc0.key || 'home';
     var decOn = effectiveEnabledFor(sk);
+    var mode = tempoMode();
+    var song = (mode === 'tempo') ? tempoSongInfo() : null;
+    /* W91 tempo：换曲 / 拖动进度 / 暂停恢复跳变 → 重新识别本曲 BPM 与相位 */
+    if (song){
+      if (RA.tSongKey && song.key && song.key !== RA.tSongKey){ tempoResetLearn(); tempoUnlock(); }
+      if (song.key) RA.tSongKey = song.key;
+      if (RA.tLastTs > 0){
+        var dtsT = ts - RA.tLastTs, dctT = song.ct - RA.tLastCt;
+        if (dtsT > 0 && dtsT < 2500 && Math.abs(dctT - dtsT / 1000) > 0.35){ tempoResetLearn(); tempoUnlock(); }
+      }
+      RA.tLastCt = song.ct; RA.tLastTs = ts;
+      if (RA.tempoLocked && RA.tempoNextSec > 0 && ((song.ct - RA.tempoNextSec) > 1.5 || (song.ct - RA.tempoNextSec) < -3.5)){ tempoResetLearn(); tempoUnlock(); }
+    }
+    var tempoLocked = (mode === 'tempo' && RA.tempoLocked && !!song);
     try{
-      /* 只要节拍开着就需要共享分析器：旧实现仅 K 歌场景置位 __bmBeatNeedAudio，
-         首页经常根本没有 analyser，只能吃 fxBins 的旧快照 -> 节拍天生「跟不上」。 */
-      var _need = (decOn && !document.hidden);
-      window.__bmBeatNeedAudio = !!_need;
-      if (_need && window.__bmLyrBridge && typeof window.__bmLyrBridge.ensureFxAudioExt === 'function') window.__bmLyrBridge.ensureFxAudioExt();
+      /* 需要共享分析器时才置位：tempo 锁定后不再读 analyser（省掉每 50ms 一次频谱读取） */
+      var _need = (decOn && !document.hidden && !tempoLocked);
+      if (RA.lastNeedAudio !== _need){ RA.lastNeedAudio = _need; window.__bmBeatNeedAudio = !!_need; }
+      if (_need){
+        var _lb = window.__bmLyrBridge;
+        if (!(_lb && _lb.fxAnalyserRef) || (ts - (RA.audioChkAt || 0)) > 1000){
+          RA.audioChkAt = ts;
+          if (_lb && typeof _lb.ensureFxAudioExt === 'function') _lb.ensureFxAudioExt();
+        }
+      }
     }catch(eK){}
     var mo = motionAllowed();
     var playing = isPlaying();
@@ -1061,7 +1149,8 @@
 
     if (!decOn || !mo || !playing || hidden){
       DBG.reason = !decOn ? 'off' : (!mo ? 'motion-off' : (!playing ? 'paused' : 'hidden'));
-      RA.period = 0; RA.bpm = 0; RA.beatAt = -1e9; RA.ghostCount = 0;
+      /* tempo 模式暂停/隐藏时保留已识别的 BPM 与相位锚点（同一首歌恢复后接着打拍）；关开关或非 tempo 照旧清零 */
+      if (!(mode === 'tempo' && RA.tempoLocked && decOn && playing)){ RA.period = 0; RA.bpm = 0; RA.beatAt = -1e9; RA.ghostCount = 0; }
       RA.pulseAt = 0; RA.pulsePeak = 0; RA.env = 0; RA.pulse = 0;
       DBG.pulse = 0; DBG.env = 0;
       if (RA.activeVisual) resetVisual();
@@ -1069,9 +1158,23 @@
     }
 
     RA.frameTs = ts;
-    /* ---- 1) 20Hz 采样：不再逐帧读 analyser，也不再逐帧算谱通量 ---- */
+    /* ---- 1) 采样 / 出拍 ---- */
     var smp = null;
-    if (frameData && (typeof frameData.low === 'number' || typeof frameData.bass === 'number')){
+    if (tempoLocked){
+      /* tempo 锁定：按歌曲播放时间固定周期出拍，不读 analyser */
+      var stepT = (RA.tempoPeriod > 0 ? RA.tempoPeriod : RA.period) / 1000;
+      if (!(stepT > 0.09)) stepT = 0.5;
+      if (RA.tempoNextSec <= 0) RA.tempoNextSec = song.ct + stepT;
+      var peakT = b60PeakFor(clamp(RA.loudRel || 0.55, 0.30, 1));
+      var guardT = 0;
+      while (song.ct >= RA.tempoNextSec && guardT < 2){
+        RA.beatAt = ts;
+        startPulse(ts, peakT);
+        RA.tempoNextSec += stepT;
+        guardT++;
+      }
+      if (RA.tempoNextSec < song.ct - stepT * 2) RA.tempoNextSec = song.ct + stepT;
+    } else if (frameData && (typeof frameData.low === 'number' || typeof frameData.bass === 'number')){
       var fLow = clamp(frameData.low != null ? frameData.low : frameData.bass, 0, 1, 0);
       smp = {
         low: fLow,
@@ -1093,32 +1196,52 @@
     var gain = ampMultiplier(curStrength);
     RA.lastGain = gain;
 
-    /* ---- 2) 拍点：命中即脉冲；漏检时按「自相关周期」对齐网格补拍（W89，替换旧的间隔 EMA + 自由相位补拍） ---- */
-    var tooQuiet = relLoud < 0.12;          /* 本曲最安静的一档：只有极弱包络，不乱抖 */
-    if (smp && smp.onset > 0 && !tooQuiet){
-      /* 同相位吸附：离已学周期网格 <0.35 拍则对齐网格，否则以本拍为新相位 */
-      if (RA.period > 0 && RA.beatAt > -1e8){
-        var kk = Math.round((ts - RA.beatAt) / RA.period);
-        var adj = RA.beatAt + kk * RA.period;
-        RA.beatAt = (Math.abs(ts - adj) > RA.period * 0.35) ? ts : adj;
-      } else {
-        RA.beatAt = ts;
-      }
-      RA.ghostCount = 0;
-      RA.bpm = RA.period > 0 ? Math.round(60000 / RA.period) : 0;
-      startPulse(ts, b60PeakFor(relLoud));
-    } else if (RA.period > 0 && RA.beatAt > -1e8 && !tooQuiet){
-      if (ts >= RA.beatAt + RA.period * 0.92){
-        if (RA.ghostCount < 2 && ts <= RA.beatAt + RA.period * 1.6){
-          RA.ghostCount++;
-          RA.beatAt = RA.beatAt + RA.period;              /* 网格相位推进，不跟漏检的 ts 漂 */
-          startPulse(RA.beatAt, b60PeakFor(relLoud) * 0.45);
+    /* ---- 2) 拍点（audio 模式 / tempo 识别期）：命中即脉冲；漏检按自相关周期网格补拍 ---- */
+    if (!tempoLocked){
+      var tooQuiet = relLoud < 0.12;          /* 本曲最安静的一档：只有极弱包络，不乱抖 */
+      if (smp && smp.onset > 0 && !tooQuiet){
+        /* 同相位吸附：离已学周期网格 <0.35 拍则对齐网格，否则以本拍为新相位 */
+        if (RA.period > 0 && RA.beatAt > -1e8){
+          var kk = Math.round((ts - RA.beatAt) / RA.period);
+          var adj = RA.beatAt + kk * RA.period;
+          RA.beatAt = (Math.abs(ts - adj) > RA.period * 0.35) ? ts : adj;
         } else {
-          RA.period = 0; RA.bpm = 0;                     /* 连续丢拍：停下重新学习 */
+          RA.beatAt = ts;
         }
+        RA.ghostCount = 0;
+        RA.bpm = RA.period > 0 ? Math.round(60000 / RA.period) : 0;
+        if (!RA.oni) RA.oni = new Float32Array(24);
+        RA.oni[RA.oniIdx % 24] = ts; RA.oniIdx = (RA.oniIdx + 1) % 24; if (RA.oniN < 24) RA.oniN++;
+        startPulse(ts, b60PeakFor(relLoud));
+      } else if (RA.period > 0 && RA.beatAt > -1e8 && !tooQuiet){
+        if (ts >= RA.beatAt + RA.period * 0.92){
+          if (RA.ghostCount < 2 && ts <= RA.beatAt + RA.period * 1.6){
+            RA.ghostCount++;
+            RA.beatAt = RA.beatAt + RA.period;              /* 网格相位推进，不跟漏检的 ts 漂 */
+            startPulse(RA.beatAt, b60PeakFor(relLoud) * 0.45);
+          } else {
+            RA.period = 0; RA.bpm = 0;                     /* 连续丢拍：停下重新学习 */
+          }
+        }
+      } else if (RA.period === 0 && (ts - RA.beatAt) > 2500){
+        RA.beatAt = -1e9;
       }
-    } else if (RA.period === 0 && (ts - RA.beatAt) > 2500){
-      RA.beatAt = -1e9;
+      /* tempo 模式：相位相干估计（每 0.35s 一次）连续 2 次一致（±6%）即锁定固定节拍；相位锚定到最近一次 onset */
+      if (mode === 'tempo' && !RA.tempoLocked && song && RA.beatAt > -1e8 && (!RA.tEstAt || (ts - RA.tEstAt) >= 350)){
+        RA.tEstAt = ts;
+        var estP = tempoEstimate();
+        if (estP > 0){
+          if (RA.tEstPrev > 0 && Math.abs(estP - RA.tEstPrev) <= RA.tEstPrev * 0.06) RA.tEstAgree++; else RA.tEstAgree = 0;
+          RA.tEstPrev = estP;
+          if (RA.tEstAgree >= 1){
+            RA.tempoLocked = true; RA.tempoPeriod = estP; RA.period = estP; RA.bpm = Math.round(60000 / estP);
+            RA.ghostCount = 0;
+            var aheadT = (ts - RA.beatAt) / 1000;
+            if (!(aheadT >= 0) || aheadT > 2 * estP / 1000) aheadT = 0;
+            RA.tempoNextSec = song.ct - aheadT + estP / 1000;
+          }
+        } else { RA.tEstAgree = 0; RA.tEstPrev = 0; }
+      }
     }
 
     /* ---- 3) 固定包络：快起 + 缓落，收敛回基线；无符号翻转、无逐帧随机 ---- */
@@ -1205,7 +1328,7 @@
       /* Phase1：K 歌盖住首页时不再一律停摆——sceneTargets 返回 'ktv'（可见的 #ukCoverBox > .uk-disc）时
          按其节拍开关（scenePrefsFor('ktv')→fs）决定 rAF；被遮挡的首页封面仍绝不进入目标，
          目标不可见或开关关闭时返回 false，由内核 50ms 兜底衰减还原。 */
-      var sc = sceneTargets();
+      var sc = sceneTargetsCached();
       if (!sc.wrap) return false;
       return !!effectiveEnabledFor(sc.key || 'home');
     }catch(e){ return false; }
@@ -1214,7 +1337,9 @@
     if (RA.rafId) return;
     if (window.__bmAnim && window.__bmAnim.register){
       RA.rafId = 1;
-      window.__bmAnim.register('w21Beat', beatRafTick, { priority: 70, ms: 0, when: function(){ return beatRafShouldRun(); } });
+      /* W91：复用 __bmAnim 的唯一主 rAF（不新建 rAF / 定时器）；hz:60 把引擎帧率封顶 60fps（120Hz 屏隔帧跑），
+         不挂 when（tick 自判后返回 false 自动停表，省掉每帧一次重复的 shouldRun 求值） */
+      window.__bmAnim.register('w21Beat', beatRafTick, { priority: 70, hz: 60 });
       return;
     }
     if (typeof window.requestAnimationFrame !== 'function') return;
@@ -1223,7 +1348,7 @@
   function beatRafTick(){
     RA.rafId = 0;
     if (!beatRafShouldRun()){
-      /* 关闭/暂停/关开关：立即停表，由内核 50ms 回调（beatRenderer）兜底衰减与还原 */
+      /* 关闭/暂停/关开关：立即停表，由内核回调（beatRenderer）兜底衰减与还原 */
       RA.rafLastAt = 0;
       return false;
     }
@@ -1231,23 +1356,22 @@
     RA.rafLastAt = now;
     RA.rafFrames = (RA.rafFrames || 0) + 1;
     try{ onFrame(now + beatLatencyMs(), null); }catch(e){ logErr(e); }
-    if (beatRafShouldRun()){
-      if (window.__bmAnim && window.__bmAnim.isRegistered && window.__bmAnim.isRegistered('w21Beat')){ RA.rafId = 1; return true; }
-      beatRafSchedule();
-      return true;
-    }
+    if (window.__bmAnim && window.__bmAnim.isRegistered && window.__bmAnim.isRegistered('w21Beat')){ RA.rafId = 1; return true; }
+    if (beatRafShouldRun()){ beatRafSchedule(); return true; }
     return false;
   }
   /* W89 修复：attachFrameDriver 里 registerRenderer('bmCoverFxW21Beat', beatRenderer) 引用了本文件从未定义的
      beatRenderer → ReferenceError 被 try/catch 吞掉，主渲染帧兜底从未挂上；同时 beatRafSchedule() 全文件没有调用点，
      导致真实播放里引擎 frames 恒为 0（面板开了动次打次也没反应）。这里补上 beatRenderer：先唤醒 __bmAnim rAF 路径，
-     未唤醒成功时以 ≥40ms 节流走 onFrame 兜底（与 onFrame 内部 SMP_MS=50ms 采样同频，不新增定时器/rAF）。 */
+     未唤醒成功时以 ≥40ms 节流走 onFrame 兜底（与 onFrame 内部 SMP_MS=50ms 采样同频，不新增定时器/rAF）。
+     W91：__bmAnim 的 w21Beat 已注册时直接让位（避免主帧每帧再做一次 shouldRun / 双驱动检查）。 */
   function beatRenderer(){
-    try{ beatRafSchedule(); }catch(e){}
     try{
+      var A = window.__bmAnim;
+      if (A && typeof A.isRegistered === 'function' && A.isRegistered('w21Beat')) return;
+      beatRafSchedule();
       if (!beatRafShouldRun()) return;
       var now = beatRafNow();
-      if (RA.rafLastAt && (now - RA.rafLastAt) < 40) return;      /* rAF 路径刚跑过：让位，避免双驱动 */
       if (RA.fbLastAt && (now - RA.fbLastAt) < 40) return;
       RA.fbLastAt = now;
       onFrame(now + beatLatencyMs(), null);
@@ -1291,7 +1415,7 @@
       frames: DBG.frames, onsets: DBG.onsets, shakeOn: RA.activeVisual, ringPulse: false,
       driver: (RA.rafId || (RA.rafLastAt && beatRafNow() - RA.rafLastAt < 40)) ? 'rAF-self' : (RA.frameCbAttached ? 'bmLyricCore-mainframe' : 'external-onFrame'),
       scene: { key: sc.key, home: sc.home, fs: sc.fs, wrap: sc.wrap ? (sc.wrap.id || 'wrap') : '' },
-      syncScenes: B.syncScenes, homePref: B.home, fsPref: B.fs,
+      syncScenes: B.syncScenes, homePref: B.home, fsPref: B.fs, beatMode: tempoMode(), tempoLocked: !!RA.tempoLocked, tempoBpm: (RA.tempoLocked && RA.tempoPeriod > 0) ? Math.round(60000 / RA.tempoPeriod) : 0, tempoEstR: round4(RA.tempoEstR || 0), acfBest: round4(RA.acfBest),
       vars: readVars(), fix: { ok: true }
     };
   }
@@ -1307,6 +1431,11 @@
     var isAuto = !!patch._auto || !!patch.autoManaged;
     if (isAuto){ setAutoInternal(patch); return getPublic(); }
     if ('syncScenes' in patch) B.syncScenes = !!patch.syncScenes;
+    if ('mode' in patch || 'beatMode' in patch){
+      var mm = ('mode' in patch) ? patch.mode : patch.beatMode;
+      var nm = (mm === 'audio') ? 'audio' : 'tempo';
+      if (nm !== (B.mode === 'audio' ? 'audio' : 'tempo')){ B.mode = nm; tempoResetLearn(); tempoUnlock(); RA.lastNeedAudio = null; }
+    }
     var sk = patch.scene === 'home' ? 'home' : (patch.scene === 'fs' ? 'fs' : (B.syncScenes ? 'fs' : null));
     var targets = B.syncScenes ? ['home', 'fs'] : (sk ? [sk] : ['fs']);   /* 共享模式两边同步写相同值；独立模式只写指定空间（未指定 scene 旧调用写 fs） */
     for (var i = 0; i < targets.length; i++){
@@ -1349,7 +1478,7 @@
     return {
       enabled: effectiveEnabledFor(sk), manualEnabled: !!p.enabled, strength: Math.round(effS * 1000) / 1000, amp: ampMultiplier(effS),
       userOff: !!p.userOff, autoOn: !!autoBeat.on, scene: sk,
-      mode: p.enabled ? 'on' : (p.userOff ? 'off' : 'auto'),
+      mode: p.enabled ? 'on' : (p.userOff ? 'off' : 'auto'), beatMode: tempoMode(), tempoLocked: !!RA.tempoLocked,
       shake: { mode: effectiveEnabledFor(sk) ? 'on' : 'off', strength: ampMultiplier(effS) },
       syncScenes: B.syncScenes, fix: getLegacyCfg().fix, fx: { pulse: false, pulseAmt: 0 }, v: 1
     };
@@ -1389,48 +1518,19 @@
     return null;
   }
 
-  function installBeatEvents(){
-    try{
-      window.addEventListener('storage', function(ev){
-        try{
-          if (ev && ev.key === LS_BEAT_KEY && ev.newValue){
-            B = loadBeat();
-            if (!effectiveEnabledFor(sceneTargets().key)) resetVisual();
-          }
-          if (ev && ev.key === 'bm_motion_theme_v1' && !motionAllowed()){ resetVisual(); }
-        }catch(e){}
-      });
-      var mo = new MutationObserver(function(){
-        if (!motionAllowed()){ RA.env = 0; RA.vel = 0; resetVisual(); }
-      });
-      if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    }catch(e){ logErr(e); }
-  }
-
-  function init(){
-    try{ if (!localStorage.getItem(LS_BEAT_KEY)) saveBeat(); }catch(e){}
-    cleanupLegacyOverlayState();
-    resetVisual();
-    try{
-      if (!document.querySelector('meta[name="referrer"]')){
-        var m = document.createElement('meta'); m.name = 'referrer'; m.content = 'no-referrer';
-        (document.head || document.documentElement).insertBefore(m, (document.head || document.documentElement).firstChild);
-      }
-    }catch(e){ logErr(e); }
-    try{ scanImgs(document); installDomObservers(); }catch(e){}
-    installBeatEvents();
-    attachFrameDriver();
-    if (!RA.frameCbAttached){
-      var tries = 0;
-      var tmr = setInterval(function(){
-        tries++;
-        if (attachFrameDriver() || tries >= 30){ clearInterval(tmr); }
-      }, 200);
-    }
-    try{ setTimeout(function(){ try{ scanImgs(document); applyWatchdog(); }catch(e){} }, 1200); }catch(e){}
-  }
-
   var driverRetryTimer = 0;
+  /* W91：把「节拍来源」登记进 __bmParams（适配器参数：读写都经 W21 自身存储/状态） */
+  function registerBeatParams(){
+    try{
+      var P = window.__bmParams;
+      if (!P || typeof P.register !== 'function' || typeof P.has !== 'function' || P.has('beatMode')) return;
+      P.register({
+        id: 'beatMode', adapter: true, type: 'str', values: ['audio', 'tempo'], def: 'tempo', scope: 'global', label: '动次打次节拍来源',
+        get: function(){ return tempoMode(); },
+        set: function(v){ setPublic({ mode: v === 'audio' ? 'audio' : 'tempo' }); return true; }
+      });
+    }catch(e){}
+  }
   function installBeatEvents(){
     try{
       var kick = function(){ try{ beatRafSchedule(); }catch(e){} };
@@ -1472,6 +1572,7 @@
     scanImgs(document);
     installDomObservers();
     installBeatEvents();
+    registerBeatParams();
     attachFrameDriver();
     try{ beatRafSchedule(); }catch(e){}   /* W89：注册 __bmAnim rAF 路径（when 门控） */
     if (!RA.frameCbAttached && !driverRetryTimer){
@@ -1498,6 +1599,8 @@
     get: getPublic,
     set: setPublic,
     setAuto: setAuto,
+    getMode: tempoMode,
+    setMode: function(m){ setPublic({ mode: m === 'audio' ? 'audio' : 'tempo' }); return tempoMode(); },
     ringBeat: ringBeat,
     onFrame: onFrame,
     isEnabled: function(){ return effectiveEnabledFor(sceneTargets().key || 'home'); },
@@ -1530,6 +1633,9 @@
         RA.wideBuf = null; RA.wideIdx = 0; RA.wideN = 0; RA.riseRing = null; RA.riseIdx = 0; RA.riseN = 0;
         RA.period = 0; RA.beatAt = -1e9; RA.bpm = 0; RA.ghostCount = 0;
         RA.pulseAt = 0; RA.pulsePeak = 0; RA.idleWritten = false;
+        RA.acfBest = 0; RA.acfCnt = 0; RA.tempoLocked = false; RA.tempoNextSec = -1; RA.tempoPeriod = 0;
+        RA.tSongKey = ''; RA.tLastCt = -1; RA.tLastTs = 0; RA.scAt = 0; RA.scVal = null; RA.lastNeedAudio = null; RA.audioChkAt = 0;
+        RA.oniN = 0; RA.oniIdx = 0; RA.tEstPrev = 0; RA.tEstAgree = 0; RA.tEstAt = 0; RA.tempoEstR = 0;
         resetVisual();
       },
       step: function(ts, kickVal){ if (kickVal != null) T.energy = { bass: Number(kickVal) || 0, energy: Number(kickVal) || 0 }; onFrame(ts, kickVal != null ? { bass: Number(kickVal) || 0, energy: Number(kickVal) || 0, fresh: true } : null); return state(); },

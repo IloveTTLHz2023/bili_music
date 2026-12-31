@@ -357,7 +357,7 @@
     v.coverOn = l.coverOn !== false;
     v.coverStyle = l.coverStyle === 'vinyl' || l.coverStyle === 'cd' ? l.coverStyle : 'plain';
     /* 动次打次（按场景：home / fs） */
-    v.beatOn = false; v.beatStrength = 40; v.beatSync = false;
+    v.beatOn = false; v.beatStrength = 40; v.beatSync = false; v.beatMode = 'tempo';
     try{
       if (m.w21){
         var p = m.w21.getScenePrefs(sceneKey(S.scope)) || {};
@@ -368,6 +368,7 @@
         var st = p.strength != null ? p.strength : (p.effStrength != null ? p.effStrength : 0.4);
         v.beatStrength = Math.round(clampNum(st != null ? st : 0.4, 0, 1) * 100);
         v.beatSync = syncNow;
+        v.beatMode = (typeof m.w21.getMode === 'function' ? m.w21.getMode() : 'tempo');
       }
     }catch(e){}
     /* 自动挡（K歌） */
@@ -493,6 +494,15 @@
     return true;
   }
   function applyCtl(name, val, final){
+    /* 节拍来源（W91）：__bmParams 的 beatMode 适配器参数 */
+    if (name === 'beatMode'){
+      var Pm = window.__bmParams;
+      if (Pm && typeof Pm.has === 'function' && Pm.has('beatMode') && typeof Pm.set === 'function'){
+        var okm = false;
+        try{ okm = Pm.set('beatMode', val) !== false; }catch(e){ okm = false; }
+        if (okm) return;
+      }
+    }
     /* 已登记的场景参数统一经 __bmParams.set 写入（校验/钳制/范围拒绝都在注册表）；未登记或注册表缺失时走本地分支 */
     if (AP_FIELDS.hasOwnProperty(name)){
       var P = window.__bmParams;
@@ -632,6 +642,10 @@
         }
         case 'beatSync': {
           if (m.w21 && m.w21.setSyncScenes) m.w21.setSyncScenes(!!val);
+          break;
+        }
+        case 'beatMode': {
+          if (m.w21 && typeof m.w21.setMode === 'function') m.w21.setMode(val === 'audio' ? 'audio' : 'tempo');
           break;
         }
         /* ===== L4 封面 ===== */
@@ -867,8 +881,9 @@
       +       '<div class="w73-sec-b">'
       +         rowSw('beatOn', '启用动次打次')
       +         rowRange('beatStrength', '强度', 0, 100, 1, '%', 'w73CtlBeatStrength')
+      +         '<div class="w73-row"><label class="w73-row-l" for="w73CtlBeatMode">节拍来源</label><select class="w73-sel" id="w73CtlBeatMode" data-w73-ctl="beatMode" aria-label="节拍来源"><option value="tempo">跟歌曲节拍（识别一次 BPM，最省电）</option><option value="audio">跟低音 / 全频谱响度（实时检测）</option></select></div>'
       +         rowSw('beatSync', '首页与K歌共用一套参数', '共享')
-      +         '<div class="w73-note">开启「启用动次打次」＝封面（纯封面 / 黑胶唱片 / CD 镜面都生效）随鼓点拍点胀缩 + 拍桌式震颤；同时环绕会与封面共用同一拍点包络（更齐）。强度控制振幅（0% 最轻，100% 最强）。读写 <code>__bmCoverFxW21.getScenePrefs(\'home\'|\'fs\')</code> / <code>setScenePrefs</code>；默认两场景各自独立。</div>'
+      +         '<div class="w73-note">开启「启用动次打次」＝封面（纯封面 / 黑胶唱片 / CD 镜面都生效）随拍点胀缩 + 拍桌式震颤；同时环绕会与封面共用同一拍点包络（更齐）。「节拍来源」：跟歌曲节拍＝先识别本曲 BPM/相位，再按固定节拍出拍（识别后不再读频谱，最省电、更稳）；跟低音/全频谱＝实时检测每个鼓点。强度控制振幅（0% 最轻，100% 最强）。读写 <code>__bmCoverFxW21.getScenePrefs(\'home\'|\'fs\')</code> / <code>setScenePrefs</code>；默认两场景各自独立。</div>'
       +       '</div>'
       +     '</div>'
       /* ---- L4 封面 ---- */
@@ -1233,7 +1248,7 @@
       setCtl('mvMode', V.mvMode);
       setCtl('bgFxOn', V.bgFxOn); setCtl('bgFxStyle', V.bgFxStyle); setCtl('bgFxAlpha', V.bgFxAlpha); setCtl('bgBlend', V.bgBlend);
       setCtl('ringOn', V.ringOn); setCtl('ringStyle', V.ringStyle); setCtl('ringLen', V.ringLen);
-      setCtl('beatOn', V.beatOn); setCtl('beatStrength', V.beatStrength); setCtl('beatSync', V.beatSync);
+      setCtl('beatOn', V.beatOn); setCtl('beatStrength', V.beatStrength); setCtl('beatSync', V.beatSync); setCtl('beatMode', V.beatMode);
       setCtl('coverOn', V.coverOn); setCtl('coverStyle', V.coverStyle);
 
       /* 自动挡 */

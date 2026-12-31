@@ -4,6 +4,22 @@
 
 ## Unreleased
 
+### 2026-12-31 W91：动次打次卡顿修复 + 「跟歌曲节拍 / 跟低音」双模式；歌词线 AIZO 选源修复 + 38 首串烧 `lyric_mode` 回退开关
+- **动次打次性能修复（`static/player/bmCoverFxW21Js.js`，备份 `*.bak_before_w91_perf_20261231`）**
+  - 删除被覆盖的历史重复 `installBeatEvents`/`init` 死代码块（约 1.4KB 每次加载白跑的重复监听器注册）。
+  - `onFrame` 重写降载：`sceneTargets()` DOM 查询改为 0.5s 缓存（`sceneTargetsCached`），静置路径（`env≈0`）只写必要样式；开关/切歌/暂停时立即停 rAF。
+  - 静音实测（`diag_perf`）：三阶段（关 / 开+播放 / 开+面板）全部 **0 长任务**，帧间隔 p95 ≤ 29.5ms、fps 105~138；`w21Beat` 帧回调被 SMP 节流到 ~30 次/秒，关闭时基本不跑（30s 仅 2 次）。之前测试时让扬声器出声的 55Hz 探针已全部改为 0 增益静音输出（`w88_fx/*.py`，不会真正发声）。
+- **「节拍来源」双模式（用户可选，W73 外观面板新增下拉）**
+  - `tempo`（默认，跟歌曲节拍）：先用宽带 onset 的**相位相干估计**（0.28~0.92s 周期扫描，R≥0.42 且连续 2 次一致才锁定）识别本曲 BPM/相位，之后**不再读频谱**（`__bmBeatNeedAudio=false`），只按 `audio.currentTime` 固定网格出拍——最省电、节奏规整。锁定失败自动退回实时检测。
+  - `audio`（跟低音 / 全频谱响度）：每帧实时检测鼓点（W90 宽带谱通量 + median/MAD 阈值 + 170ms 不应期）。
+  - 模式经 `__bmCoverFxW21.setMode/getMode`、`__bmParams` 适配器参数 `beatMode`、W73 面板下拉三处互通；存储进 `bm_w73_beat_v2.mode`。
+  - 端到端实测（真实歌曲、静音输出）：`tempo` 模式 25.4s 锁定 95 BPM 后稳定出拍（43 次）；`audio` 模式 37 次出拍、env 峰值 0.655、光晕/缩放/环绕全部响应。
+- **歌词线（子代理第 2 期，全部为通用规则、非单曲特例）**
+  - **AIZO 选源修复**（`lyrics.py` + `lyric_orchestrator.py`，备份 `*.bak_before_w91_lyricfix_20261231`）：中文句子标题里**整词点名拉丁歌名**（如「把AIZO放大点声」）时，四道「中文曲名保护」闸（语种版本守卫 / `_lang_bonus` −30 / `_own_name_score` 压分 / ASR 旁证否决）逐级误伤真实候选。新增 `_title_latin_name_hit`（≥3 字符纯拉丁整词 + 泛词表 + 「AのB」排除），4 处接入；离线重放《AIZO - King Gnu》85 行从被拦 → 140.93 分第一且过 ASR 闸门，负例（精卫、`Anonの雨爱`、泛词）仍正确拦截。
+  - **错题集 275 → 1028 条**：把用户全部歌词操作记录（lyric_archive + events，去重 1000 key）收进错题集；全量回归 PASS 29 / FAIL 2（W90 遗留，需联网）/ SKIP 17 / OPEN 980（无金标待判）。
+  - **38 首串烧退化定位 + 回退开关**（`long_mix_lyric.py`）：「1300 句之前的最好版本」= W85 `excerpt` 裁剪之前（1740 句整铺）；W85 起 `align_sung_excerpt` 人声证据裁剪 1740→1357，正确清掉 349 句错位噪声但丢了 48 句真唱句、挪了 176 句；W87 放宽阈值（代码已在生产、缓存未重生成）离线 1463 句 / 召回 0.846。新增 `lyric_mode` 开关（默认 `excerpt`；`full`/环境变量 `BM_LONGMIX_LYRIC_MODE=full` 回旧版整铺），新增 `tests/test_w91_lyric_mode.py`（4 例）。
+  - 测试：unittest 15 OK、5/5、13/13、5/5 全过。
+
 ### 2026-12-31 W90 续：T1-S3 起步（外观面板动次打次读数修正 + `__bmParams` 适配器参数 + 外观场景 20 项登记）
 - **W73 外观面板「动次打次」复选框与强度读数（`static/player/w73AppearJs.js`，备份 `*.bak_before_w90_t1s3_20261231`）**
   - 复选框只反映**手动开关**（`getScenePrefs().manualEnabled`），不再被自动挡 `effective enabled` 顶亮；自动挡生效但手动未选时面板显示未勾选。
