@@ -2112,8 +2112,13 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
                       budget_sec=60.0, bilibili_timeout=10.0, lrc_timeout=14.0, kuwo_timeout=8.0,
                       retime_timeout=12.0, asr_timeout=60.0, asr_max_dur=600.0, asr_max_sec=0,
                       zero_cache=False, write_cache=True, respect_manual_lock=True, asr_rebuild=False,
-                      respect_instrumental=True, respect_unreliable=True):
-    """统一自动歌词入口。返回完整结果 dict（含 path_id / tried / elapsed_sec / cancelled 等）。"""
+                      respect_instrumental=True, respect_unreliable=True, manual_override=False):
+    """统一自动歌词入口。返回完整结果 dict（含 path_id / tried / elapsed_sec / cancelled 等）。
+
+    W53 manual_override=True：仅由「用户手动点击生成」入口显式传入——不再被 P0 固化锁短路返回旧固化歌词，
+    真正跑生成流程得到新歌词返回当前会话；但绝不写/覆盖已固化缓存（固化缓存原样保留，下次重播仍命中原固化），
+    只有用户再次显式「固化」才覆盖。自动/后台 force、预生成、自愈、测试 zero_cache 一律不传此参数（保持 P0 保护）。
+    """
     import lyrics as lyr
     key = _key_of(item)
     t0 = time.time()
@@ -2138,7 +2143,7 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
     # W56：资源感知降级阶梯 L0 旗舰 / L1 标准16GB / L2 紧凑8GB / L3 最低（只 B站现成字幕+缓存+提示）。
     # 模型是否/用哪个由 W56-A Capability Router 决定（本包不直连模型/不独立选型）；模块缺失/关闭/异常保持原管线。
     w56_pol = _w56_policy(item, allow_local_asr=allow_local_asr,
-                          manual=bool(force_refresh or meta.get('w56_manual')),
+                          manual=bool(force_refresh or manual_override or meta.get('w56_manual')),
                           force_refresh=force_refresh, meta=meta)
     w56_level = str((w56_pol or {}).get('level') or '') or None
     w56_stages = dict((w56_pol or {}).get('stages') or {})
@@ -2205,10 +2210,11 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
             cur0 = None
         # P0 终态写保护（force=1 亦不可绕过）：用户固化 confirmed_by_user 与用户手动对轴 manual_aligned
         # 均视为权威缓存；force=1 仅允许刷新非锁定自动缓存，解锁须显式调用 lyrics.unmark_confirmed。
+        # W53：仅显式 manual_override（用户手动点击生成）允许跳过该短路真正生成新歌词，但仍不写固化缓存。
         if isinstance(cur0, dict) and cur0.get('lines') \
                 and (cur0.get('confirmed_by_user') or cur0.get('manual_aligned')):
             confirmed_cur = cur0
-    if confirmed_cur is not None and respect_manual_lock:
+    if confirmed_cur is not None and respect_manual_lock and not manual_override:
         return dict(confirmed_cur, cached=True, smart_pending=False, manual_preserved=True,
                     path_id='P0_manual_cache', took=round(time.time() - t0, 2))
 
@@ -2246,7 +2252,7 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
     if not zero_cache and isinstance(cur0, dict) and cur0.get('ok') and cur0.get('lines'):
         manual_locked = bool(cur0.get('confirmed_by_user') or cur0.get('manual_aligned'))
         if manual_locked:
-            if respect_manual_lock:
+            if respect_manual_lock and not manual_override:
                 out0 = dict(cur0, cached=True, smart_pending=False, manual_preserved=True,
                             path_id='P0_manual_cache', took=round(time.time() - t0, 2))
                 return out0
@@ -2298,6 +2304,11 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
         out['elapsed_sec'] = round(time.time() - t0, 2)
         out['took'] = out['elapsed_sec']
         out['cached'] = False
+        # W53：手动覆盖生成结果标记（固化缓存不写不覆盖；solidified_preserved 表示本次已保留原固化缓存）
+        if manual_override:
+            out['manual_override'] = True
+            if confirmed_cur is not None:
+                out['solidified_preserved'] = True
         # 新鲜生成的唱词统一剔除版权/制作名单/标题头/音符占位行（用户手动固化 P0_manual_cache 在上方已提前返回不受影响）
         try:
             _src_l = list(out.get('lines') or [])
@@ -2345,6 +2356,8 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
         if confirmed_cur is not None:
             can_write = False
             out['confirmed_preserved'] = True
+            if manual_override:
+                out['solidified_preserved'] = True
         if ctx.is_cancelled():
             can_write = False
         # W-COV：部分覆盖(可疑/短版)结果绝不写正式缓存，只写带标记的隔离缓存；正式结果写入时清理旧隔离缓存
@@ -2941,6 +2954,80 @@ _UNIFIED_JOB_LOCK = threading.RLock()
 _UNIFIED_JOBS = {}          # key -> {'task_id', 'ctx', 'thread', 'started'}
 _UNIFIED_GEN_SEQ = [0]
 
+# ---- W93-B 任务2：手动生成优先级 —— 「未固化新结果」会话级暂存（仅内存，绝不写歌词缓存） ----
+# 语义：手动点击任意模式的歌词生成 → 绕过 P0 锁生成新结果（ephemeral）→ 本次会话展示/使用；
+# 不覆盖已有固化缓存；下次播放（未带 manual_generate/use_ephemeral 标记）仍返回原固化缓存。
+# 只有用户再点「固化」（confirm_manual_ephemeral → lyrics.confirm_lyrics）才写覆盖缓存。
+_MANUAL_EPHEMERAL = {}  # key -> 手动生成未固化结果 dict
+_MANUAL_EPHEMERAL_TTL = 6 * 3600.0
+
+
+def store_manual_ephemeral(key, res):
+    """保存手动生成的未固化新结果（内存，TTL 6h；重复生成自动覆盖）。"""
+    try:
+        key = str(key or '').strip()
+        if not key or not isinstance(res, dict):
+            return False
+        r = dict(res)
+        r['manual_generate'] = True
+        r['ephemeral'] = True
+        r['ephemeral_ts'] = time.time()
+        _MANUAL_EPHEMERAL[key] = r
+        # 顺手清理过期项
+        now = time.time()
+        for k in list(_MANUAL_EPHEMERAL.keys()):
+            if now - float((_MANUAL_EPHEMERAL[k] or {}).get('ephemeral_ts') or 0) > _MANUAL_EPHEMERAL_TTL:
+                _MANUAL_EPHEMERAL.pop(k, None)
+        return True
+    except Exception:
+        return False
+
+
+def peek_manual_ephemeral(key):
+    """读取手动生成的未固化新结果（无/过期返回 None）。"""
+    try:
+        key = str(key or '').strip()
+        r = _MANUAL_EPHEMERAL.get(key)
+        if isinstance(r, dict) and (time.time() - float(r.get('ephemeral_ts') or 0)) <= _MANUAL_EPHEMERAL_TTL:
+            return dict(r, cached=False, smart_pending=False)
+        _MANUAL_EPHEMERAL.pop(key, None)
+    except Exception:
+        pass
+    return None
+
+
+def clear_manual_ephemeral(key):
+    return bool(_MANUAL_EPHEMERAL.pop(str(key or '').strip(), None))
+
+
+def confirm_manual_ephemeral(key, item=None, source='', source_name=''):
+    """把手动生成的未固化新结果固化（覆盖已有缓存）：复用 lyrics.confirm_lyrics 权威固化语义。"""
+    import lyrics as lyr
+    key = str(key or '').strip()
+    r = peek_manual_ephemeral(key)
+    if not r or not r.get('lines'):
+        return {'ok': False, 'error': '当前没有可固化的手动生成结果（请先生成）'}
+    res = lyr.confirm_lyrics(key, r.get('lines'), source=str(source or r.get('source') or 'manual_generate'),
+                             match=str(r.get('match') or ''), item=item,
+                             source_name=str(source_name or '用户固化手动生成歌词'))
+    if isinstance(res, dict) and res.get('ok'):
+        clear_manual_ephemeral(key)
+        res['confirmed_from_manual_generate'] = True
+    return res
+
+
+def _guess_fill_mark(res, key, locked_had_lines):
+    """给手动生成/猜词结果打上「未固化新结果」标记。"""
+    out = dict(res)
+    out['key'] = key
+    out['manual_generate'] = True
+    out['ephemeral'] = True
+    out['needs_review'] = True
+    if locked_had_lines:
+        out['confirmed_preserved'] = True
+        out.setdefault('align_note', '手动生成：本次会话使用新结果，已固化歌词未被覆盖；点「固化」后才会生效到缓存')
+    return out
+
 
 def _bgm_rhythm_default():
     try:
@@ -2969,13 +3056,27 @@ def _is_mashup_branch(item):
 def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr=False,
                        async_asr=False, bgm_rhythm=None, bgm_rhythm_opts=None,
                        budget_sec=None, write_cache=True, exclude_sources=None,
-                       asr_timeout=None, _asr_depth=0, on_progress=None):
+                       asr_timeout=None, _asr_depth=0, on_progress=None, manual_override=False,
+                       use_ephemeral=False):
     """统一歌词入口（普通单曲走 run_auto_pipeline；混剪/长混剪/纯音乐走各自专用且互斥的分支，绝不双跑）。
 
     - async_asr=True（默认 HTTP GET 播放页场景）：平台快速路径未命中且允许本地 ASR 时，不阻塞请求 60s，
       而是启动唯一后台统一任务并返回 smart_pending=True（前端沿用 smart_gen_status 轮询，全程只有一个任务在跑）。
     - bgm_rhythm_opts：仅用于离线测试/显式注入（原词 lines、onsets、beats 等），不触发任何真实网络/ASR。
+    - manual_override=True（W53）：仅用户手动点击生成/选源/一键生成等手动入口显式传入——不再被 P0 固化锁短路
+      返回旧固化歌词，而是真正生成新歌词返回当前会话（带 manual_override/solidified_preserved 标记）；
+      但整条管线只读，绝不写/覆盖已固化缓存（下次重播仍命中原固化歌词）；仅再次显式「固化」才覆盖。
+      自动/后台 force、预生成、自愈、测试一律不传此参数（保持 P0 保护）。
+    - use_ephemeral=True（W93-B）：播放读取时优先返回手动生成的「未固化新结果」（本次会话生效，
+      store_manual_ephemeral 暂存；无则走正常流程）；下次普通播放仍返回原固化缓存。
     """
+    # W93-B：手动生成的未固化新结果优先返回（本次会话/本次播放生效；不写缓存，固化需显式确认）
+    if use_ephemeral and not manual_override:
+        _eph = peek_manual_ephemeral(_key_of(item))
+        if isinstance(_eph, dict) and _eph.get('lines'):
+            _eph = dict(_eph)
+            _eph['from_ephemeral'] = True
+            return _eph
     # W74：质量策略闸门（字幕服务 off / visible_only 明确不可见 / 游戏重流程延期 → 不读缓存、不启 ASR/模型/候选；
     # BM_QUALITY_POLICY_ENFORCE=0 回退旧行为；策略异常一律放行）
     try:
@@ -2990,6 +3091,12 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
         try:
             if _q_gate.get('skip') and str(_q_gate.get('reason') or '') == 'non_music_video' and _is_long_mix_branch(item):
                 _q_gate = {'skip': False, 'overridden': 'long_mix_tracklist'}
+        except Exception:
+            pass
+        # W93-B：手动生成优先级高于一切 → 手动请求绕过 W74 质量闸门（manual_override=True 仅用户手动入口传入）
+        try:
+            if manual_override and _q_gate.get('skip'):
+                _q_gate = {'skip': False, 'overridden': 'manual_generate'}
         except Exception:
             pass
     except Exception:
@@ -3013,6 +3120,13 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
         task_ctx = tm.begin(key, kind='unified_lyrics', force_refresh=bool(force_refresh))
         own_ctx = True
     ctx = task_ctx
+    # W53：手动覆盖作用域（跨本函数内所有分支/子线程的 lyrics._write_cache 写保护，绝不改写固化缓存）
+    _mo_on = False
+    if manual_override and key:
+        try:
+            _mo_on = bool(lyr.manual_override_enter(key))
+        except Exception:
+            _mo_on = False
     try:
         if ctx.is_cancelled():
             return {'ok': False, 'cancelled': True, 'key': key, 'lines': [], 'smart_pending': False,
@@ -3026,12 +3140,39 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
             cur = lyr._read_cache(key)
         except Exception:
             cur = None
+        _manual_preserve = False
         if isinstance(cur, dict) and cur.get('ok'):
             if cur.get('lines') and (cur.get('confirmed_by_user') or cur.get('manual_aligned')):
-                return dict(cur, cached=True, smart_pending=False, manual_preserved=True,
-                            path_id='P0_manual_cache')
+                if not manual_override:
+                    return dict(cur, cached=True, smart_pending=False, manual_preserved=True,
+                                path_id='P0_manual_cache')
+                # W53：用户手动点击生成 → 不再被固化锁短路，继续真正生成新歌词；但保留固化缓存不覆盖
+                _manual_preserve = True
             if cur.get('lines') == [] and str(cur.get('source') or '') in ('lyrics_unreliable', 'meme_unreliable'):
-                return dict(cur, cached=True, smart_pending=False, path_id='P0_unreliable_preserved')
+                if not manual_override:
+                    return dict(cur, cached=True, smart_pending=False, path_id='P0_unreliable_preserved')
+                # W93-B：手动生成优先级高于一切 → 宁缺勿错保护也不阻塞手动生成；但同样绝不写缓存
+                _manual_preserve = True
+        if _manual_preserve:
+            # 本次为手动覆盖且已有固化/手动对轴缓存：整条管线只读，绝不写/覆盖固化缓存文件
+            write_cache = False
+
+        def _mo_tag(res):
+            """W53：给手动覆盖返回结果补 manual_override / solidified_preserved 标记（不修改原缓存对象）。
+            W93-B：带有效歌词行的手动生成结果同时暂存为「未固化新结果」（仅内存，供本次会话 use_ephemeral
+            读取与一键固化 confirm_manual_ephemeral；绝不写歌词缓存）。"""
+            if isinstance(res, dict) and manual_override:
+                res = dict(res)
+                res['manual_override'] = True
+                if _manual_preserve:
+                    res['solidified_preserved'] = True
+                if isinstance(res.get('lines'), list) and len(res.get('lines') or []) >= 2:
+                    try:
+                        store_manual_ephemeral(key, res)
+                    except Exception:
+                        pass
+            return res
+
         # 纯音乐证据前置：强纯音乐证据下禁止 mm/lm 分支抢先拼接人声歌词，交由下方纯音乐分支统一处理
         _p0_inst, _p0_ev_s, _p0_ev_w = False, '', ''
         try:
@@ -3060,10 +3201,10 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                         try:
                             _ttl = str((item or {}).get('title') or '')
                             if len(r_mm['lines']) < 4 and (_dur_of(item) >= 90) and re.search(r'(remix|re-mix|伴奏|纯音乐|instrumental|无人声|\bdj\b)', _ttl, re.I):
-                                return {'ok': True, 'key': key, 'lines': [], 'phonetics': [], 'has_time': True, 'time_ok': True,
+                                return _mo_tag({'ok': True, 'key': key, 'lines': [], 'phonetics': [], 'has_time': True, 'time_ok': True,
                                         'instrumental': True, 'source': 'instrumental', 'source_name': '纯音乐/无人声混音',
                                         'match': _ttl, 'align_note': '检测为 REMIX/纯音乐且未识别到稳定人声歌词，已按无人声处理（不再输出少量噪声句）',
-                                        'path_id': 'M_mashup_instrumental', 'mashup': True, 'smart_pending': False, 'ok': True}
+                                        'path_id': 'M_mashup_instrumental', 'mashup': True, 'smart_pending': False, 'ok': True})
                         except Exception:
                             pass
                         if isinstance(r_mm.get('trans'), list) and r_mm['trans'] and len(r_mm['trans']) != len(r_mm.get('lines') or []):
@@ -3079,11 +3220,11 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                         r_mm['path_id'] = 'M_mashup_unified'
                         r_mm['smart_pending'] = False
                         r_mm['ok'] = True
-                        return r_mm
+                        return _mo_tag(r_mm)
                     if r_mm.get('instrumental') or r_mm.get('mashup_preserved'):
                         r_mm['smart_pending'] = False
                         r_mm['path_id'] = 'M_mashup_unified'
-                        return r_mm
+                        return _mo_tag(r_mm)
                     _mix_fallback_why = str(r_mm.get('error') or '多歌混剪未找到可用来源原词')
                 else:
                     _mix_fallback_why = '多歌混剪未返回有效结果'
@@ -3130,7 +3271,7 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                     r_lm.setdefault('path_id', 'C_clip_medley_unified' if str(r_lm.get('medley_workflow') or '') == 'clip_medley' else 'L_long_mix_unified')
                     if (len(r_lm.get('lines') or []) >= 4 or r_lm.get('instrumental') or r_lm.get('mashup_preserved')
                             or _dur_of(item) > 1200 or ctx.is_cancelled()):
-                        return r_lm
+                        return _mo_tag(r_lm)
                     _mix_fallback_why = str(r_lm.get('align_note') or r_lm.get('error')
                                            or '长混剪首趟尚未拼出可用句（0行空壳不再直接发给用户）')
             except Exception as _e_lm_u:
@@ -3144,7 +3285,7 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
             has_br_cache = isinstance(cur, dict) and cur.get('source') == 'bgm_rhythm_lyric' and bool(cur.get('lines'))
             # 已生成的借原词节奏打轴缓存：非强制请求或未显式关闭 bgm_rhythm 时直接复用，绝不覆盖回 0 行纯音乐
             if has_br_cache and bgm_rhythm is not False and not force_refresh:
-                return dict(cur, cached=True, smart_pending=False, path_id='BGM_rhythm_cache')
+                return _mo_tag(dict(cur, cached=True, smart_pending=False, path_id='BGM_rhythm_cache'))
             use_rhythm = (True if (bgm_rhythm is None and has_br_cache) else (_bgm_rhythm_default() if bgm_rhythm is None else bool(bgm_rhythm)))
             if use_rhythm:
                 try:
@@ -3161,7 +3302,7 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                             pass
                         if write_cache and not ctx.is_cancelled():
                             lyr._write_cache(key, dict(r_br, cached=False))
-                        return r_br
+                        return _mo_tag(r_br)
                 except Exception as e:
                     ev_w = (ev_w + '；' if ev_w else '') + '节奏打轴实验未产出：%s' % str(e)[:60]
             pm = lyr._pure_music_subtitle(item, dur, evidence=ev_s or 'title',
@@ -3176,12 +3317,12 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                     pass
             if ctx.is_cancelled():
                 return {'ok': False, 'cancelled': True, 'key': key, 'lines': [], 'smart_pending': False}
-            return pm
+            return _mo_tag(pm)
 
         # 4) 普通单曲：统一走 run_auto_pipeline（缓存优先 → CC字幕 → 多平台官方LRC择优 → 缓存重打轴 → 可选本地ASR对齐）
         # W56：按当前资源降级档收紧 ASR/预算（L2/L3 不新起本地 ASR/后台重任务；关闭/缺失时行为不变）
         _w56_pol_u = _w56_policy(item, allow_local_asr=allow_local_asr,
-                                 manual=bool(force_refresh or (ctx.meta or {}).get('w56_manual')),
+                                 manual=bool(force_refresh or manual_override or (ctx.meta or {}).get('w56_manual')),
                                  force_refresh=force_refresh, meta=(ctx.meta or {}))
         if _w56_pol_u is not None:
             _w56_st_u = dict(_w56_pol_u.get('stages') or {})
@@ -3201,19 +3342,20 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
             allow_local_asr=al_asr, cloud_asr_fallback=False,
             budget_sec=float(budget_sec or (75.0 if al_asr else 40.0)),
             write_cache=bool(write_cache), exclude_sources=exclude_sources,
-            respect_instrumental=True, respect_unreliable=True, on_progress=on_progress, **_kw_rt)
+            respect_instrumental=True, respect_unreliable=True, on_progress=on_progress,
+            manual_override=bool(manual_override), **_kw_rt)
         if (async_asr and allow_local_asr and _asr_depth == 0 and isinstance(res, dict)
                 and not res.get('ok') and not res.get('cancelled') and not ctx.is_cancelled()):
             st_j = start_unified_smart_job(item, force=bool(force_refresh), allow_local_asr=True,
-                                           bgm_rhythm=bgm_rhythm)
-            return {
+                                           bgm_rhythm=bgm_rhythm, manual_override=bool(manual_override))
+            return _mo_tag({
                 'ok': False, 'key': key, 'lines': [], 'phonetics': [],
                 'smart_pending': True, 'running': True,
                 'task_id': st_j.get('task_id') or ctx.task_id,
                 'stage': '平台曲库未命中，已交给统一后台任务继续识别本曲人声（可随时切歌打断）…',
                 'error': res.get('error') or '',
                 'path_id': 'P_async_unified_pending',
-            }
+            })
         if _mix_fallback_why and isinstance(res, dict) and res.get('ok') and res.get('lines'):
             res = dict(res)
             res['from_mix_fallback'] = True
@@ -3225,10 +3367,42 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                 _lls_bv.schedule_background_verify(item, res)
             except Exception:
                 pass
-        return res
+        # W93-B 任务1：手动生成且管线结果差（失败/零行/P0_none）时 → 大模型猜词补句（llm_guess_fill）
+        # 只在手动覆盖路径触发（自动播放路径绝不加 LLM 延迟）；结果为「未固化新结果」，绝不写歌词缓存。
+        if manual_override and not ctx.is_cancelled() and isinstance(res, dict) \
+                and not res.get('smart_pending'):
+            try:
+                import llm_guess_fill as _lgf
+                if _lgf.result_is_poor(res):
+                    _g = _lgf.guess_fill_for_result(item, res, cur_cache=(cur if isinstance(cur, dict) else None),
+                                                    manual=True)
+                    if isinstance(_g, dict) and _g.get('ok'):
+                        _g = dict(_g, key=key)
+                        _g.setdefault('align_note', 'LLM 猜词补句：读音近似+语义连贯的未固化新结果（宁补勿缺，'
+                                                    '低把握行已标低置信/needs_review，请人工核对后再固化）')
+                        _g['manual_override'] = True
+                        if _manual_preserve:
+                            _g['solidified_preserved'] = True
+                        return _mo_tag(_g)
+                    elif isinstance(_g, dict) and _g.get('error_code') not in (
+                            'scenario_not_allowed', 'guess_fill_disabled'):
+                        res = dict(res)
+                        res['guess_fill_attempt'] = {'ok': False, 'error': str(_g.get('error') or '')[:120],
+                                                     'scenario': str(_g.get('scenario') or '')}
+            except Exception as _lgf_e:
+                try:
+                    tried.append({'stage': 'W93B_guess_fill', 'ok': False, 'reason': str(_lgf_e)[:80]})
+                except Exception:
+                    pass
+        return _mo_tag(res)
     finally:
         if own_ctx:
             tm.finish_task(ctx)
+        if _mo_on:
+            try:
+                lyr.manual_override_exit(key)
+            except Exception:
+                pass
 
 
 def _clean_preview(lines, limit=500):
@@ -3329,13 +3503,15 @@ def _norm_pub_status(key, payload):
 
 
 def start_unified_smart_job(item, force=True, allow_local_asr=None, bgm_rhythm=None, on_done=None,
-                            fast=False, bgm_rhythm_opts=None):
+                            fast=False, bgm_rhythm_opts=None, manual_override=False):
     """统一「一键生成字幕」唯一主入口：单 key 单任务、进度与状态强绑定到 _UNIFIED_JOBS[task_id]。
 
     - 内部完成混剪/长混剪/纯音乐/普通单曲分支互斥分派（不再由 app.py 启动一套、查询另一套）；
     - force=True 只精确让位同 key 旧任务并递增/新建任务 token，不全局取消其它预生成与识曲任务；
     - 所有对外取消/让位状态均 cancelled=True、error=''，原因只写入 cancel_reason；
     - running/done 状态都带 preview_lines [[t, text], ...] 供当前曲歌词生成栏实时预览。
+    - W53 manual_override=True：仅用户手动点「一键生成/生成字幕」入口传入——不再被 P0 固化锁短路，
+      真正生成新歌词返回当前会话，但不覆盖固化缓存（下次重播仍命中原固化歌词）。
     """
     import lyrics as lyr
     import smart_lyric as sl
@@ -3429,17 +3605,31 @@ def start_unified_smart_job(item, force=True, allow_local_asr=None, bgm_rhythm=N
         t_w0 = time.time()
         r = None
         err_s = ''
+        _mo_w = False
+        _solid_w = False
         try:
             # P0 终态写保护前置（force=1 亦不可绕过）：后台长混剪不得洗掉手动锁/不可靠保护缓存
+            # W53：仅手动入口（manual_override=True）且已有固化/手动对轴缓存时跳过该重置；不可靠空行保护照旧
             try:
                 _cur_sm = lyr._read_cache(key)
             except Exception:
                 _cur_sm = None
-            if isinstance(_cur_sm, dict) and _cur_sm.get('ok') and (
-                    (_cur_sm.get('lines') and (_cur_sm.get('confirmed_by_user') or _cur_sm.get('manual_aligned')))
-                    or (_cur_sm.get('lines') == [] and str(_cur_sm.get('source') or '') in ('lyrics_unreliable', 'meme_unreliable'))):
+            _p0_solid_w = False
+            _p0_unrel_w = False
+            if isinstance(_cur_sm, dict) and _cur_sm.get('ok'):
+                if _cur_sm.get('lines') and (_cur_sm.get('confirmed_by_user') or _cur_sm.get('manual_aligned')):
+                    _p0_solid_w = True
+                elif _cur_sm.get('lines') == [] and str(_cur_sm.get('source') or '') in ('lyrics_unreliable', 'meme_unreliable'):
+                    _p0_unrel_w = True
+            _solid_w = bool(_p0_solid_w)
+            if (_p0_solid_w and not manual_override) or _p0_unrel_w:
                 force = False
                 branch0 = 'regular'
+            if manual_override and _p0_solid_w:
+                try:
+                    _mo_w = bool(lyr.manual_override_enter(key))
+                except Exception:
+                    _mo_w = False
             with ctx.use():
                 if branch0 == 'long_mix':
                     # 长混剪专用分支：复用 long_mix runner 分段拼接，轮询直至完成并把部分行实时写入 preview_lines
@@ -3517,7 +3707,12 @@ def start_unified_smart_job(item, force=True, allow_local_asr=None, bgm_rhythm=N
                         allow_local_asr=bool(allow_local_asr), async_asr=False,
                         bgm_rhythm=bgm_rhythm, bgm_rhythm_opts=bgm_rhythm_opts,
                         budget_sec=(45.0 if fast and not allow_local_asr else (95.0 if allow_local_asr else 45.0)),
-                        write_cache=True, on_progress=_prog)
+                        write_cache=True, on_progress=_prog, manual_override=bool(manual_override))
+            if manual_override and isinstance(r, dict):
+                r = dict(r)
+                r['manual_override'] = True
+                if _solid_w:
+                    r['solidified_preserved'] = True
         except Exception as e:
             import traceback
             err_s = '统一歌词任务异常：%s' % str(e)[:120]
@@ -3593,6 +3788,11 @@ def start_unified_smart_job(item, force=True, allow_local_asr=None, bgm_rhythm=N
             except Exception:
                 pass
         finally:
+            if _mo_w:
+                try:
+                    lyr.manual_override_exit(key)
+                except Exception:
+                    pass
             try:
                 with _UNIFIED_JOB_LOCK:
                     jj = _UNIFIED_JOBS.get(key)

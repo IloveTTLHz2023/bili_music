@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### 2027-01-01 W93-B：大模型猜词补句模式 + 手动生成优先级（子代理）
+- **新模块 `llm_guess_fill.py`**：大模型猜词补句——输入 ASR 时间轴转写 + 曲目信息 + 已知/候选原词，1B 本地模型（串行、恒不写缓存）猜出读音近似、语义连贯的歌词行，每行带 `conf/guessed/asr_sim` 标注。`mode='auto_no_orig'`（默认，仅无可靠原词场景启用）+ 分场景开关（no_orig/asr_only/manual_request 默认开；cover_adapted/mashup/medley_segment/long_mix_segment 默认关）；配置 `llm_guess_fill.json`（env `BM_GUESS_FILL_CFG`）。
+- **分级实测（真实 1B）**：有原词固化曲不触发（防污染）；无原词补 25 行全锚定 ASR 时间轴；改编歌 35 行猜回普通话原版正确词；纯音乐零行且不调用模型。极端结论：纯音乐/有原词禁用；英文幻听多的 ASR 是 1B 弱项（建议升档 provider）。
+- **手动生成优先级**（`lyric_orchestrator.py`，备份 `*.bak_before_w93b_manualguess_20270101`）：`manual_override=True`（仅手动生成入口传入）绕过 P0 固化锁 / W74 闸门 / unreliable 保护；生成结果为**会话级未固化暂存**（`store/peek/clear_manual_ephemeral` + `get_unified_lyrics(use_ephemeral=)`），**不覆盖固化缓存**；一键固化 `confirm_manual_ephemeral`（复用 confirm_lyrics）后才生效；猜词补句钩子接入手动路径。
+- 测试：新增 `tests/test_w93b_manual_guess.py` 11 例（三语义全覆盖），unittest discover 80 OK、回归 5/5 + 13/13 + 5/5。
+
 ### 2027-01-01 W93-D：非驻留大模型档闲置自动卸载（懒加载收敛）
 - **盘点**：8766 启动本身已精简（必需项：主服务、1B 常驻模型、每日推荐调度、perf_guard 采样；ASR watcher 已被启动脚本禁用；AI 能力本就是请求内懒 import）。真正浪费 = **非驻留大模型档（9B/4B/3B 等）调用拉起后永不卸载** + state 残留陈旧 PID。
 - **改动**（`model_auto_tier.py` + `app.py`，备份 `*.bak_before_w93d_lazy_20270101`）：新增闲置自动卸载机制——`lazy_model_cfg.json` 配置（默认 20 分钟 TTL / 60s 巡检 / 可开关）、`record_tier_usage`（三条成功路径均记录使用时间）、`reap_once`（只回收本模块登记 + 命令行核实 + 非驻留 + 闲置超时的 llama-server；**驻留档 18205/18206/8091 永不触碰**）、`ensure_reaper_started` daemon 线程；main() 启动 reaper（异常不阻断主服务）。
