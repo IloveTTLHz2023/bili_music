@@ -492,13 +492,35 @@ def is_long_mix_candidate(item, config=None):
     tnames = parse_title_tracklist(title)
     if tnames:
         signals.append('title_tracklist_%d' % len(tnames))
+    # W83：标题被本地文件/导入覆盖成 lv_0_xxx 时，简介常用「歌A/歌B/歌C」列出多首串烧曲目；
+    # 识别简介多曲目（>=4首）并作为强长混音信号，避免 13 分钟串烧误走单曲/B站AI字幕。
+    _desc_names = []
+    try:
+        _desc = str(item.get('desc') or '')
+        if _desc and len(_desc) <= 1200:
+            _desc_clean = re.sub(r'https?://\S+|BV[0-9A-Za-z]{10}', ' ', _desc)
+            for _seg in re.split(r'\s*[/／|｜]\s*|\n+', _desc_clean):
+                _seg = _seg.strip(' -·,，。;；')
+                if 2 <= len(_seg) <= 24 and not re.search(r'歌单|合集|串烧|关注|点赞|三连|视频|原曲|翻唱|伴奏', _seg):
+                    _desc_names.append(_seg)
+            # 去重
+            _seen_dn = set(); _dn2 = []
+            for _n in _desc_names:
+                if _n not in _seen_dn: _seen_dn.add(_n); _dn2.append(_n)
+            _desc_names = _dn2 if len(_dn2) >= 4 else []
+    except Exception:
+        _desc_names = []
+    if _desc_names:
+        signals.append('desc_tracklist_%d' % len(_desc_names))
     if dur > 0 and dur >= float(cfg['min_duration']):
         signals.append('duration_%ds' % int(dur))
     use = bool(('title_mix' in signals) or ('multi_song' in signals) or ('explicit' in signals) or
-               ('explicit_playlist' in signals) or tnames or
+               ('explicit_playlist' in signals) or any(str(x).startswith('desc_tracklist') for x in signals) or tnames or
                (dur > 0 and dur >= float(cfg['min_duration'])))
     if use:
-        if 'title_mix' in signals:
+        if any(str(x).startswith('desc_tracklist') for x in signals):
+            reason = '简介歌单解析出多首曲目（%s）' % [x for x in signals if str(x).startswith('desc_tracklist')][0]
+        elif 'title_mix' in signals:
             reason = '标题含串烧/连唱/合集/混剪/多专辑特征'
         elif 'explicit' in signals:
             reason = '显式指定使用长混剪动态拼接'

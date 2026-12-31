@@ -2968,6 +2968,13 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                                                 entry='get_unified_lyrics')
         if not isinstance(_q_gate, dict):
             _q_gate = {'skip': False}
+        # W83：标题被导入成本地占位名（lv_0_xxx）时，分类器可能把带简介多曲目/置顶时间轴的串烧误判非音乐；
+        # 只要长混音/简介歌单候选成立，就不得因 non_music_video 跳过，否则会回退到 B站 AI 字幕。
+        try:
+            if _q_gate.get('skip') and str(_q_gate.get('reason') or '') == 'non_music_video' and _is_long_mix_branch(item):
+                _q_gate = {'skip': False, 'overridden': 'long_mix_tracklist'}
+        except Exception:
+            pass
     except Exception:
         item = dict(item or {})
         _q_gate = {'skip': False}

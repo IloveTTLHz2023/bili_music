@@ -135,7 +135,7 @@ def is_candidate(item):
         if not use:
             return False
         # 强信号（标题混剪/串烧/显式歌单等）直接走长混剪
-        strong = any((s in ('title_mix', 'explicit', 'explicit_playlist', 'multi_song') or s.startswith('title_tracklist'))
+        strong = any((s in ('title_mix', 'explicit', 'explicit_playlist', 'multi_song') or s.startswith(('title_tracklist', 'desc_tracklist')))
                      for s in signals)
         if strong:
             return True

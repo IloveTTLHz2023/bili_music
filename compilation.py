@@ -125,7 +125,7 @@ def _extract_playlist(text):
             if ln2 and 1 <= len(_norm_simple(ln2)) <= 22 and not _NOISE_ITEM_RE.search(ln2):
                 names.append(ln2)
     if len(names) < 3:
-        parts = re.split(r'[、，,；;|\n]+|(?<=[\u4e00-\u9fffA-Za-z])\s{2,}(?=[\u4e00-\u9fffA-Za-z])', blob)
+        parts = re.split(r'[、，,；;|/／｜\n]+|(?<=[\u4e00-\u9fffA-Za-z])\s{2,}(?=[\u4e00-\u9fffA-Za-z])', blob)
         cand = []
         for p in parts:
             cp = _clean_song_name(p)
