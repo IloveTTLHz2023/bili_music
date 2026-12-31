@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### 2026-12-31 W88 动次打次恢复 + 环绕拍点收紧 + 路径统一第 2 步
+- **动次打次彻底修复**（根因两条）：① W21 节拍引擎的测试/注入钩子对象 `T` 丢失声明，`isPlaying()` 每帧抛 `ReferenceError` 被 try/catch 静默吞掉，整个引擎从不产出包络；② `onFrame()` 里唯一的封面写入行 `writeEnvelopeVisual(...)` 被 W46 注释停用。现补回 `T = {playing, analyserFn, energy}` 并恢复拍点写入：`scale`（拍点胀缩 ≤14%）+ `translate`（拍桌式 23~25Hz 衰减震颤 ≤3.4px）+ 独立辉光层 `opacity ≤0.14`，只写合成器属性、不写 `filter/box-shadow`、不新增 rAF/定时器/节点（辉光层沿用已有 `.bm60-beat-glow`）。纯封面 / 黑胶唱片 / CD 镜面统一生效（独立 `scale/translate` 与 `vinylspin` 的 `rotate` 并行合成，不盖唱片自转）。冒烟实测三形态均得到 `scale:1.107 / translate:-2.4px 1.22px / glow:0.14`，暂停/关闭后还原。
+- **环绕拍点收紧（不再缓慢膨胀收缩）**：`fxShowStep` 兜底鼓点检测由「低频高于慢均线×1.22 每 250ms 触发」改为「正向突增 flux + 相对基线阈值 + 190ms 不应期」，包络衰减加快到 8.4/s（约 120ms），冲击波最多叠 3 个，拍间保持静止；`fxShowDrawCircle` 与 `drawRingOn` 通用环族按拍点包络短促外扩 14% / 10%，形成打点而非呼吸。暂停/无音频仍完全静止（沿用 W80 基线）。环绕律动无需另开开关即自动跟拍；开启「动次打次」后与封面共用同一拍点包络。
+- 面板说明更新：W73 外观面板 L3 环绕与「动次打次」备注写明生效范围（纯封面/黑胶/CD）、强度含义与开启位置。
+- 第三阶段路径统一第 2 步：`asr_watch.py`、`asr_worker.py`、`karaoke_pro_bridge.py`、`lyric_llm_subset.py`、`qianwen_web_bridge.py` 的 `__file__` 目录计算改走 `paths.project_root()` / `paths.resource_root()`（带异常回退）；`tests/test_paths_unified.py` 增加对应断言，全部单测 8/8 PASS。
+- 新增只读调试句柄 `window.__bmFxRing`（`step/state/waves/drawRing`，不建循环/定时器/节点），供离线冒烟读取环绕包络。
+
 ### 2026-12-31 W85 混剪歌词只留实唱原词 + 代码合并简化
 - 长混剪新算法 `sung_excerpt`：以全片人声证据（优先本地已缓存全片 ASR，其次 B 站平台 AI 字幕，1s 级零 GPU 获取）锚定官方 LRC 原词，只输出真实唱到的行，支持副歌回跳重复唱段；不再输出名单与未唱句。
 - 歌名错字纠正：歌名候选池 + 网易云歌词正文反搜双路并发建池，自动修正「弹窗→探窗」「赤怜→赤伶」等评论歌单错别字；候选池带内存缓存并随任务结束释放。

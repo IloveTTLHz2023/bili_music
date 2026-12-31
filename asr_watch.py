@@ -16,7 +16,11 @@ import glob
 import threading
 import traceback
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    HERE = _paths.project_root()
+except Exception:
+    HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import paths

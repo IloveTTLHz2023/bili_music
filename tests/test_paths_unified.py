@@ -46,6 +46,26 @@ class PathsUnifiedTest(unittest.TestCase):
         self.assertEqual(os.path.normcase(os.path.abspath(long_mix_lyric._prod_store_paths('smoke'))),
                          os.path.normcase(os.path.abspath(os.path.join(paths.root_dir(), '.long_mix_state'))))
 
+    def test_w88_migrated_module_dirs(self):
+        """W88 第 2 小步：5 个模块的目录常量改走 paths.project_root()/resource_root()，源码布局下与旧值一致。"""
+        import paths
+        import asr_watch
+        import karaoke_pro_bridge
+        import lyric_llm_subset
+        import qianwen_web_bridge
+        self.assertEqual(os.path.normcase(os.path.abspath(asr_watch.HERE)),
+                         os.path.normcase(os.path.abspath(paths.project_root())))
+        self.assertEqual(os.path.normcase(os.path.abspath(karaoke_pro_bridge.HERE)),
+                         os.path.normcase(os.path.abspath(paths.resource_root())))
+        self.assertEqual(os.path.normcase(os.path.abspath(lyric_llm_subset.HERE)),
+                         os.path.normcase(os.path.abspath(paths.project_root())))
+        self.assertEqual(os.path.normcase(os.path.abspath(qianwen_web_bridge._HERE)),
+                         os.path.normcase(os.path.abspath(paths.project_root())))
+        # asr_worker 导入时会 setup_runtime_paths()（只改 sys.path）；仍验证其常量已统一
+        import asr_worker
+        self.assertEqual(os.path.normcase(os.path.abspath(asr_worker.HERE)),
+                         os.path.normcase(os.path.abspath(paths.resource_root())))
+
 
 if __name__ == '__main__':
     unittest.main()

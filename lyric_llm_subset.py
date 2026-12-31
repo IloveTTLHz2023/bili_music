@@ -22,7 +22,11 @@ import threading
 import time
 from urllib.parse import urlparse
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    HERE = _paths.project_root()
+except Exception:
+    HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL_SCRIPTS = r"C:\Users\user\.trae-cn\skills\lyric-llm-web-align\scripts"
 CFG_PATH = os.path.join(HERE, 'lyric_llm_subset_cfg.json')
 

@@ -78,7 +78,11 @@ MODEL_ID = "qwen-web"
 MAX_BODY = 2 * 1024 * 1024
 MAX_CONCURRENT = 1
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    _HERE = _paths.project_root()
+except Exception:
+    _HERE = os.path.dirname(os.path.abspath(__file__))
 _PROD_PREFS = r"C:\Users\user\WorkBuddy\2026-11-28-18-17-19\bili_music\ai_ability_prefs.json"
 
 GUIDE_STEPS = [

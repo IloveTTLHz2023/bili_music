@@ -14,7 +14,11 @@ import sys
 import json
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    import paths as _paths
+    HERE = _paths.resource_root()
+except Exception:
+    HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
