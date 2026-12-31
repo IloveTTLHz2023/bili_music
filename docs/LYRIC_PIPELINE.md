@@ -1,7 +1,7 @@
 # bili_music 最终交接（2026-12-31）与生产歌词系统说明
 
 ## 1. 当前生产运行态
-- 后端主服务：8766，`pythonw -X utf8 app.py`，当前监听 PID **18096**（12-31 14:41 安全重启并确认 `/api/_ping1` rc=0，已加载 W85 sung_excerpt 与路径统一），已加载 W50/W52/W78/W79/W80 及歌词修复）；`/` 200。
+- 后端主服务：8766，`pythonw -X utf8 app.py`，当前监听 PID **7192**（12-31 经资源管理器启动器重启，`/api/_ping1` rc=0 且 `_dbgproc?do=nw` 为 `[0,0,0]`，已加载全部 W85 sung_excerpt 与路径统一代码），已加载 W50/W52/W78/W79/W80 及歌词修复）；`/` 200。
 - 本地选词模型：18206，MiniCPM5-1B，PID **8564**，`/health` 返回 `{"status":"ok"}`。
 - 其余常驻：18205/8091/18341 未动；测试用 Marlin/4B 服务已停止，Marlin 权重已删。
 - 8766 重启：仅允许停监听 8766 且 CommandLine 核实含 `bili_music\app.py` 的进程；勿动 `input_recorder.py`、18205/18206/8091/18341。
