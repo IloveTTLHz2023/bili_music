@@ -467,6 +467,40 @@ def parse_title_tracklist(title):
 _TITLE_NAMES_RE = re.compile(r'串烧|连唱|合集|组曲|多专辑|专辑连播|整张专辑|整专|メドレー|medley', re.I)
 
 
+_DESC_TRACK_STRIP_RE = re.compile(r'^\s*(?:\d{1,2}:\d{2}(?::\d{2})?|P\d{1,2}|\d{1,3}\s*[\.、\)）])\s*[-–—:：]?\s*')
+_DESC_TRACK_BAD_RE = re.compile(r'[，。！？；：、~～…（）()【】\[\]「」『』“”"\'|｜/\\—–#@,]')
+_DESC_TRACK_TAIL_RE = re.compile(r'[了的吗呢吧啊呀哦嘛啦哈咯哟]$')
+_DESC_TRACK_WORD_RE = re.compile(r'歌单|合集|串烧|关注|点赞|三连|视频|原曲|翻唱|伴奏|声明|字幕|剪辑|调音')
+
+
+def _desc_track_name_ok(seg):
+    """简介里的某一段是否像「歌名」（W87b：防止把创作随笔/免责声明当歌单曲目）。"""
+    s = str(seg or '').strip()
+    if not s:
+        return False
+    s = _DESC_TRACK_STRIP_RE.sub('', s, count=1).strip(' -·,，。;；')
+    if ' - ' in s:
+        _a, _b = s.split(' - ', 1)
+        _a = _a.strip()
+        _b = _b.strip()
+        if not _a or not _b:
+            return False
+        if _DESC_TRACK_BAD_RE.search(_a) or _DESC_TRACK_BAD_RE.search(_b):
+            return False
+        if len(_a) > 16 or len(_b) > 20:
+            return False
+        s = _a + _b
+    if not (2 <= len(s) <= 16):
+        return False
+    if _DESC_TRACK_BAD_RE.search(s):
+        return False
+    if _DESC_TRACK_TAIL_RE.search(s):
+        return False
+    if _DESC_TRACK_WORD_RE.search(s):
+        return False
+    return True
+
+
 def is_long_mix_candidate(item, config=None):
     """接入判定：该视频是否应走「动态拼接歌词」而不是单曲歌词流程（纯函数，不触发任何 IO）。
 
@@ -508,12 +542,13 @@ def is_long_mix_candidate(item, config=None):
     _desc_names = []
     try:
         _desc = str(item.get('desc') or '')
-        if _desc and len(_desc) <= 1200:
+        # W87b：《天下》191s 单曲被 UP 主创作随笔（含逗号/波浪号/括号的句子）误当 9 首曲目 → 长混剪。
+        # ① 只收「像歌名」的段（无句读/括号/破折号、长度 2~16、非“了/的/吗”结尾、非声明词）；② 时长 <420s 不靠简介歌单入长混剪。
+        if _desc and len(_desc) <= 1200 and (dur <= 0 or dur >= 420.0):
             _desc_clean = re.sub(r'https?://\S+|BV[0-9A-Za-z]{10}', ' ', _desc)
             for _seg in re.split(r'\s*[/／|｜]\s*|\n+', _desc_clean):
-                _seg = _seg.strip(' -·,，。;；')
-                if 2 <= len(_seg) <= 24 and not re.search(r'歌单|合集|串烧|关注|点赞|三连|视频|原曲|翻唱|伴奏', _seg):
-                    _desc_names.append(_seg)
+                if _desc_track_name_ok(_seg):
+                    _desc_names.append(_seg.strip(' -·,，。;；'))
             # 去重
             _seen_dn = set(); _dn2 = []
             for _n in _desc_names:
