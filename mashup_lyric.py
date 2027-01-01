@@ -80,6 +80,8 @@ DEFAULT_CONFIG = {
     # 检索预算（秒）
     'fetch_budget_sec': 30.0,
     'song_fetch_budget_sec': 20.0,   # W38: 14s 太紧易致混剪单曲缺句（审计 P0），放宽到 20s
+    # W53：简介/评论区歌名 → LLM 分析 + ASR 多证据（补全来源歌/顺序；默认开启，失败静默回退；BM_LONGMIX_META_SONGID=0 关）
+    'meta_songid': {'enabled': True},
 }
 
 
@@ -317,6 +319,15 @@ _GENERIC_TOKENS = {
     '舞曲', '慢摇', '热歌', '热单', '粤语', '国语', '日语', '英语', '韩语', '钢琴', '古筝', '八音盒', '吉他', '小提琴',
 }
 _ARTIST_LATIN_RE = re.compile(r'^[A-Za-z][A-Za-z0-9 .\'\-&]{1,24}$')
+# W96：「（X版）」括号里的 X 只有不是这些通用版本描述词时，才当作单曲歌名（如「雨爱版」→ 雨爱）
+_VERSION_BASE_STOP = {
+    '完整', '纯享', '高清', '高燃', '超燃', '燃', '女声', '男声', '女生', '男生', '童声', '戏腔', '翻唱', '现场',
+    '伴奏', '纯音乐', '加长', '精华', '官方', '正式', '原唱', '原版', '修复', '重制', '无损', '合集', '串烧',
+    '联动', '合作', '舞台', '录音室', '卡点', '变速', '慢速', '加速', '升调', '降调', '升key', '降key', '钢琴',
+    '吉他', '哼唱', '混剪', '剪辑', '特效', '中文', '英文', '日语', '粤语', '方言', '摇滚', '电音', '古风', '治愈',
+    '热血', '甜妹', '御姐', '合唱', '对唱', '二创', '鬼畜', '恶搞', '配音', '剧情', '结局', '前奏', '副歌', '高潮',
+    '片段', '解说', '精选', 'live', 'dj', 'remix', 'mix', 'mashup', 'ai', 'mv', 'bgm', 'demo', 'cover',
+}
 
 
 def _clean_token(tok):
@@ -566,6 +577,23 @@ def _parse_one_title(raw):
     if not raw:
         res['reason'] = '空标题'
         return res
+    # W96：括号里「X版」是单曲版本标注，「A VS B（X版）」的正文是对阵/主题不是两首歌
+    # （如「【周叔回战】克莱恩VS阿蒙（雨爱版）」实际只唱《雨爱》）；不误伤正文带《》多歌的混剪。
+    if '《' not in raw and '》' not in raw:
+        _body_nb = _BRACKET_RE.sub(' ', raw)
+        if re.search(r'\S\s*vs\.?\s*\S', _body_nb, re.I):
+            for _bm in _BRACKET_RE.finditer(raw):
+                _inner = next((g for g in _bm.groups() if g is not None), '').strip()
+                if not _inner or not _inner.endswith('版') or len(_inner) < 3:
+                    continue
+                _base = _clean_token(_inner[:-1])
+                if (len(norm_text(_base)) >= 2 and not _is_generic_token(_base)
+                        and _base.lower() not in _VERSION_BASE_STOP):
+                    res['songs'] = [_base]
+                    res['cleaned_title'] = _base
+                    res['signals'].append('bracket_version_song')
+                    res['reason'] = '括号「%s」为单曲版本标注（正文 VS 为对阵/主题，非多歌混剪）' % _inner
+                    return res
     groups = _extract_groups(raw)
     if not groups:
         res['reason'] = '标题未解析出多歌手/多歌名分隔结构'
@@ -2046,10 +2074,21 @@ def build_prod_deps(item=None, key=None, *, fetch_budget=None):
         tried['ms'] = int((time.time() - t0) * 1000)
         return results, (refs or []), tried
 
+    def _meta_songid(it, asr_lines=None, opts=None):
+        """W53：简介/评论区歌名 → LLM 分析 + ASR 多证据（惰性导入；异常/超时静默返回 None）。"""
+        try:
+            o = dict(opts or {})
+            if not o.get('enabled', True):
+                return None
+            import long_video_meta_songid as _ms
+            return _ms.run_meta_songid(it, asr_lines=asr_lines, deps={'read_asr': _read_asr}, config=o)
+        except Exception:
+            return None
+
     return {
         'read_asr': _read_asr, 'fetch_sources': _fetch_sources,
         'read_cache': _read_cache, 'write_cache': _write_cache, 'archive_put': _archive_put,
-        'auto_enabled': _auto_enabled,
+        'auto_enabled': _auto_enabled, 'meta_songid': _meta_songid,
     }
 
 
@@ -2124,6 +2163,60 @@ def _is_protected_cache(cur):
     return bool(isinstance(cur, dict) and cur.get('lines') and (cur.get('confirmed_by_user') or cur.get('manual_aligned')))
 
 
+def _meta_songid_cfg(cfg):
+    base = {'enabled': True}
+    cur = (cfg or {}).get('meta_songid') if isinstance(cfg, dict) else None
+    if isinstance(cur, dict):
+        base.update(cur)
+    elif isinstance(cur, bool):
+        base['enabled'] = bool(cur)
+    return base
+
+
+def _merge_meta_into_det(det, meta_res, cfg):
+    """W53：把「简介/评论区歌名 + LLM + ASR」结果保守合并进来源歌列表。
+
+    - 只追加资料佐证过（supported）、标题解析未覆盖的歌（按证据/LLM 顺序），最多到 max_songs；
+    - 已有来源歌顺序不变，绝不删除既有来源歌；失败原样返回 det。
+    """
+    try:
+        det = dict(det or {})
+        max_songs = int((cfg or {}).get('max_songs') or 4)
+        sources = [dict(s) for s in (det.get('sources') or []) if isinstance(s, dict)]
+        have = set()
+        for s in sources:
+            k = norm_text(s.get('song') or '')
+            if k:
+                have.add(k)
+        added = []
+        for ms in (meta_res.get('songs') or []):
+            if not isinstance(ms, dict) or not ms.get('supported'):
+                continue
+            title = str(ms.get('title') or '').strip()
+            artist = str(ms.get('artist') or '').strip()
+            if not title:
+                continue
+            song, art = title, artist
+            parts = [p.strip() for p in re.split(r'\s+[-–—]\s+', title) if p.strip()]
+            if len(parts) >= 2 and not art:
+                art, song = parts[0], parts[-1]
+            k = norm_text(song)
+            if not k or k in have:
+                continue
+            have.add(k)
+            added.append({'artist': art, 'song': song, 'aliases': [song], 'lang': '',
+                          'meta_evidence': ms.get('evidence') or 'meta'})
+            if len(sources) + len(added) >= max_songs:
+                break
+        det['meta_songid_merged'] = len(added)
+        if added:
+            det['sources'] = sources + added
+            det['meta_songid_note'] = '简介/评论区歌名+LLM+ASR 补全 %d 首来源歌' % len(added)
+        return det
+    except Exception:
+        return det
+
+
 def generate_for_item(item, asr=None, deps=None, config=None, force=False, write=True):
     """生成（或复用）某视频的多歌混剪歌词；写缓存 + 写 lyric_archive。
 
@@ -2179,6 +2272,20 @@ def generate_for_item(item, asr=None, deps=None, config=None, force=False, write
         except Exception:
             asr = None
 
+    # 3.5) W53：简介/评论区歌名 → LLM 分析 + ASR 多证据（补全来源歌/顺序；失败静默跳过，不影响原流程）
+    meta_res = None
+    try:
+        mfn = deps.get('meta_songid')
+        if callable(mfn):
+            mcfg = _meta_songid_cfg(cfg)
+            if mcfg.get('enabled'):
+                mcfg.update({'mode': 'mashup', 'force': True, 'dur': round(_duration_of(item), 2)})
+                meta_res = mfn(item, (asr.get('lines') if isinstance(asr, dict) else None), mcfg)
+    except Exception:
+        meta_res = None
+    if isinstance(meta_res, dict) and meta_res.get('ok') and meta_res.get('used'):
+        det = _merge_meta_into_det(det, meta_res, cfg)
+
     # 4) 抓来源歌原词 + 参考词
     chosen = {'ref': None, 'sources': []}
     tried = {}
@@ -2200,6 +2307,17 @@ def generate_for_item(item, asr=None, deps=None, config=None, force=False, write
     res['key'] = key or res.get('key')
     res['ts'] = time.time()
     res['mashup_tried'] = tried
+    # W53：附带元数据歌单分析结果（诊断/前端可见；未运行时不加字段，保持既有行为）
+    if isinstance(meta_res, dict) and meta_res.get('ok'):
+        _ms_pub = {k: meta_res.get(k) for k in (
+            'ok', 'used', 'source', 'fallback', 'timeline_ok', 'timeline_source', 'asr_support_ratio',
+            'reject_reason', 'evidence', 'llm', 'note', 'elapsed_sec')}
+        _ms_pub['merged_sources'] = int(det.get('meta_songid_merged') or 0)
+        res['meta_songlist'] = [dict(x) for x in (meta_res.get('songs') or []) if isinstance(x, dict)]
+        res['llm_order'] = list(meta_res.get('names') or [])
+        res['meta_songid'] = _ms_pub
+        if det.get('meta_songid_note'):
+            res['match_note'] = (res.get('match_note') or '') + '；' + str(det['meta_songid_note'])
     res['mashup_compute_ms'] = int((time.time() - t_start) * 1000)
     res['cached'] = False
     try:

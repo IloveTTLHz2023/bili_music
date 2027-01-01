@@ -332,6 +332,21 @@ def _fetch_provider_direct(pid, item, queries, want_alts=False):
     return fn(item, queries)
 
 
+def _title_version_song_bases(item):
+    """W96：标题括号里的「X版」取 X（如「（雨爱版）」→ 雨爱），仅用于放行与视频明确标注同曲名的 DJ/Remix 候选。"""
+    blob = (str((item or {}).get('title') or '') + ' ' + str((item or {}).get('main_title') or '')
+            + ' ' + str((item or {}).get('part') or ''))
+    out = []
+    for m in re.finditer(r'[（(\[【]([^（）()\[\]【】]{1,24}?)\s*版[）)\]】]', blob):
+        b = re.sub(r'[\W_]+', '', m.group(1).lower())
+        if len(b) >= 2 and b not in {
+                '完整', '纯享', '高清', '高燃', '超燃', '女声', '男声', '女生', '男生', '翻唱', '现场', '伴奏',
+                '纯音乐', '加长', '官方', '原唱', '原版', '无损', '合集', '串烧', '联动', '舞台', '变速', '加速',
+                '升调', '降调', '混剪', '剪辑', '中文', '英文', '日语', '粤语', 'live', 'dj', 'remix', 'mix', 'ai', 'mv', 'bgm'}:
+            out.append(b)
+    return out
+
+
 def _is_version_mismatch(res, item):
     """剔除伴奏版/翻唱语种版/非目标现场版错配。"""
     match = str((res or {}).get('match') or '')
@@ -350,7 +365,20 @@ def _is_version_mismatch(res, item):
         # 若视频标签/标题有 live 线索不排除；_LIVE_ORCH_RE 已查 blob
         return '候选为 Live 现场版而视频非现场标注（%s）' % match[:40]
     if _SPEED_VER_RE.search(match) and not _SPEED_VER_RE.search(blob):
-        return '候选为变速/DJ/Remix 版而视频未标注（时间轴速度不同，%s）' % match[:40]
+        # W96：标题用「（X版）」明确标注是 X 的版本（如「（雨爱版）」），该曲的 DJ/Remix 候选放行
+        _allow_ver = False
+        try:
+            _sn = str((res or {}).get('song_name') or '') or re.split(r'\s+-\s+', match, 1)[0]
+            _sn_n = re.sub(r'[\W_]+', '', _sn.lower())
+            if _sn_n:
+                for _vb in _title_version_song_bases(item):
+                    if _sn_n == _vb or (len(_vb) >= 2 and (_vb in _sn_n or _sn_n in _vb)):
+                        _allow_ver = True
+                        break
+        except Exception:
+            _allow_ver = False
+        if not _allow_ver:
+            return '候选为变速/DJ/Remix 版而视频未标注（时间轴速度不同，%s）' % match[:40]
     # W24 语种版本后缀守卫：候选明确标注 English/Japanese/Korean Ver.，而视频标题/分P未标对应语种版本 → 剔除
     if _EN_VER_RE.search(match) and not re.search(r'英文|英语|english', blob, re.I):
         return '候选为英文版歌词而视频未标注英文版本（%s）' % match[:40]
@@ -918,13 +946,14 @@ def _run_lrc_pool(pids, item, queries, timeout, ctx, tried, exclude, dur, medley
             tried.append({'stage': 'P2_lrc', 'source': pid, 'ok': False,
                           'reason': '任务已取消，中断该源等待', 'ms': round((time.time() - t_st) * 1000)})
             continue
-        th.join(timeout=max(0.0, min(8.0, deadline - time.time())))
+        # W96：按配置的 lrc_timeout 等待（原硬编码 8s 会误杀网易云多候选取词约 10~12s 的正常返回）
+        th.join(timeout=max(0.0, deadline - time.time()))
         with res_lock:
             r = results.get(pid)
             got = pid in results
         if not got and not any(t.get('source') == pid and t.get('reason') == '任务已取消，中断该源等待' for t in tried):
             tried.append({'stage': 'P2_lrc', 'source': pid, 'ok': False,
-                          'reason': '源查询超时（>8s/预算耗尽）', 'ms': round((time.time() - t_st) * 1000)})
+                          'reason': '源查询超时（>%gs/预算耗尽）' % float(timeout), 'ms': round((time.time() - t_st) * 1000)})
     if ctx.is_cancelled():
         pool_abort.set()
         return None
@@ -2182,6 +2211,15 @@ def _songid_auto_candidate(item, key):
         }
         if len(res['lines']) < 3:
             return None, meta
+        # W96：识曲缓存可能命中另一版本（如 Live 版词覆盖到 116s 而视频只有 95s），超尾严重则不自动采用，交给 P2 曲库按本曲重选
+        try:
+            _dur_sid = float((item or {}).get('duration') or 0.0)
+            if _dur_sid > 30.0:
+                _ov_sid, _ = _lyr_s.lyric_overrun_bad(res['lines'], _dur_sid)
+                if _ov_sid:
+                    return None, None
+        except Exception:
+            pass
         return res, meta
     except Exception:
         return None, None
