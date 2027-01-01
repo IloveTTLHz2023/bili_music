@@ -10,3 +10,14 @@
 .cover-wrap.m-pulse::before{animation:none!important}
 html.bm-cg-card-on body .now-card.now-card::after{animation:none!important}
 html.bm-cg-card-on body .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl::after{animation:none!important}
+/* W98：停掉 18s 背景渐变往返流动（与环绕叠加形成慢呼吸）；静态化同名 keyframes，后加载覆盖 W24 */
+@keyframes bm26GradFlow{0%,100%{background-position:50% 50%}}
+html.bm26-grad-anim body #stage .now-card.now-card.bm-w6-ws #bmW6Ctl#bmW6Ctl,
+html.bm26-grad-anim body #stage .now-card.now-card.bm-w6-ws #lyricBox.lyric-box,
+html.bm26-grad-anim body #stage .now-card.now-card.bm-w6-ws #bmW6Que#bmW6Que,
+html.bm26-grad-anim body #stage .now-card.now-card.bm-w6-ws #bmW22CmWrap#bmW22CmWrap,
+html.bm26-grad-anim body #stage .now-card.now-card.bm-w6-ws #bmW15Card#bmW15Card{animation:none!important}
+/* W98 M3：KTV 态复用生产底栏与评论抽屉，仅做层级映射；零新增 DOM/实例/定时器 */
+html#bm16root body#bm16body.bm24-ktv-on #app#app{z-index:auto!important}
+html#bm16root body#bm16body.bm24-ktv-on footer.playerbar.bm16-bar{z-index:140!important}
+html body.bm24-ktv-on #cmDrawer{z-index:150!important}
