@@ -128,10 +128,24 @@ DEFAULT_CONFIG = {
         'on_align_degraded': True,    # 触发位②：对齐失败/降级回退时尝试
         'min_accepted_lines': 2,      # 护栏 accepted 行数下限（护栏通过门槛）
     },
+    # W53：长视频/串烧/混剪「简介+评论区歌名信息 → LLM 分析 + ASR 多证据 → 歌名顺序与时间轴」工作流（默认开启）。
+    # 介入范围：歌单初始化 + 已有 ASR 缓存载入之后，仅增强/补全（缺时间轴时用元数据+LLM+ASR 定时间轴；缺歌名时补有序歌单），
+    # 绝不覆盖显式时间轴、不删除既有可用分段；LLM 失败/超时/非法 JSON/护栏拒绝 → 静默回退原逻辑。
+    # 关闭：{'enabled': False} 或环境变量 BM_LONGMIX_META_SONGID=0。
+    'meta_songid': {
+        'enabled': True,
+        'min_duration': 420.0,       # 长视频触发阈值（秒）；串烧/混剪/显式标记可提前触发
+        'llm_timeout_sec': 18.0,     # 本地 1B 分析墙钟上限（超时静默回退）
+        'comment_timeout_sec': 6.0,  # 评论区只读请求墙钟上限
+        'max_comments': 20,          # W55：含时间戳歌单的热评可能排 10 名外，扩到 20 条并优先歌单评论
+    },
     # W91 长串烧歌词取舍模式（可配置回退；也可用环境变量 BM_LONGMIX_LYRIC_MODE 覆盖；改后需 force 重新生成长混剪歌词才生效）：
     #   'excerpt'（默认）= 人声证据裁剪 sung_excerpt（W85 起 + W87 放宽阈值后的生产行为：只留真唱原词句并逐句锚定，召回/对位最好）；
     #   'full'           = 旧版（W85 之前）survival_hint 行为：整首原词在段内做 ASR 拟合铺满（行数最多，但部分句为比例定位/含未唱句）。
     'lyric_mode': '',
+    # W93-C：ordered（评论区/简介歌单，无时间轴）→ LLM+ASR 定序升级为估计时间轴。
+    # 仅在拿到 ≥3 个候选歌名 + ≥8 行 ASR 证据且融合置信度达标时才升级（否则保持旧 ordered 行为零回归）。
+    'ordered_llm_refine': True,
 }
 
 _MIX_TITLE_RE = re.compile(
@@ -1157,6 +1171,7 @@ def _normalize_deps(deps):
       lyric_for(item, name, dur_hint) -> lines|None  按歌名拿原词 LRC（可走缓存/曲库）
       align(item, seg_meta, cand_lines, asr_lines, tier, partial, opts) -> fit dict  （可选，自定义对齐器）
       llm_assist(item, seg_meta, asr_lines, opts) -> dict  分段级 LLM 找词桥接结果（可选，W43；返回 None 表示回退原逻辑）
+      meta_songid(item, asr_lines, opts) -> dict  W53 简介/评论歌名→LLM+ASR 歌单顺序/时间轴结果（可选；缺省跳过）
       archive_get(item) -> dict|None         已固化歌词/档案读取
       archive_put(item, result) -> None      完成时固化
       store_load(key) -> state|None          断点续跑检查点读取
@@ -1166,7 +1181,7 @@ def _normalize_deps(deps):
     d = dict(deps or {})
     out = {}
     for k in ('asr_read_cached', 'asr_transcribe', 'energy_boundaries', 'identify', 'lyric_for', 'excerpt_pool', 'align',
-              'discover', 'archive_get', 'archive_put', 'store_load', 'store_save', 'emit', 'llm_assist'):
+              'discover', 'archive_get', 'archive_put', 'store_load', 'store_save', 'emit', 'llm_assist', 'meta_songid'):
         v = d.get(k)
         out[k] = v if callable(v) else None
     out['clock'] = d.get('clock') if callable(d.get('clock')) else None
@@ -1256,6 +1271,10 @@ class LongMixScheduler:
         self._llm_assist_ok = 0         # W43：护栏通过并采用次数
         self._llm_assist_wall = 0.0     # W43：累计墙钟耗时（秒，用于 budget_sec）
         self._llm_last = {}             # W44.3：最近一次 LLM 辅助尝试的诊断信息（原因/provider/model/错误码）
+        self._meta_songid_res = None    # W53：简介/评论区歌名→LLM+ASR 工作流原始结果（None=未运行）
+        self._meta_songlist = []        # W53：LLM 分析并护栏后的歌单（含时间/来源/置信度）
+        self._llm_order = []            # W53：LLM 确定的歌名顺序
+        self._meta_songid_diag = {}     # W53：工作流诊断（是否采用/回退原因）
         self._last_checkpoint_at = self.started_at
         self._ticks = 0
         self.est_rtf = 0.35
@@ -1290,6 +1309,10 @@ class LongMixScheduler:
         # 5) 已有 ASR 缓存复用（零 GPU）
         if not self.done:
             self._load_cached_asr()
+
+        # 5.5) W53：简介/评论区歌名信息 → LLM 分析 + ASR 多证据 → 歌单顺序/时间轴（可选增强，失败静默回退）
+        if not self.done:
+            self._meta_songid_stage()
 
         self._emit({
             'type': 'long_mix_start', 'key': self.key, 'duration': round(self.dur, 2),
@@ -1405,9 +1428,42 @@ class LongMixScheduler:
                     s['finalized'] = True
             self._reindex_segments()
         elif mode == 'ordered' and len(names) >= 1:
-            self.playlist_mode = 'ordered'
-            self.names = names
-            self.name_cursor = 0
+            # W93-C：无时间轴歌单 → playlist_llm_router 用「简介/评论歌单 + ASR 分块证据」
+            # LLM 定序 + 多重证据融合，估计每首起始时间（ASR 段边界），升级为 timed 固定分段。
+            # 失败/低置信/无 ASR 时保持旧 ordered 行为（name_cursor 顺序分配），零回归。
+            ref = None
+            if self.cfg.get('ordered_llm_refine') is not False:
+                try:
+                    import playlist_llm_router as _plr
+                    ref = _plr.refine(item)
+                except Exception:
+                    ref = None  # W93C refine 失败只回退旧行为，不影响收尾
+            if ref and ref.get('ok') and len(ref.get('timed') or []) >= 2:
+                self.playlist_mode = 'timed'
+                self.playlist_source = ((src_label + ' + ') if src_label else '') + 'W93C ASR定序'
+                self.timed_fixed = True
+                self.names = []
+                self.name_cursor = 0
+                segs = build_timed_segments(ref['timed'], self.dur, self.cfg)
+                self.segments = [self._new_segment(s['start'], s['end'], True, name_hint=s.get('name_hint') or '',
+                                                   timed=True, kind=s.get('kind') or 'song') for s in segs]
+                for s, src2 in zip(self.segments, segs):
+                    if src2.get('kind') == 'intro':
+                        s['status'] = 'skipped'
+                        s['finalized'] = True
+                self._reindex_segments()
+                try:
+                    self.stats['w93c_refine'] = ref.get('report') or {}
+                except Exception:
+                    pass
+                self._emit({'type': 'long_mix_playlist_refined_w93c', 'key': self.key,
+                            'n_timed': len(ref.get('timed') or []),
+                            'llm_used': bool((ref.get('report') or {}).get('llm_used')),
+                            'conf': (ref.get('report') or {}).get('conf')})
+            else:
+                self.playlist_mode = 'ordered'
+                self.names = names
+                self.name_cursor = 0
         else:
             self.playlist_mode = 'dynamic'
             self.names = []
@@ -2500,6 +2556,163 @@ class LongMixScheduler:
         except Exception:
             return None
 
+    # ---------- W53：简介/评论区歌名 → LLM 分析 + ASR 多证据 → 歌单顺序/时间轴 ----------
+    def _meta_songid_cfg(self):
+        base = dict(DEFAULT_CONFIG.get('meta_songid') or {})
+        cur = self.cfg.get('meta_songid')
+        if isinstance(cur, dict):
+            base.update(cur)
+        elif isinstance(cur, bool):
+            base['enabled'] = bool(cur)
+        return base
+
+    def _meta_songid_payload(self):
+        """把 W53 工作流结果整理为可回传/可缓存的字段（不含 prompt 原文）。"""
+        res = getattr(self, '_meta_songid_res', None)
+        if not isinstance(res, dict):
+            diag = getattr(self, '_meta_songid_diag', None) or {}
+            return {'enabled': bool(self._meta_songid_cfg().get('enabled')), 'used': False,
+                    'reason': str(diag.get('reason') or 'not_run')}
+        return {
+            'enabled': bool(res.get('enabled', True)),
+            'used': bool(res.get('used')),
+            'ok': bool(res.get('ok')),
+            'source': str(res.get('source') or 'meta_songid'),
+            'fallback': str(res.get('fallback') or ''),
+            'timeline_ok': bool(res.get('timeline_ok')),
+            'timeline_source': str(res.get('timeline_source') or ''),
+            'asr_support_ratio': round(_fnum(res.get('asr_support_ratio'), 0.0), 3),
+            'names': list(res.get('names') or []),
+            'timed': [list(x) for x in (res.get('timed') or [])],
+            'segments': [dict(x) for x in (res.get('segments') or []) if isinstance(x, dict)],
+            'evidence': dict(res.get('evidence') or {}),
+            'llm': dict(res.get('llm') or {}),
+            'note': str(res.get('note') or ''),
+            'elapsed_sec': res.get('elapsed_sec'),
+            'adopted': str((getattr(self, '_meta_songid_diag', None) or {}).get('adopted') or ''),
+        }
+
+    def _assign_ordered_hints(self):
+        """给已存在的待处理分段（ASR 缓存提前聚类出的）按顺序补歌名提示：只补空 hint，不动已产出分段。"""
+        if not self.names or self.timed_fixed or self.no_auto_segments:
+            return
+        segs = [s for s in self.segments if s.get('kind', 'song') == 'song' and not s.get('name_hint')
+                and not s.get('finalized') and not s.get('updates') and not s.get('lines')]
+        segs.sort(key=lambda s: float(s.get('start') or 0.0))
+        idx = 0
+        for s in segs:
+            if idx >= len(self.names):
+                break
+            s['name_hint'] = self.names[idx]
+            idx += 1
+        self.name_cursor = max(int(self.name_cursor or 0), idx)
+
+    def _apply_timed_playlist(self, timed):
+        """用「元数据+LLM+ASR 融合时间轴」替换初始歌单分段（仅当尚未产出任何歌词行时；否则不动）。"""
+        rows = []
+        for x in (timed or []):
+            try:
+                if isinstance(x, dict):
+                    t = _fnum(x.get('start', x.get('t', -1.0)), -1.0)
+                    nm = str(x.get('title') or x.get('name') or '').strip()
+                else:
+                    t = _fnum(x[0], -1.0)
+                    nm = str(x[1] if len(x) > 1 else '').strip()
+            except Exception:
+                continue
+            if t < 0 or not nm:
+                continue
+            if self.dur and t > self.dur + 1.0:
+                continue
+            rows.append([round(float(t), 2), nm])
+        if len(rows) < 2:
+            return False
+        segs = build_timed_segments(rows, self.dur, self.cfg)
+        if len([s for s in segs if s.get('kind') != 'intro']) < 2:
+            return False
+        if any(s.get('finalized') or s.get('lines') or s.get('updates') for s in self.segments):
+            return False
+        self.playlist_mode = 'timed'
+        self.playlist_source = '简介/评论区歌名 + LLM 分析 + ASR 证据（meta_songid）'
+        self.names = []
+        self.name_cursor = 0
+        self.timed_fixed = True
+        new_segments = []
+        for s in segs:
+            seg = self._new_segment(s['start'], s['end'], True, name_hint=s.get('name_hint') or '',
+                                    timed=True, kind=s.get('kind') or 'song')
+            if s.get('kind') == 'intro':
+                seg['status'] = 'skipped'
+                seg['finalized'] = True
+            new_segments.append(seg)
+        self.segments = new_segments
+        self._reindex_segments()
+        return True
+
+    def _meta_songid_stage(self):
+        """W53：在歌单初始化与 ASR 缓存载入之后运行（只增强/补全；显式时间轴不动；失败静默回退原逻辑）。"""
+        cfg = self._meta_songid_cfg()
+        self._meta_songid_diag = {'enabled': bool(cfg.get('enabled')), 'used': False, 'adopted': ''}
+        if self.done or self.timed_fixed:
+            self._meta_songid_diag['reason'] = 'already_timed_or_done'
+            return
+        if not cfg.get('enabled'):
+            self._meta_songid_diag['reason'] = 'disabled'
+            return
+        fn = self.deps.get('meta_songid')
+        if not callable(fn):
+            self._meta_songid_diag['reason'] = 'deps_missing'
+            return
+        opts = dict(cfg)
+        opts.update({'mode': 'long_mix', 'force': True, 'dur': round(float(self.dur), 2),
+                     'playlist_mode': self.playlist_mode})
+        t0 = self._now()
+        try:
+            res = fn(self.item, [list(x) for x in self.asr_lines], opts)
+        except Exception:
+            res = None
+        t1 = self._now()
+        self._sync_clock()
+        wall = max(0.0, t1 - t0)
+        if not isinstance(res, dict):
+            self._meta_songid_diag['reason'] = 'no_result'
+            return
+        self._meta_songid_res = res
+        self.stats['meta_songid_wall_sec'] = round(_fnum(self.stats.get('meta_songid_wall_sec'), 0.0) + wall, 3)
+        if not res.get('ok') or not res.get('used'):
+            self._meta_songid_diag.update({'reason': str(res.get('fallback') or 'not_used'),
+                                           'ok': bool(res.get('ok'))})
+            return
+        self._meta_songlist = [dict(x) for x in (res.get('songs') or []) if isinstance(x, dict)]
+        self._llm_order = [str(x.get('title') or '') for x in self._meta_songlist if x.get('title')]
+        adopted = ''
+        timed = res.get('timed') or []
+        if res.get('timeline_ok') and isinstance(timed, list) and len(timed) >= 2:
+            if self._apply_timed_playlist(timed):
+                adopted = 'timed'
+        if not adopted:
+            names = [str(x).strip() for x in (res.get('names') or []) if str(x).strip()]
+            if len(names) >= 2 and self.playlist_mode in ('none', 'dynamic'):
+                self.playlist_mode = 'ordered'
+                self.names = names[:64]
+                self.name_cursor = 0
+                self.playlist_source = '简介/评论区歌名 + LLM 分析 + ASR 证据'
+                self._assign_ordered_hints()
+                adopted = 'ordered'
+            elif len(names) >= 2 and self.playlist_mode == 'ordered' and self.names and len(names) > len(self.names):
+                # 已有有序歌单：仅当原歌单是新歌单子集时补全（保守，不改既有顺序）
+                old_norm = [norm_text(x) for x in self.names]
+                new_norm = [norm_text(x) for x in names]
+                if all(x in new_norm for x in old_norm):
+                    self.names = names[:64]
+                    self.playlist_source = (self.playlist_source or '') + ' + meta_songid 补全'
+                    adopted = 'ordered_extended'
+        self._meta_songid_diag.update({'used': bool(adopted), 'adopted': adopted or 'none',
+                                       'reason': str(res.get('note') or '')[:160]})
+        if adopted:
+            self._emit({'type': 'long_mix_meta_songid', 'key': self.key, 'adopted': adopted,
+                        'songs': len(self._meta_songlist), 'playlist_mode': self.playlist_mode})
+
     def _lyric_mode(self):
         """W91：长串烧歌词取舍模式。'excerpt'（默认，人声证据裁剪）| 'full'（旧版整首原词按段铺，回退用）。"""
         try:
@@ -2536,6 +2749,31 @@ class LongMixScheduler:
         best, fit = pick_sung_excerpt_from_candidates(pool, seg_ev, st, en, hint)
         if not best or fit is None:
             return False
+        # W54：原词候选对本段人声证据覆盖过低（版本不对/改词/识别失败）→ 改用本段 ASR 原句，宁填勿漏
+        try:
+            _ev_n = int(fit.get('ev_valid') or 0)
+            if _ev_n >= 4 and (int(fit.get('matched') or 0) < max(2, int(0.25 * _ev_n)) or float(fit.get('cov_t') or 0.0) < 0.35):
+                seg['_ex_done'] = True
+                seg['asr_only'] = True
+                seg['sung_excerpt'] = False
+                seg['cand_lines'] = best.get('lines')
+                seg['lyric_name'] = str(best.get('title') or hint)
+                seg['source'] = 'sung_excerpt_low_to_asr'
+                seg['score'] = _fnum(fit.get('cov_t'), 0.0)
+                seg['info'] = {'matched': fit.get('matched'), 'out_count': 0, 'cov_t': fit.get('cov_t'),
+                               'conf': fit.get('conf'), 'fallback': 'asr_only_low_excerpt'}
+                _asr_fb = clean_asr_lines([[x[0], x[1], x[2]] for x in seg_ev], st, en,
+                                          {'min_line_gap': float(self.cfg['min_line_gap'])})
+                seg['lines'] = [[round(float(t), 2), str(tx)] for t, tx in _asr_fb][:400]
+                seg['info']['out_count'] = len(seg['lines'])
+                if seg['lines']:
+                    self._append_lines(seg['lines'])
+                if 'excerpt_low_to_asr' not in self.degraded_reasons:
+                    self.degraded_reasons.append('excerpt_low_to_asr')
+                self._finish_segment(seg, max(en, _fnum(seg.get('end'), en)), low=True, skip_reason='')
+                return True
+        except Exception:
+            pass
         seg['_ex_done'] = True
         lines = [[t, tx] for t, tx in (fit.get('lines') or []) if st - 0.6 <= t <= en + 0.4]
         seg['asr_only'] = False
@@ -3573,6 +3811,9 @@ class LongMixScheduler:
             out.setdefault('llm_used', bool((out.get('llm_assist') or {}).get('used')))
             out.setdefault('llm_segments_assisted', int((out.get('llm_assist') or {}).get('segments_assisted') or 0))
             out.setdefault('llm_model', str((out.get('llm_assist') or {}).get('model') or ''))
+            out.setdefault('meta_songlist', list(self._meta_songlist or []))
+            out.setdefault('llm_order', list(self._llm_order or []))
+            out.setdefault('meta_songid', self._meta_songid_payload())
             return out
         done = self.done if final is None else bool(final)
         state = self.result_state()
@@ -3639,6 +3880,10 @@ class LongMixScheduler:
             'llm_used': bool(self._llm_assist_ok > 0),
             'llm_segments_assisted': int(self._llm_assist_ok or 0),
             'llm_model': str((getattr(self, '_llm_last', None) or {}).get('model') or ''),
+            # W53：简介/评论区歌名 → LLM 分析 + ASR 多证据（歌单顺序/时间轴）结果
+            'meta_songlist': [dict(x) for x in (self._meta_songlist or [])],
+            'llm_order': list(self._llm_order or []),
+            'meta_songid': self._meta_songid_payload(),
             'ts': round(self._now(), 3),
         }
         if _clip_res:
@@ -3874,6 +4119,93 @@ def _align_evidence_stream(ev_sub, et_sub, ref_str, line_spans):
     return hits
 
 
+# ===== W54：excerpt v2 —— 拼音读音 DP 对齐（补齐字符流匹配因 ASR 谐音错字漏掉的「真唱行」） =====
+_EX_PHON_CACHE = {}
+
+
+def _ex_v2_enabled():
+    try:
+        return str(os.environ.get('BM_LONG_MIX_EXCERPT_V2', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')
+    except Exception:
+        return True
+
+
+def _ex_phon_key(txt):
+    tx = str(txt or '').strip()
+    if tx in _EX_PHON_CACHE:
+        return _EX_PHON_CACHE[tx]
+    k = ''
+    try:
+        if re.search(r'[\u4e00-\u9fff]', tx):
+            try:
+                from pypinyin import lazy_pinyin, Style
+                k = ''.join(x for x in lazy_pinyin(tx, style=Style.NORMAL, errors='ignore') if x and x.isalnum())
+            except Exception:
+                k = _ex_norm_txt(tx)
+        else:
+            k = re.sub(r'[\s\W_]+', '', tx.lower())
+    except Exception:
+        k = _ex_norm_txt(tx)
+    if len(_EX_PHON_CACHE) > 40000:
+        _EX_PHON_CACHE.clear()
+    _EX_PHON_CACHE[tx] = k
+    return k
+
+
+def _ex_phon_sim(a, b):
+    ka, kb = _ex_phon_key(a), _ex_phon_key(b)
+    if not ka or not kb:
+        return 0.0
+    if ka == kb:
+        return 1.0
+    if len(ka) < 2 or len(kb) < 2:
+        return 1.0 if (ka in kb or kb in ka) else 0.0
+    sa = {ka[i:i + 2] for i in range(len(ka) - 1)}
+    sb = {kb[i:i + 2] for i in range(len(kb) - 1)}
+    return 2.0 * len(sa & sb) / max(1, len(sa) + len(sb))
+
+
+def _ex_phon_align(cand, ev, thr=0.45):
+    """单调 DP 对齐候选歌词行 -> 本段人声证据行；返回 [(ci, ei, sim)]。纯 CPU 轻量。"""
+    G, A = len(cand), len(ev)
+    if not G or not A:
+        return []
+    S = [[_ex_phon_sim(cand[i][1], ev[j][2]) for j in range(A)] for i in range(G)]
+    dp = [[0.0] * (A + 1) for _ in range(G + 1)]
+    bk = [[0] * (A + 1) for _ in range(G + 1)]
+    for i in range(1, G + 1):
+        Si = S[i - 1]
+        dpi = dp[i]
+        dpim = dp[i - 1]
+        bki = bk[i]
+        for j in range(1, A + 1):
+            best = dpim[j]
+            op = 1
+            if dpi[j - 1] > best:
+                best = dpi[j - 1]
+                op = 2
+            s = Si[j - 1]
+            if s >= thr and dpim[j - 1] + s > best:
+                best = dpim[j - 1] + s
+                op = 3
+            dpi[j] = best
+            bki[j] = op
+    i, j = G, A
+    pairs = []
+    while i > 0 and j > 0:
+        op = bk[i][j]
+        if op == 3:
+            pairs.append((i - 1, j - 1, round(S[i - 1][j - 1], 3)))
+            i -= 1
+            j -= 1
+        elif op == 1:
+            i -= 1
+        else:
+            j -= 1
+    pairs.reverse()
+    return pairs
+
+
 def align_sung_excerpt(cand_lines, ev_lines, seg_start, seg_end):
     """从参考 LRC 中只截取「在本段人声证据里真唱过」的句子并锚定到真实人声时间。
 
@@ -3962,17 +4294,46 @@ def align_sung_excerpt(cand_lines, ev_lines, seg_start, seg_end):
             continue
         rows.append(h)
 
+    # W54 excerpt v2：字符流漏检的「真唱行」用拼音读音 DP 对齐补齐（已字符命中行保持原高置信时间）
+    if _ex_v2_enabled() and rows is not None:
+        try:
+            ph_pairs = _ex_phon_align(cand, ev, thr=0.45)
+            if ph_pairs:
+                char_ci = {r['ci']: r for r in rows}
+                add_rows = []
+                for ci, ei, sm in ph_pairs:
+                    if ci in char_ci:
+                        continue
+                    tx = cand[ci][1]
+                    if not tx or _is_credit_line_enh(tx):
+                        continue
+                    add_rows.append({'ci': ci, 'txt': tx, 't': round(float(ev[ei][0]), 2),
+                                     'conf': round(max(0.25, min(0.85, float(sm) * 0.7)), 3), 'n_cont': 0})
+                if add_rows:
+                    rows_all = rows + add_rows
+                    rows_all.sort(key=lambda h: (h['t'], -h['conf']))
+                    rows2 = []
+                    for h in rows_all:
+                        if rows2 and h['t'] - rows2[-1]['t'] < 1.15:
+                            if h['conf'] > rows2[-1]['conf'] + 0.12 and h['ci'] != rows2[-1].get('ci'):
+                                rows2[-1] = h
+                            continue
+                        rows2.append(h)
+                    rows = rows2
+        except Exception:
+            pass
+
     extra = []
     for k in range(len(rows) - 1):
         r0, r1 = rows[k], rows[k + 1]
         ci0, ci1 = r0['ci'], r1['ci']
         dc = ci1 - ci0 - 1
         dt = r1['t'] - r0['t']
-        if 1 <= dc <= 5 and 2.0 < dt <= 60.0:
+        if 1 <= dc <= 6 and 2.0 < dt <= 120.0:
             lt0, lt1 = cand[ci0][0], cand[ci1][0]
             if lt1 > lt0:
                 lrc_dt = lt1 - lt0
-                if 0.35 <= lrc_dt / dt <= 2.8:
+                if 0.25 <= lrc_dt / dt <= 3.5:
                     for cc in range(ci0 + 1, ci1):
                         frac = max(0.15, min(0.85, (cand[cc][0] - lt0) / lrc_dt))
                         ti = r0['t'] + frac * dt
@@ -3997,7 +4358,9 @@ def align_sung_excerpt(cand_lines, ev_lines, seg_start, seg_end):
             covered_ev += 1
     ev_line_cov = covered_ev / float(max(1, ev_valid))
     short_frac = sum(1 for l in final_lines if len(_ex_norm_txt(l[1])) <= 5) / float(max(1, len(final_lines)))
-    score = ev_line_cov * 30.0 + span_ratio * 8.0 + mean_conf * 10.0 - short_frac * 6.0
+    # W54：证据覆盖率相同时优先「解释更多真唱行」的完整候选（避免短候选/截断候选抢分导致漏句）
+    match_ratio = min(1.0, len(rows) / float(max(1, ev_valid)))
+    score = ev_line_cov * 30.0 + match_ratio * 12.0 + span_ratio * 8.0 + mean_conf * 10.0 - short_frac * 6.0
     out.update({'lines': final_lines, 'matched': len(rows), 'out_count': len(final_lines),
                 'cov_t': round(ev_line_cov, 3), 'conf': round(mean_conf, 3), 'score': round(score, 3)})
     return out
@@ -4785,6 +5148,28 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
         except Exception:
             return None
 
+    def _meta_songid(it, asr_lines, opts=None):
+        """W53：简介/评论区歌名 → LLM 分析 + ASR 多证据（惰性导入；异常/超时静默返回 None 走原逻辑）。"""
+        try:
+            o = dict(opts or {})
+            if not o.get('enabled', True):
+                return None
+            import long_video_meta_songid as _ms
+
+            def _read_asr(itm):
+                try:
+                    import smart_lyric as _sm
+                    d = _sm.read_cached_asr(itm, max_sec=0)
+                    if isinstance(d, dict) and d.get('lines'):
+                        return {'lines': d.get('lines') or []}
+                except Exception:
+                    pass
+                return None
+
+            return _ms.run_meta_songid(it, asr_lines=asr_lines, deps={'read_asr': _read_asr}, config=o)
+        except Exception:
+            return None
+
     deps.update({
         'clock': _clock, 'capability': _capability, 'discover': _discover if use_discover else None,
         'asr_read_cached': _asr_read_cached, 'asr_transcribe': _asr_transcribe,
@@ -4794,5 +5179,6 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
         'store_load': _store_load, 'store_save': _store_save,
         'emit': emit,
         'llm_assist': _llm_assist,
+        'meta_songid': _meta_songid,
     })
     return deps

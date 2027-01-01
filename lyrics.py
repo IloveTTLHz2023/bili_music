@@ -140,11 +140,18 @@ def _strip_track_index(s):
     return t2 if len(_norm(t2)) >= 2 else t
 
 
+_GENERIC_PART_RE = re.compile(
+    r'^(?:原片|原版|完整版|高清|修复版?|重制版?|官方版?|正片|片段|上集?|下集?|中集?|无修|原画|'
+    r'字幕版?|mv|live|现场版?|合集|合集版|备份|投稿|视频|版)$', re.I)
+
+
 def _part_title_of(item):
-    """当前分P的干净标题；分P为空或纯序号（P2/第2集）时返回 ''。"""
+    """当前分P的干净标题；分P为空、纯序号（P2/第2集）或通用占位名（原片/完整版/修复）时返回 ''。"""
     it = item if isinstance(item, dict) else {}
     part = str(it.get('part_title') or it.get('part') or '').strip()
     if not part or re.fullmatch(r'(?:[Pp]?\s*\d+|第\s*\d+\s*[集Pp曲首]?)', part):
+        return ''
+    if _GENERIC_PART_RE.match(part):
         return ''
     return _strip_track_index(part)
 
@@ -1617,6 +1624,15 @@ def _title_latin_name_hit(item, name):
         if nt[m.end():m.end() + 1] == 'の':
             continue
         return nn
+    # W95：标题党标题不含歌名时，视频标签原样点名拉丁歌名（如 tag「oblivious」）同样视为点名；
+    # 只认整条标签归一化后与候选歌名完全相等，避免标签描述词误伤。
+    try:
+        if it.get('bvid'):
+            for tg in (_video_tags(it) or []):
+                if _norm(tg) == nn:
+                    return nn
+    except Exception:
+        pass
     return ''
 
 
@@ -2164,6 +2180,22 @@ def _pick_best_timed_candidate(cands, item, queries, source, source_name, fetch_
         if not lines or len(lines) < 4:
             continue
         lines = _ne_real_lines(lines) if source == 'netease' else lines
+        # W95：过滤网易云 LRC 内嵌的「歌手-歌名 / 歌名-歌手」元信息行（如「Kalafina-oblivious」），只删与候选歌手/歌名整行相等者
+        if source == 'netease' and isinstance(song, dict):
+            try:
+                _nm_n = _norm(song.get('name') or '')
+                _ar_ns = [_norm(a.get('name') if isinstance(a, dict) else a) for a in (song.get('artists') or [])]
+                if _nm_n and _ar_ns:
+                    _meta_forms = set()
+                    for _an in _ar_ns:
+                        if _an:
+                            _meta_forms.add(_an + _nm_n)
+                            _meta_forms.add(_nm_n + _an)
+                    _kept = [x for x in lines if _norm(x[1] if isinstance(x, (list, tuple)) and len(x) >= 2 else '') not in _meta_forms]
+                    if len(_kept) >= 4:
+                        lines = _kept
+            except Exception:
+                pass
         if len(lines) < 4:
             continue
         _sg_nm0 = str(song.get('name') or song.get('trackName') or song.get('filename') or '') if isinstance(song, dict) else ''
@@ -2838,6 +2870,69 @@ def _asr_newer(key):
         return False
 
 
+# ----------------------------------------------------------------------------
+# W53：手动覆盖固化保护作用域
+# 用户手动点击任意歌词生成/选源/重打轴入口时，允许绕过 P0 固化锁真正生成新歌词供当前会话显示；
+# 但作用域内对「已固化（confirmed_by_user）/手动对轴（manual_aligned）」缓存的写入一律拒绝，
+# 固化缓存文件保持原样（下次重播仍命中固化歌词）；只有用户再次显式「固化」
+# （confirm_lyrics 写入 confirmed_by_user=True）才覆盖固化缓存。
+# ----------------------------------------------------------------------------
+_MO_LOCK = threading.RLock()
+_MO_KEYS = {}
+
+
+def _is_solidified_cache(cur):
+    """缓存是否为用户固化（confirmed_by_user）或手动对轴（manual_aligned）的权威歌词缓存。"""
+    return bool(isinstance(cur, dict) and cur.get('lines')
+                and (cur.get('confirmed_by_user') or cur.get('manual_aligned')))
+
+
+def manual_override_enter(key):
+    """进入手动覆盖作用域（按 key 计数，可跨同 key 子线程生效；可嵌套）。"""
+    k = str(key or '')
+    if not k:
+        return False
+    with _MO_LOCK:
+        _MO_KEYS[k] = int(_MO_KEYS.get(k, 0)) + 1
+    return True
+
+
+def manual_override_exit(key):
+    """退出手动覆盖作用域。"""
+    k = str(key or '')
+    if not k:
+        return False
+    with _MO_LOCK:
+        n = int(_MO_KEYS.get(k, 0)) - 1
+        if n > 0:
+            _MO_KEYS[k] = n
+        else:
+            _MO_KEYS.pop(k, None)
+    return True
+
+
+def manual_override_active(key):
+    """当前 key 是否处于手动覆盖作用域内。"""
+    k = str(key or '')
+    with _MO_LOCK:
+        return bool(k and _MO_KEYS.get(k, 0) > 0)
+
+
+class manual_override_scope(object):
+    """with lyrics.manual_override_scope(key): ... 手动覆盖作用域（作用域内不覆盖已固化缓存）。"""
+
+    def __init__(self, key):
+        self.key = str(key or '')
+
+    def __enter__(self):
+        manual_override_enter(self.key)
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        manual_override_exit(self.key)
+        return False
+
+
 def _write_cache(key, data, expected_gen=None):
     try:
         import lyric_task_manager as _ltm
@@ -2851,6 +2946,17 @@ def _write_cache(key, data, expected_gen=None):
             data.pop('_task_gen', None)
     except ImportError:
         pass
+    except Exception:
+        pass
+    # W53：手动覆盖作用域内绝不覆盖已固化/手动对轴的权威缓存（仅显式固化写入 confirmed_by_user=True 除外）
+    try:
+        if manual_override_active(key) and not (isinstance(data, dict) and data.get('confirmed_by_user')):
+            if _is_solidified_cache(_read_cache(key)):
+                try:
+                    app.log('lyric cache write skipped (W53 manual override preserves solidified):', key)
+                except Exception:
+                    pass
+                return False
     except Exception:
         pass
     with _LOCK:
@@ -2893,7 +2999,7 @@ def _write_cache(key, data, expected_gen=None):
 # 多源 Provider（B 站 / 网易云 / LRCLIB / 酷狗 / 咪咕 / 本机 ASR）
 # ----------------------------------------------------------------------------
 _CREDIT_LINE_RE = re.compile(
-    r'^(?:(?:作词|作曲|编曲|作词作曲|词|曲|词曲|混音|母带|录音|录音师|录音室|混音师|母带师|和声|和声编写|制作人|制作助理|制作公司|制作|监制|出品人?|出品公司|发行公司|发行|统筹|企划|企划统筹|策划|宣推|宣推统筹|宣推团队|宣发|宣发统筹|宣传|推广|营销|艺人统筹|封面|海报|设计|文案|出品|OP|SP|吉他|贝斯|鼓手|鼓|钢琴|键盘|笛子|二胡|古筝|制谱|乐谱|指挥|乐队|乐团|合唱|弦乐|管弦|配器|演奏|演唱|人声|后期|混音室|录音棚|插画|曲绘|视觉|PV|协力|协力制作|特别感谢|版权|未经许可|本歌曲来自|本字幕由|本视频由)\s*(?:[A-Za-z][A-Za-z /&.()\-]{0,28})?\s*[:：]|'
+    r'^(?:(?:作词|作曲|编曲|作词作曲|词|曲|词曲|混音|母带|录音|录音师|录音室|混音师|母带师|和声|和声编写|制作人|制作助理|制作公司|制作|监制|出品人?|出品公司|发行公司|发行|统筹|企划|企划统筹|策划|宣推|宣推统筹|宣推团队|宣发|宣发统筹|宣传|推广|营销|艺人统筹|封面|海报|设计|文案|出品|OP|SP|吉他|贝斯|鼓手|鼓|钢琴|键盘|笛子|二胡|古筝|制谱|乐谱|指挥|乐队|乐团|合唱|弦乐|管弦|配器|演奏|演唱|人声|后期|混音室|录音棚|插画|曲绘|视觉|PV|协力|协力制作|特别感谢|版权|未经许可|本歌曲来自|本字幕由|本视频由|作詞|編曲|詞曲|詞|製作人?|製作助理|製作公司|監製|發行公司|發行|統籌|企劃|宣傳|推廣|行銷|封面|海報|設計|文案|出品人?|出品公司|吉他|貝斯|鼓手|鋼琴|鍵盤|笛子|二胡|古箏|製譜|樂譜|指揮|樂隊|樂團|合唱|弦樂|管弦|配器|演奏|演唱|人聲|後期|混音室|錄音棚|插畫|曲繪|視覺|協力|特別感謝|版權|未經許可)\s*(?:[A-Za-z][A-Za-z /&.()\-]{0,28})?\s*[:：]|'
     r'.*(?:本字幕由|AI语音识别技术生成|AI技术生成|智能字幕由|TME\s*AI生成|AI歌词生成|智慧大狗|未经著作权人许可|优优独播剧场|продолжение\s+следует|to\s+be\s+continued).*)',
     re.I)
 _CREDIT_LINE2_RE = re.compile(
@@ -2911,7 +3017,8 @@ _CREDIT_ROLE_RE = re.compile(
     r'歌手|cover\s*by|人声|和声|合成器|现场|programming|engineer|composer|lyricist|arranger|producer|mix|master|recording|vocals?|orchestra|choir|conductor|copyist|'
     r'guitar|bass|drums|piano|keyboard|shakuhachi|koto|erhu|guzheng|pipa|flute|violin|cello|viola|synthesizer|language\s*consultant|studio|soundtrack|'
     r'原唱|原曲|翻唱|填词|粤语词|国语词|粤语填词|国语填词|粤语改编|国语改编|日语词|英语词|韩语词|方言词|改编词|中文词|英文词|字幕|音乐总监|音响总监|舞台总监|总监|打击乐|弹拨儿|和音|合音|PGM|Program|Programmer|音频编辑|舞美|舞蹈|灯光|摄影|厂牌|专辑介绍|故事背景|调教|'
-    r'合声|合声编写|主唱|副唱|男声|女声|合作艺人|翻译|美工|视频|特别鸣谢|鸣谢|编/混|配唱|曲改编|戏腔念白|编唱|编舞|\bOP\b|\bSP\b', re.I)
+    r'合声|合声编写|主唱|副唱|男声|女声|合作艺人|翻译|美工|视频|特别鸣谢|鸣谢|编/混|配唱|曲改编|戏腔念白|编唱|编舞|'
+    r'作詞|編曲|詞曲|製作|監製|發行|出品|錄音|混音|母帶|和聲|鋼琴|吉他|貝斯|弦樂|管弦|配器|演奏|人聲|後期|封面|設計|文案|統籌|企劃|宣傳|推廣|版權|特別感謝|製作人|鍵盤|古箏|樂隊|樂團|樂譜|製譜|曲繪|插畫|視覺|協力|指揮|演唱|錄音室|混音室|錄音棚|未經許可|\bOP\b|\bSP\b', re.I)
 # W90-Iter2：英文制作署名不带破折号（Produced by X / Mixed by X / Strings Arranged & Conducted by X）与韩文字幕署名（한글자막 by X）
 _CREDIT_BY_RE = re.compile(
     r'^\s*(?:[A-Za-z]+\s+){0,3}(?:produced|mixed|mastered|engineered|recorded|arranged|conducted|composed|written|translated|adapted|performed|directed|remixed)\b[^,;]{0,40}?\bby\s+\S', re.I)
@@ -3333,6 +3440,13 @@ def _asr_cached_vocal_evidence(item):
         p = re.sub(r'[\s\W_]+', '', txt)
         if len(p) < 2:
             continue
+        # W55：Whisper 在纯音乐/无人声上的短英文幻听（Go/You/The/Oh/Thank you 等）不算持续人声证据
+        pl = p.lower()
+        if re.fullmatch(r'[a-z]+', pl):
+            if len(pl) <= 4 or pl in ('yeah', 'yeahyeah', 'ohh', 'ahh', 'hmm', 'mmm', 'baby', 'honey',
+                                      'comeon', 'thankyou', 'thanks', 'music', 'sorry', 'hello', 'hey',
+                                      'lala', 'nanana', 'woo', 'woah', 'ooh', 'uh', 'yoyo'):
+                continue
         try:
             end = float(x[2]) if len(x) >= 3 and x[2] is not None else t + 2.0
         except Exception:
@@ -3696,6 +3810,12 @@ def _queries_for(item, q=''):
         if re.search(r'[\u3040-\u30ff]', s):
             return (0, abs(min(len(s), 10) - 4))
         if re.search(r'[A-Za-z]{2,}\s+[A-Za-z]{2,}', s):
+            return (1, abs(min(len(s), 18) - 10))
+        # W95：单个拉丁词标签常是原曲名/乐队名（如 oblivious / kalafina），应与多词拉丁标签同级前移；
+        # 过滤技术/版本/泛词标签，仅收长度>=5、非常见停用词的纯拉丁词。
+        if (re.fullmatch(r"[A-Za-z][A-Za-z0-9'\-]{4,}", s)
+                and _norm(s) not in _LATIN_TITLE_NAME_STOP
+                and not re.fullmatch(r'(?i)(?:anime|jpop|jrock|japanese|english|chinese|vocaloid|utau|mmd|vtuber|vtb|vup|amv|mad|meme|dance|nightcore|acg|piano|guitar|tvsize|official|audio|vocal|original|arrange|hires|tv|live|cover|remix|medley|mashup|version|inst)', s)):
             return (1, abs(min(len(s), 18) - 10))
         if re.search(r'[\u4e00-\u9fff]', s):
             return (2, 0 if 3 <= len(s) <= 8 else 1, abs(len(s) - 4))
@@ -11797,7 +11917,37 @@ def get_lyric_by_candidate(item, pid, cid, q=''):
     return res
 
 
-def get_lyrics(item, src='auto', q=None, force=False, probe=False):
+def get_lyrics(item, src='auto', q=None, force=False, probe=False, manual_override=False):
+    """统一歌词入口（W53：manual_override=True 表示用户手动点击生成/选源：可绕过固化锁返回新歌词供当前会话显示，
+    但绝不覆盖已固化/手动对轴缓存；固化缓存原样保留，下次重播仍命中原固化歌词；仅再次手动「固化」才覆盖）。"""
+    if not manual_override:
+        return _get_lyrics_inner(item, src=src, q=q, force=force, probe=probe)
+    key = ''
+    try:
+        key = str((item or {}).get('key') or (item or {}).get('bvid') or '')
+    except Exception:
+        key = ''
+    was_solid = False
+    if key:
+        try:
+            was_solid = _is_solidified_cache(_read_cache(key))
+        except Exception:
+            was_solid = False
+        manual_override_enter(key)
+    try:
+        res = _get_lyrics_inner(item, src=src, q=q, force=force, probe=probe)
+    finally:
+        if key:
+            manual_override_exit(key)
+    if isinstance(res, dict):
+        res = dict(res)
+        res['manual_override'] = True
+        if was_solid:
+            res['solidified_preserved'] = True
+    return res
+
+
+def _get_lyrics_inner(item, src='auto', q=None, force=False, probe=False):
     """统一歌词入口：注音同步、自动模式下日语错配拦截、无匹配 LRC 时本地 GPU ASR 兜底、附已有缓存译文。"""
     t0 = time.time()
     if not item:

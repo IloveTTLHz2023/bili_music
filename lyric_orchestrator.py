@@ -223,8 +223,9 @@ def _own_name_score(res, item, queries):
                         s = max(s, min(0.98, 0.72 + 0.25 * (shorter / float(longer))))
             if is_latin and qn_has_cjk(qn) and len(nn) < len(qn) * 0.6 and nn != qn:
                 s = min(s, 0.22)
-            if _hit_lat and _hit_lat == nn and nn in refs_tok[idx]:
-                s = max(s, 0.90)  # W91：标题整词点名的拉丁歌名（中文句子外壳）按高置信歌名命中计
+            if _hit_lat and _hit_lat == nn:
+                # W91/W95：标题整词点名（中文句子外壳）或视频标签原样点名（标题党标题）的拉丁歌名按高置信歌名命中计
+                s = max(s, 0.90)
             v = s * 56.0
             if v > best:
                 best = v
@@ -1200,9 +1201,17 @@ def _try_cached_vocal_align(rr, item, dur, zero_cache=False):
         if nl and info.get('applied') and int(info.get('anchors') or 0) >= 3:
             nl_ts = [float(x[0]) for x in nl if isinstance(x, (list, tuple)) and x]
             first_nl = min(nl_ts) if nl_ts else 0.0
+            last_nl = max(nl_ts) if nl_ts else 0.0
             is_sub = bool(info.get('subset_extracted'))
-            max_first_ok = max(35.0, dur * 0.20) if is_sub else max(28.0, dur * 0.16)
+            old_first_ok = max(35.0, dur * 0.20) if is_sub else max(28.0, dur * 0.16)
+            max_first_ok = max(old_first_ok, dur * 0.30)
             min_keep_ok = int(len(rr['lines']) * (0.45 if is_sub else 0.65))
+            # W95：现场/长前奏曲真人声本来就在 30% 处才进（如 292s 视频 78.6s 起唱），
+            # 强锚点(>=6)且对齐后不超尾时允许超过旧阈值；弱锚点（ASR 误听写只在后半段凑少量匹配）仍按旧守卫拒绝。
+            if first_nl > old_first_ok:
+                _anc_n = int(info.get('anchors') or 0)
+                if _anc_n < 6 or (dur and last_nl > dur * 1.05):
+                    return rr
             if first_nl > max_first_ok or len(nl) < max(6, min_keep_ok):
                 return rr
             rr = dict(rr)
@@ -2107,6 +2116,77 @@ def _p4_new_skill_try(item, clean_asr, orig_pool, dur, provider_pid, timeout=30.
     return rr, entry
 
 
+# ===== W55：听歌识曲歌词候选自动兜底（免手动点「应用识曲歌词」） =====
+def _songid_auto_candidate(item, key):
+    """读取本曲识曲结果与识曲歌词候选；仅在「可信 + 标题与本视频吻合」时返回 (res, meta)。
+    不写任何缓存；只给自动管线多一个可靠候选（解决 7 分钟《桃源恋歌》等 MMD/脏标题自动搜不到词）。"""
+    try:
+        import json as _json_s
+        import lyrics as _lyr_s
+        key = str(key or '')
+        if not key:
+            return None, None
+        sp = os.path.join(_lyr_s.LYRIC_DIR, _lyr_s._safe_key(key) + '.songid_lyric.json')
+        rp = os.path.join(_lyr_s.LYRIC_DIR, _lyr_s._safe_key(key) + '.songid.json')
+        if not os.path.isfile(sp):
+            return None, None
+        rec = {}
+        if os.path.isfile(rp):
+            try:
+                rec = _json_s.load(open(rp, 'r', encoding='utf-8')) or {}
+            except Exception:
+                rec = {}
+        if rec and (rec.get('title_conflict') or rec.get('trusted') is False or rec.get('matched') is False):
+            return None, None
+        d = _json_s.load(open(sp, 'r', encoding='utf-8')) or {}
+        lo = d.get('lyric') if isinstance(d.get('lyric'), dict) else d
+        lines = lo.get('lines') or []
+        if not lo.get('ok') or len(lines) < 3:
+            return None, None
+        stitle = str(rec.get('title') or '').strip()
+        artist = str(rec.get('artist') or '').strip()
+        # 标题吻合校验：识曲歌名需出现在视频标题/别名/歌词候选匹配里（防止《青衣》被识成《好可惜》这类错歌）
+        vtitle = str((item or {}).get('title') or '')
+        try:
+            aliases = [str(x) for x in (rec.get('aliases') or []) if x]
+        except Exception:
+            aliases = []
+        title_ok = False
+        if stitle:
+            # 去版本后缀的本体也参与比对（「桃源恋歌 (Live)」取「桃源恋歌」）；只用视频标题/别名，不用识曲自带的 match（会自证）
+            _st_base = re.sub(r'[（(\[【][^）)\]】]*[）)\]】]', '', stitle).strip()
+            _st_cands = [x for x in (stitle, _st_base) if x]
+            if any(s and (s in vtitle or any(s in a for a in aliases)) for s in _st_cands):
+                title_ok = True
+            else:
+                try:
+                    import difflib
+                    for s in _st_cands:
+                        if difflib.SequenceMatcher(None, s, vtitle).ratio() >= 0.45:
+                            title_ok = True
+                            break
+                except Exception:
+                    pass
+        meta = {'title': stitle, 'artist': artist} if stitle else None
+        if not title_ok:
+            return None, meta
+        res = {
+            'ok': True, 'key': key,
+            'source': str(lo.get('source') or 'netease'),
+            'source_name': str(lo.get('source_name') or '听歌识曲·网易云音乐'),
+            'match': str(lo.get('match') or ('%s - %s' % (stitle, artist)).strip(' -')),
+            'lines': [[round(float(x[0]), 2), str(x[1])] for x in lines if isinstance(x, (list, tuple)) and len(x) >= 2],
+            'has_time': True, 'time_ok': True,
+            'auto_offset': lo.get('auto_offset') or rec.get('lyric_offset') or 0,
+            'songid_auto': True,
+        }
+        if len(res['lines']) < 3:
+            return None, meta
+        return res, meta
+    except Exception:
+        return None, None
+
+
 def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None,
                       exclude_sources=None, allow_local_asr=None, cloud_asr_fallback=None,
                       budget_sec=60.0, bilibili_timeout=10.0, lrc_timeout=14.0, kuwo_timeout=8.0,
@@ -2179,6 +2259,18 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
         if q_ex not in queries:
             queries.insert(_ins_q, q_ex)
             _ins_q += 1
+    # W55：识曲候选 + 识曲歌名/歌手补充检索词（解决 MMD/完整版 等脏标题平台搜不到词）
+    _sid_cand, _sid_meta = _songid_auto_candidate(item, key)
+    try:
+        if _sid_meta:
+            _st_q = ('%s %s' % (_sid_meta.get('title') or '', _sid_meta.get('artist') or '')).strip()
+            _st_q2 = str(_sid_meta.get('title') or '').strip()
+            for _q in (_st_q, _st_q2):
+                if _q and _q not in queries:
+                    queries.insert(_ins_q, _q)
+                    _ins_q += 1
+    except Exception:
+        pass
     medley = bool(_MEDLEY_ORCH_RE.search(str(item.get('title') or ''))) or dur > 420.0
     tried = []
 
@@ -2257,6 +2349,27 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
                             path_id='P0_manual_cache', took=round(time.time() - t0, 2))
                 return out0
         elif not force_refresh:
+            # W55：已有可信识曲候选且当前非锁定缓存质量明显差（如脏标题命中 Live 乱序/大量空格的版本）
+            # → 不锁死旧缓存，改用识曲候选（解决《桃源恋歌》这类自动搜不到词/缓存是坏版本的情况）
+            if _sid_cand is not None:
+                try:
+                    _c_lines = cur0.get('lines') or []
+                    _spaced = sum(1 for ln in _c_lines if isinstance(ln, (list, tuple)) and len(ln) >= 2
+                                  and len(str(ln[1])) >= 8 and str(ln[1]).count(' ') >= 3)
+                    _cm = str(cur0.get('match') or '')
+                    _bad_live = ('Live' in _cm or 'live' in _cm) and ('Live' not in str(item.get('title') or '') and 'live' not in str(item.get('title') or ''))
+                    _is_sid_src = ('识曲' in str(cur0.get('source_name') or ''))
+                    if _spaced >= 2 or _bad_live or not _is_sid_src and str(cur0.get('match') or '') != str(_sid_cand.get('match') or '') and len(_c_lines) < 0.7 * max(1, len(_sid_cand.get('lines') or [])):
+                        out_sid = dict(_sid_cand, cached=False, smart_pending=False, path_id='P1_5_songid_lyric',
+                                       took=round(time.time() - t0, 2))
+                        if write_cache and not ctx.is_cancelled():
+                            try:
+                                lyr._write_cache(key, dict(out_sid, cached=False))
+                            except Exception:
+                                pass
+                        return out_sid
+                except Exception:
+                    pass
             # 非手动缓存：若健康（覆盖/时长合格且非可疑短版），非强制刷新直接复用
             ok_c, _ = lyr._validate_lines(cur0['lines'], dur, True, min_ratio=lyr.regular_cover_min_ratio(item, dur) if not medley else None)
             # W56：B站 AI 翻译轨兜底缓存优先级最低，不当成『健康原词』永久锁死；TTL 内复用，过期/旧缓存允许重试更高优先级原词源（不污染原词缓存）
@@ -2447,6 +2560,13 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
             tried.append({'stage': 'P1_bilibili_sub', 'source': 'bilibili', 'ok': False, 'reason': str(e)[:60]})
     if ctx.is_cancelled():
         return _cancel_ret()
+
+    # W55：P1.5 听歌识曲歌词候选自动兜底（识曲可信且歌名与视频标题吻合时免手动确认直接采用）
+    if _sid_cand is not None and not ctx.is_cancelled() and not zero_cache:
+        _sid_cand.setdefault('align_note', '听歌识曲命中：自动采用识曲歌词候选（免手动确认）')
+        tried.append({'stage': 'P1_5_songid_lyric', 'source': _sid_cand.get('source'), 'ok': True,
+                      'reason': '识曲歌词候选 %d 行（%s）' % (len(_sid_cand.get('lines') or []), _sid_cand.get('match') or '')})
+        return _finish(_sid_cand, 'P1_5_songid_lyric')
 
     # ---------------- P2: 多平台官方 LRC ----------------
     partial_box = {}
@@ -3283,10 +3403,12 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
         ev_i, ev_s, ev_w = _p0_inst, _p0_ev_s, _p0_ev_w
         if ev_i:
             has_br_cache = isinstance(cur, dict) and cur.get('source') == 'bgm_rhythm_lyric' and bool(cur.get('lines'))
-            # 已生成的借原词节奏打轴缓存：非强制请求或未显式关闭 bgm_rhythm 时直接复用，绝不覆盖回 0 行纯音乐
-            if has_br_cache and bgm_rhythm is not False and not force_refresh:
+            # W55：借原词节奏打轴是默认关闭的实验能力；只有实验显式开启或请求显式 bgm_rhythm=True 时才复用实验缓存，
+            # 否则默认仍走纯音乐保护（避免残留实验缓存把默认效果变成 79 行借词），需要实验可在界面开启或传 bgm_rhythm=1
+            _br_on = bool(_bgm_rhythm_default())
+            if has_br_cache and (bgm_rhythm is True or (bgm_rhythm is None and _br_on)) and not force_refresh:
                 return _mo_tag(dict(cur, cached=True, smart_pending=False, path_id='BGM_rhythm_cache'))
-            use_rhythm = (True if (bgm_rhythm is None and has_br_cache) else (_bgm_rhythm_default() if bgm_rhythm is None else bool(bgm_rhythm)))
+            use_rhythm = (True if (bgm_rhythm is None and has_br_cache and _br_on) else (_br_on if bgm_rhythm is None else bool(bgm_rhythm)))
             if use_rhythm:
                 try:
                     import bgm_rhythm_lyric as _brl_u

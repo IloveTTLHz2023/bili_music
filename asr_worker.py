@@ -4,6 +4,9 @@
 
 用法: python asr_worker.py <BV号> [输出.json]
 流程: 取 B 站该曲目的音频流 → 下载临时 m4a → 解码 → faster-whisper(small, int8, CPU) 识别
+      → 长音频（>=3 分钟）按「每 20 句有效句一窗」分窗识别：达到 20 句即截断当前窗口，
+        从当前窗口后半段起点继续识别（50% 重叠保留上下文、重叠区按时间去重），累计到第 40/60… 句直到结尾；
+        短音频保持整段一次识别不变
       → 覆盖率校验（以真实有声结尾为基准）→ 若识别提前停止，自动把没覆盖到的尾部再识别补齐
       → 写成 {"ok": true, "lines": [[t0, "歌词行", t1], ...], "lang": "zh", "took": 12.3,
                "dur": 147.1, "speech_end": 139.5, "coverage": 0.98, "passes": 1}
@@ -82,6 +85,10 @@ SR = 16000
 TAIL_GAP = 12.0        # 有声结尾之后还差超过这么多秒没有字幕 → 认为识别提前停止，自动补识别
 MAX_TAIL_PASSES = 3    # 尾部最多补识别几次
 RMS_THR = 0.010        # 0.5s 窗 RMS 低于该值视为静音（约 -40 dBFS）
+WINDOW_MIN_SEC = 180.0 # 音频短于该值（3 分钟）沿用原「整段一次识别」路径，保持向后兼容
+WINDOW_MAX_SEC = 240.0 # 单窗最长音频秒数：限制单次喂给模型的上下文长度，避免长视频整段识别质量劣化
+WINDOW_SEGS = 20       # 分窗阈值：窗口内有效句数达到 20 句即截断，从当前窗口后半段继续识别
+WINDOW_MIN_ADVANCE = 2.0  # 下一窗起点至少前进的秒数，防止极短句窗口原地打转
 
 
 def log(*a):
@@ -375,26 +382,160 @@ def _asr_req_cancelled():
         return False
 
 
-def _run_pass(m, audio):
-    """跑一遍识别，返回全部原始片段 [{a,b,txt,lp,ns}] 与 info（支持取消标记立即中断 segment 迭代）"""
-    segs, info = m.transcribe(
-        audio, beam_size=1, vad_filter=False, condition_on_previous_text=False,
+def _run_pass(m, audio, eff_limit=0, skip_before=0.0, state=None, language=None):
+    """跑一遍识别，返回全部原始片段 [{a,b,txt,lp,ns}] 与 info（支持取消标记立即中断 segment 迭代）。
+    分窗模式（eff_limit > 0）：窗口内「有效句数」（_filter_segs 过滤后、且结束时间 > skip_before 的重叠区）
+    达到 eff_limit 时立即停止生成器迭代并截断本窗；截断点（窗口内相对秒数）与是否命中写入 state。
+    language 非空时强制该语种解码（分窗续识别沿用首窗语种，避免窗口重启后语种漂移成韩/日/英）。"""
+    tkw = dict(
+        beam_size=1, vad_filter=False, condition_on_previous_text=False,
         no_speech_threshold=None, temperature=[0.0, 0.2, 0.4],
     )
+    if language:
+        tkw['language'] = language
+    segs, info = m.transcribe(audio, **tkw)
     out = []
-    for s in segs:
+    hit = False
+    cutoff = 0.0
+    eff_new = 0
+    try:
+        for s in segs:
+            if _asr_req_cancelled():
+                raise RuntimeError('BM_ASR_CANCELLED')
+            txt = _clean(getattr(s, 'text', ''))
+            a = max(0.0, float(getattr(s, 'start', 0) or 0))
+            b = max(a + 0.3, float(getattr(s, 'end', 0) or (a + 1)))
+            try:
+                lp = float(getattr(s, 'avg_logprob', 0) or 0)
+                ns = float(getattr(s, 'no_speech_prob', 0) or 0)
+            except Exception:
+                lp, ns = 0.0, 0.0
+            out.append({'a': a, 'b': b, 'txt': txt, 'lp': lp, 'ns': ns})
+            if eff_limit and len(out) >= eff_limit:
+                kept_now = _filter_segs(out)
+                cnt, last_b = 0, 0.0
+                for k in kept_now:
+                    if k['b'] > skip_before + 0.4:
+                        cnt += 1
+                        last_b = max(last_b, k['b'])
+                eff_new = cnt
+                if cnt >= eff_limit:
+                    hit = True
+                    cutoff = last_b
+                    break
+    finally:
+        try:
+            close = getattr(segs, 'close', None)
+            if close:
+                close()
+        except Exception:
+            pass
+    if state is not None:
+        if not hit:
+            kept_all = _filter_segs(out)
+            eff_new = sum(1 for k in kept_all if k['b'] > skip_before + 0.4)
+            cutoff = max([x['b'] for x in out] or [0.0])
+        state['hit_limit'] = hit
+        state['eff_new'] = eff_new
+        state['cutoff'] = cutoff
+    return out, info
+
+
+def _run_windowed(m, audio, key='', language=None):
+    """长音频分窗识别（每 20 句一窗）：
+    当前窗口从 win_start 开始识别（单窗最多 WINDOW_MAX_SEC 秒）；窗口内有效句数达到 WINDOW_SEGS（20 句）
+    即截断本次识别，下一窗从「当前窗口后半段起点」继续（50% 重叠保留上下文），重叠区按时间去重；
+    累计到第 40、60… 句继续往后推进直到音频结尾。返回全局时间、已过滤去重后的 kept 与统计信息。"""
+    dur = len(audio) / float(SR)
+    win_start = 0.0
+    covered = 0.0          # 已合并片段的全局结束时间（重叠去重游标）
+    kept = []
+    raw_total = 0
+    wins = 0
+    lang = ''
+    lang_p = 0.0
+    preset_lang = str(language or '').strip()
+    lock_lang = preset_lang   # 指定语种优先；否则首窗语种可信时锁定，避免重启后语种漂移
+    while win_start < dur - 0.5:
         if _asr_req_cancelled():
             raise RuntimeError('BM_ASR_CANCELLED')
-        txt = _clean(getattr(s, 'text', ''))
-        a = max(0.0, float(getattr(s, 'start', 0) or 0))
-        b = max(a + 0.3, float(getattr(s, 'end', 0) or (a + 1)))
+        win_end = min(dur, win_start + WINDOW_MAX_SEC)
+        i0 = int(round(win_start * SR))
+        i1 = int(round(win_end * SR))
+        chunk = audio[i0:i1]
+        if len(chunk) < int(SR * 0.3):
+            break
+        # 上一窗已覆盖到 covered，重叠区（<= covered）里的句子不计入本窗 20 句配额
+        skip_before = max(0.0, covered - win_start)
+        st = {}
+        w_raw, info = _run_pass(m, chunk, eff_limit=WINDOW_SEGS, skip_before=skip_before, state=st,
+                                language=lock_lang or None)
+        wins += 1
+        w_lang = getattr(info, 'language', '') or ''
+        # W54：语种脚本兜底（whisper 常把中文歌误判成 ja/ko；若文本几乎全是汉字且无假名/谚文，纠正为 zh）
         try:
-            lp = float(getattr(s, 'avg_logprob', 0) or 0)
-            ns = float(getattr(s, 'no_speech_prob', 0) or 0)
+            _tx_all = ''.join(str(s.get('txt') or '') for s in w_raw)
+            _han = sum(1 for ch in _tx_all if '\u4e00' <= ch <= '\u9fff')
+            _kana = sum(1 for ch in _tx_all if '\u3040' <= ch <= '\u30ff')
+            _hang = sum(1 for ch in _tx_all if '\uac00' <= ch <= '\ud7a3')
+            if w_lang == 'ja' and _han >= 8 and _kana < max(2, int(_han * 0.12)):
+                w_lang = 'zh'
+            elif w_lang == 'ko' and _han >= 8 and _hang < max(2, int(_han * 0.12)):
+                w_lang = 'zh'
         except Exception:
-            lp, ns = 0.0, 0.0
-        out.append({'a': a, 'b': b, 'txt': txt, 'lp': lp, 'ns': ns})
-    return out, info
+            pass
+        if wins == 1:
+            lang = w_lang
+            try:
+                lang_p = float(getattr(info, 'language_probability', 0) or 0)
+            except Exception:
+                lang_p = 0.0
+        raw_total += len(w_raw)
+        # 偏移回全局时间
+        w_abs = []
+        for s in w_raw:
+            s2 = dict(s)
+            s2['a'] = s['a'] + win_start
+            s2['b'] = s['b'] + win_start
+            w_abs.append(s2)
+        prev_raw = [(s.get('txt') or '').lower() for s in kept[-4:]]
+        w_kept = _filter_segs(w_abs, prev_raw=prev_raw)
+        add = []
+        for s in w_kept:
+            if s['b'] <= covered + 0.4:
+                continue                                # 完全落在重叠区（上一窗已识别过）
+            if s['a'] < covered - 0.2:
+                s = dict(s)
+                s['a'] = max(s['a'], covered - 0.2)     # 跨重叠区的片段裁掉重复开头
+            add.append(s)
+        kept.extend(add)
+        if add:
+            covered = max(covered, max(s['b'] for s in add))
+        # 首窗语种检测可信且确实识别出足够人声 → 后续窗口强制同语种（否则窗口重启可能把中文歌漂成韩文）
+        # W54：首窗文本过短（片头/间奏）不锁；若锁定后某窗有效句为 0，则解锁让下一窗重新检测，避免错锁放大
+        if wins == 1 and not preset_lang and w_lang and lang_p >= 0.5 and len(add) >= 3:
+            _chars_lock = sum(len(str(s.get('txt') or '')) for s in add)
+            if _chars_lock >= 8:
+                lock_lang = w_lang
+        elif lock_lang and not add and not preset_lang:
+            lock_lang = ''
+        hit = bool(st.get('hit_limit'))
+        reached_end = win_end >= dur - 0.5
+        if hit:
+            cut = min(win_end, max(win_start, win_start + float(st.get('cutoff') or 0.0)))
+        else:
+            cut = win_end
+        # 下一窗从当前窗口后半段（截断点与窗口起点的一半）继续
+        nxt = win_start + (cut - win_start) / 2.0
+        if nxt < win_start + WINDOW_MIN_ADVANCE:
+            nxt = win_start + WINDOW_MIN_ADVANCE
+        log('window#%d %s start=%.1f end=%.1f cut=%.1f hit=%s raw=%d add=%d kept=%d lang=%s lock=%s next=%.1f' % (
+            wins, key, win_start, win_end, cut, hit, len(w_raw), len(add), len(kept), w_lang, lock_lang, nxt))
+        if not hit and reached_end:
+            break                                       # 已识别到音频末尾且未截断，结束
+        win_start = nxt
+    kept.sort(key=lambda s: (s['a'], s['b']))
+    return {'kept': kept, 'raw_count': raw_total, 'lang': lang, 'lang_p': lang_p, 'windows': wins}
 
 
 def _filter_segs(segs, prev_raw=None):
@@ -534,19 +675,35 @@ def _transcribe_impl(key, out_path, model_name='faster-whisper-small', t_all=Non
         log('worker start', key, 'bytes=%d dur=%.1f speech_end=%.1f' % (os.path.getsize(tmp), dur, send))
         if _asr_req_cancelled():
             return {'ok': False, 'cancelled': True, 'source': 'asr', 'lines': [], 'error': '已取消'}
-        # ---- 第 1 遍：整曲识别 ----
-        try:
-            raw_all, info = _run_pass(m, audio)
-        except RuntimeError as _e_can:
-            if str(_e_can) == 'BM_ASR_CANCELLED' or _asr_req_cancelled():
-                return {'ok': False, 'cancelled': True, 'source': 'asr', 'lines': [], 'error': '已取消'}
-            raise
-        lang = getattr(info, 'language', '') or ''
-        kept = _filter_segs(raw_all)
-        passes = 1
-        log('pass1 lang=%s p=%.2f raw=%d kept=%d dur=%.1f took=%.1f' % (
-            lang, float(getattr(info, 'language_probability', 0) or 0), len(raw_all), len(kept),
-            dur, time.time() - t0))
+        # ---- 第 1 遍：短音频整曲一次识别；长音频（>=3 分钟）按 20 句分窗、后半段重叠续识别 ----
+        win_info = None
+        if dur >= WINDOW_MIN_SEC:
+            try:
+                win_info = _run_windowed(m, audio, key)
+            except RuntimeError as _e_can:
+                if str(_e_can) == 'BM_ASR_CANCELLED' or _asr_req_cancelled():
+                    return {'ok': False, 'cancelled': True, 'source': 'asr', 'lines': [], 'error': '已取消'}
+                raise
+            lang = win_info.get('lang') or ''
+            kept = win_info['kept']
+            raw_n = int(win_info.get('raw_count') or 0)
+            passes = max(1, int(win_info.get('windows') or 1))
+            log('pass1 windowed windows=%d raw=%d kept=%d lang=%s dur=%.1f took=%.1f' % (
+                passes, raw_n, len(kept), lang, dur, time.time() - t0))
+        else:
+            try:
+                raw_all, info = _run_pass(m, audio)
+            except RuntimeError as _e_can:
+                if str(_e_can) == 'BM_ASR_CANCELLED' or _asr_req_cancelled():
+                    return {'ok': False, 'cancelled': True, 'source': 'asr', 'lines': [], 'error': '已取消'}
+                raise
+            lang = getattr(info, 'language', '') or ''
+            kept = _filter_segs(raw_all)
+            raw_n = len(raw_all)
+            passes = 1
+            log('pass1 lang=%s p=%.2f raw=%d kept=%d dur=%.1f took=%.1f' % (
+                lang, float(getattr(info, 'language_probability', 0) or 0), len(raw_all), len(kept),
+                dur, time.time() - t0))
         # ---- 覆盖率校验 + 尾部补识别：绝不“识别到一半就停”，但每次最多切 120s、总预算最多 90s 防失控 ----
         cursor = max([s['b'] for s in kept] or [0.0])
         tail_note = ''
@@ -621,13 +778,17 @@ def _transcribe_impl(key, out_path, model_name='faster-whisper-small', t_all=Non
             'match': 'faster-whisper %s' % model_name.replace('faster-whisper-', ''),
             'lang': lang,
             'lines': lines,
-            'raw_segments': len(raw_all),
+            'raw_segments': raw_n,
             'passes': passes,
             'dur': round(dur, 1),
             'speech_end': round(send, 1),
             'coverage': coverage,
             'took': round(time.time() - t_all, 1),
         }
+        if win_info is not None:
+            out['windowed'] = True
+            out['windows'] = int(win_info.get('windows') or 0)
+            out['window_segs'] = WINDOW_SEGS
         if tail_note.strip():
             out['tail_note'] = tail_note.strip()
         if not out['ok']:

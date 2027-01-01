@@ -173,6 +173,131 @@ def _transcribe_all(model, device, compute_type, beam_size, stage_name, prog_pat
     rec_stage = stage_name or ('GPU识别歌词' if device == 'cuda' else '本机识别歌词')
 
     if full_mode:
+        # W93-A 推进窗（用户方案）：不再按固定 120s 机械切分整段识别，
+        # 而是每累计识别满 20 句就「截断」当前窗口，下一窗从当前窗口后半段（50%）继续，
+        # 重叠区按时间去重；单窗最长 240s 限制喂给模型的上下文，避免长视频越到后面越差。
+        # 环境变量可调：BM_ANCHOR_WIN_SEGS=0 关闭（回退旧固定 120s 切分）、
+        # BM_ANCHOR_WIN_MAX_SEC 调单窗上限。
+        try:
+            win_segs = int(os.environ.get('BM_ANCHOR_WIN_SEGS') or 20)
+        except Exception:
+            win_segs = 20
+        try:
+            win_max = float(os.environ.get('BM_ANCHOR_WIN_MAX_SEC') or 240.0)
+        except Exception:
+            win_max = 240.0
+        win_max = max(60.0, min(600.0, win_max)) if win_max > 0 else 0.0
+        min_adv = 2.0        # 下一窗起点至少前进秒数，防止极短句窗口原地打转
+        n_windows = 0
+        cut_by_segs = 0
+
+        def _write_prog_full(done_sec, n_lines, si, n_total):
+            now_t = time.time()
+            pct = min(99, max(5, int(min(total_s, done_sec) / max(1.0, total_s) * 98)))
+            _write_prog(prog_path, {
+                'stage': rec_stage, 'done_sec': round(min(total_s, done_sec), 1),
+                'total_sec': round(total_s, 1), 'pct': pct,
+                'slice': si, 'total_slices': n_total, 'lines': n_lines,
+                'took_so_far': round(now_t - t0, 2), 'device': device, 'compute': compute_type,
+                'beam_size': beam_size,
+            })
+
+        if win_segs > 0 and win_max > 0:
+            est_slices = max(1, int((total_s + win_max / 2 - 1) // (win_max / 2)))
+            _write_prog(prog_path, {
+                'stage': rec_stage, 'done_sec': 0, 'total_sec': round(total_s, 1), 'pct': 4,
+                'slice': 0, 'total_slices': est_slices, 'lines': 0,
+                'took_so_far': round(time.time() - t0, 2), 'device': device, 'compute': compute_type,
+                'beam_size': beam_size,
+            })
+            win_start = 0.0
+            covered = 0.0        # 已合并片段的全局结束时间（重叠去重游标）
+            last_done_sec = 0.0
+            last_prog_t = 0.0
+            while win_start < total_s - 0.5:
+                win_end = min(total_s, win_start + win_max)
+                i0 = int(win_start * sr)
+                i1 = int(win_end * sr)
+                if i1 - i0 < sr * 0.5:
+                    break
+                segs, info = model.transcribe(pcm[i0:i1], beam_size=beam_size, vad_filter=False,
+                                              condition_on_previous_text=False, word_timestamps=True,
+                                              language=force_lang)
+                n_windows += 1
+                lang = force_lang or getattr(info, 'language', '') or ''
+                if lang:
+                    langs.append(lang)
+                off = win_start
+                cnt = 0
+                cut = None
+                last_done = 0.0
+                try:
+                    for s in segs:
+                        txt = (s.text or '').strip()
+                        st = off + float(s.start)
+                        et = off + max(float(s.end), float(s.start) + 0.3)
+                        if covered > 0 and et <= covered + 0.4:
+                            continue          # 完全落在上一窗重叠区（已识别过），不计句数不产出
+                        if txt:
+                            cnt += 1
+                        for w in (getattr(s, 'words', None) or []):
+                            wt = str(getattr(w, 'word', '') or '')
+                            cs = [ch for ch in wt if re.match(r'[\w\u4e00-\u9fff\u3040-\u30ff]', ch)]
+                            if not cs:
+                                continue
+                            ws = off + float(getattr(w, 'start', s.start) or s.start)
+                            we = off + float(getattr(w, 'end', s.end) or s.end)
+                            if we <= ws:
+                                we = ws + 0.12 * len(cs)
+                            if covered > 0 and ws < covered - 0.2:
+                                continue      # 跨重叠区的重复字符丢掉，避免逐字时间轴重复
+                            for ci, ch in enumerate(cs):
+                                all_chars.append([ch.lower(),
+                                                  round(ws + (we - ws) * ci / len(cs), 3),
+                                                  round(ws + (we - ws) * (ci + 1) / len(cs), 3)])
+                        if txt:
+                            lines.append([round(st, 2), txt, round(et, 2)])
+                            if et > covered:
+                                covered = et
+                        if cnt >= win_segs:
+                            cut = et
+                            break             # 满 20 句即截断：余下片段丢弃，下一窗从后半段继续
+                        cur_done = et
+                        now_t = time.time()
+                        if cur_done > last_done + 0.05 or now_t - last_prog_t >= 0.8:
+                            last_done = max(last_done, cur_done)
+                            last_prog_t = now_t
+                            _write_prog_full(max(covered, cur_done), len(lines), n_windows, est_slices)
+                finally:
+                    try:
+                        _close = getattr(segs, 'close', None)
+                        if _close:
+                            _close()
+                    except Exception:
+                        pass
+                last_done_sec = max(last_done_sec, min(win_end, cut if cut else win_end))
+                last_prog_t = time.time()
+                _write_prog_full(max(covered, last_done_sec), len(lines), n_windows, est_slices)
+                hit = cut is not None
+                if hit:
+                    cut_by_segs += 1
+                reached_end = win_end >= total_s - 0.5
+                nxt = win_start + ((cut if cut else win_end) - win_start) / 2.0
+                if nxt < win_start + min_adv:
+                    nxt = win_start + min_adv
+                if not hit and reached_end:
+                    break                     # 已识别到音频末尾且未截断，结束
+                win_start = nxt
+            out_lines = [[x[0], x[1], x[2]] for x in lines]
+            out_lines.sort(key=lambda x: x[0])
+            all_chars.sort(key=lambda c: c[1])
+            return {
+                'lines': out_lines, 'chars': all_chars, 'langs': langs,
+                'lang': (force_lang or (langs[0] if langs else '')), 'full': True,
+                'window': {'segs': win_segs, 'max_sec': win_max,
+                           'windows': n_windows, 'cut_by_segs': cut_by_segs},
+            }
+
         slice_sec = 120.0
         n_slices = max(1, int((total_s + slice_sec - 1) // slice_sec))
         last_prog_t = 0.0
@@ -481,6 +606,8 @@ def main():
                 'gmv_asr_v': 2, 'chars': out_res.get('chars') or [],
                 'langs': out_res.get('langs') or [], 'dur': round(total_s, 2),
             })
+            if out_res.get('window'):
+                payload['window'] = out_res['window']
         if gpu_err:
             payload['gpu_fallback'] = True
             payload['gpu_error'] = gpu_err[:200]
