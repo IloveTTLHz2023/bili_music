@@ -111,10 +111,12 @@ def _upstream_shadow(event, rec):
 
 _BAD_VER_RE = re.compile(r'伴奏|纯音乐|卡拉\s*OK|无人声|instrumental|karaoke|off\s*vocal', re.I)
 _OTHER_VER_ORCH_RE = re.compile(r'粤语翻唱|国语翻唱|中文翻唱|中文填词|粤语版|国语版|中文版|粤语填词')
-_EN_VER_RE = re.compile(r'english\s*ver\.?|英文版|英文填词|英文翻唱|英语版|英语翻唱', re.I)
-_JA_VER_RE = re.compile(r'japanese\s*ver\.?|日文版|日语版|日文填词|日语填词', re.I)
-_KO_VER_RE = re.compile(r'korean\s*ver\.?|韩语版|韩文版|韩语填词|韩文填词', re.I)
-_OTHER_LANG_HINT_RE = re.compile(r'英文|英语|english|日文|日语|japanese|韩语|韩文|korean|外语', re.I)
+_EN_VER_RE = re.compile(r'(?<![A-Za-z])(?:english|eng\.?)\s*(?:ver\.?|version)|英文版|英文填词|英文翻唱|英语版|英语翻唱', re.I)
+_JA_VER_RE = re.compile(r'(?<![A-Za-z])(?:japanese|jp(?:n)?\.?)\s*(?:ver\.?|version)|日文版|日语版|日文填词|日语填词', re.I)
+_KO_VER_RE = re.compile(r'(?<![A-Za-z])(?:korean|kr\.?)\s*(?:ver\.?|version)|韩语版|韩文版|韩语填词|韩文填词', re.I)
+# W99：其它语种版本（German Version / French Ver. 等）按「视频标题未标同名语种版本」拒答
+_FOREIGN_LANG_VER_RE = re.compile(r'(?<![A-Za-z])(german|deutsch|french|fran[çc]ais|spanish|espa[ñn]ol|italian|russian|portuguese|chinese|mandarin|cantonese)\s*(?:ver\.?|version)', re.I)
+_OTHER_LANG_HINT_RE = re.compile(r'英文|英语|english|日文|日语|japanese|韩语|韩文|korean|外语|德语|法语|西语|俄语|rap|clean', re.I)
 _LIVE_ORCH_RE = re.compile(r'live|现场|演唱会|live版|演出|弾き語り', re.I)
 _SPEED_VER_RE = re.compile(r'\d(?:\.\d+)?\s*x\b|倍速|加速版|变速版|慢速版|降速|升调版|降调版|dj\s*版|(?<![A-Za-z])dj(?![A-Za-z])|remix|remaster(?:ed)?|混音', re.I)
 _MEDLEY_ORCH_RE = re.compile(r'串烧|歌曲合集|热歌合集|经典合集|连唱|medley|合集|《[^》]*[x×][^》]*》|\bdj\b|升\s*\d*\s*key', re.I)
@@ -386,6 +388,18 @@ def _is_version_mismatch(res, item):
         return '候选为日文版歌词而视频未标注日文版本（%s）' % match[:40]
     if _KO_VER_RE.search(match) and not re.search(r'韩语|韩文|korean', blob, re.I):
         return '候选为韩文版歌词而视频未标注韩文版本（%s）' % match[:40]
+    # W99：其它明确版本后缀（German Version / Rap Ver. / Clean Edit 等）若视频标题未标注对应版本词，拒答
+    _fv = _FOREIGN_LANG_VER_RE.search(match)
+    if _fv:
+        _fv_tok = re.sub(r'[^A-Za-z]', '', _fv.group(1) or '').lower()
+        _fv_zh = {'german': '德语|德文', 'deutsch': '德语|德文', 'french': '法语|法文',
+                  'francais': '法语|法文', 'spanish': '西语|西班牙语', 'espanol': '西语|西班牙语',
+                  'italian': '意大利语', 'russian': '俄语|俄文', 'portuguese': '葡语',
+                  'chinese': '中文|国语|华语', 'mandarin': '国语|普通话', 'cantonese': '粤语',
+                  'rap': 'rap|说唱', 'acoustic': '不插电|acoustic', 'piano': '钢琴|piano',
+                  'stripped': 'stripped', 'clean': 'clean|干净版'}.get(_fv_tok, '')
+        if _fv_tok and not re.search(re.escape(_fv_tok), blob, re.I) and not (_fv_zh and re.search(_fv_zh, blob, re.I)):
+            return '候选为其它版本歌词而视频未标注（%s）' % match[:40]
     # 英文版标题拒中文填词歌词；中文歌名（未标日文版）拒日文假名主导候选（精卫/南山南英文版类错配）
     try:
         import lyrics as _lyr_vm
@@ -541,6 +555,43 @@ def _artist_only_mismatch(res, item, queries):
         return True, '仅命中歌手名(%s)而歌名本体(%s)与标题曲名不符（最高相似 %.2f，疑同歌手其它歌）' % (
             ','.join(hit_artists)[:20], song_names[0][:20], best)
     return False, ''
+
+
+def _cc_sub_is_translation(rr, item):
+    """W99：判定 B 站人工 CC 字幕是否为「翻译轨」（非作者原词），避免中文译文压过官方原词。
+
+    复用既有 _cached_asr_lang / _part_title_of，不新增实体或缓存：
+      1) 有本机 ASR 语种缓存时，CC 语种与实测人声语种不符 → 翻译轨；
+      2) 无 ASR 语种时，中文 CC 而标题含 ≥6 拉丁字母或日语假名 → 翻译轨（视频标题常被中文上传者标注污染）。
+    原语种 CC（如英文歌配 English CC、日文歌配 日本語 CC、匈牙利语配 Magyar CC）保持 P1 优先。
+    """
+    import lyrics as lyr
+    rr = rr or {}
+    if rr.get('ai_sub') or str(rr.get('match') or '') == '平台AI原声识别':
+        return False
+    def _fam(x):
+        x = str(x or '').lower()
+        for p in ('zh', 'ja', 'en', 'ko', 'hu'):
+            if x.startswith(p):
+                return p
+        return x.split('-')[0] if x else ''
+    cc = _fam(rr.get('sub_lan') or '')
+    if not cc:
+        return False
+    try:
+        vocal = _fam(lyr._cached_asr_lang(item))
+    except Exception:
+        vocal = ''
+    if vocal and vocal != cc:
+        return True
+    if cc == 'zh' and not vocal:
+        try:
+            t = lyr._part_title_of(item) or str((item or {}).get('title') or '')
+        except Exception:
+            t = str((item or {}).get('title') or '')
+        if re.search(r'[\u3040-\u30ff]', t) or re.search(r'[A-Za-z]{6,}', t):
+            return True
+    return False
 
 
 def _validate_and_rank(res, pid, item, queries, dur, medley=False):
@@ -2211,6 +2262,11 @@ def _songid_auto_candidate(item, key):
         }
         if len(res['lines']) < 3:
             return None, meta
+        # W99：识曲缓存此前绕过 _is_version_mismatch，导致 Instrumental / Eng Ver. / German Version /
+        # DJ冷冰冰 等错版本直接免确认采用；复用既有版本守卫，不通过则交 P2 曲库按本曲重选
+        _sid_ver_why = _is_version_mismatch(res, item)
+        if _sid_ver_why:
+            return None, None
         # W96：识曲缓存可能命中另一版本（如 Live 版词覆盖到 116s 而视频只有 95s），超尾严重则不自动采用，交给 P2 曲库按本曲重选
         try:
             _dur_sid = float((item or {}).get('duration') or 0.0)
@@ -2575,11 +2631,8 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
                 rr_b = dict(r_b)
                 sc_b, why_b = _validate_and_rank(rr_b, 'bilibili', item, queries, dur, medley=medley)
                 is_ai_sub = bool(rr_b.get('ai_sub')) or str(rr_b.get('match') or '') == '平台AI原声识别'
-                rr_b['is_up_sub'] = (not is_ai_sub and not bool(rr_b.get('loose_sub')))
-                if not why_b and not is_ai_sub:
-                    tried.append({'stage': 'P1_bilibili_sub', 'source': 'bilibili', 'ok': True,
-                                  'ms': round((time.time() - t1) * 1000), 'reason': '命中 UP/CC 字幕'})
-                    return _finish(rr_b, 'P1_bilibili_sub')
+                is_trans_cc = _cc_sub_is_translation(rr_b, item)
+                rr_b['is_up_sub'] = (not is_ai_sub and not is_trans_cc and not bool(rr_b.get('loose_sub')))
                 if not why_b and is_ai_sub:
                     # B站 AI 字幕属于机器转写（易有谐音错字），官方性低于官方 LRC；先暂存，若 P2 未命中再兜底
                     bili_ai_cand = rr_b
@@ -2587,6 +2640,17 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
                     tried.append({'stage': 'P1_bilibili_sub', 'source': 'bilibili', 'ok': True,
                                   'ms': round((time.time() - t1) * 1000),
                                   'reason': '命中 B 站 AI 字幕（非人工 CC），降级到 P1b 待官方 LRC 之后兜底'})
+                elif not why_b and is_trans_cc:
+                    # W99：翻译 CC 字幕（如中文译文配日/英/匈牙利语原唱）不得作为作者原词抢在官方 LRC 之前
+                    bili_ai_cand = rr_b
+                    bili_ai_sc = sc_b
+                    tried.append({'stage': 'P1_bilibili_sub', 'source': 'bilibili', 'ok': True,
+                                  'ms': round((time.time() - t1) * 1000),
+                                  'reason': '命中 B 站翻译 CC 字幕（非原词），降级到 P1b 待官方 LRC 之后兜底'})
+                elif not why_b:
+                    tried.append({'stage': 'P1_bilibili_sub', 'source': 'bilibili', 'ok': True,
+                                  'ms': round((time.time() - t1) * 1000), 'reason': '命中 UP/CC 原语种字幕'})
+                    return _finish(rr_b, 'P1_bilibili_sub')
                 else:
                     tried.append({'stage': 'P1_bilibili_sub', 'source': 'bilibili', 'ok': False, 'reason': why_b,
                                   'ms': round((time.time() - t1) * 1000)})
@@ -2653,10 +2717,14 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
             except Exception:
                 pass
 
-    # P1b：官方 LRC 未命中时，使用 B 站 AI 字幕（有原始人声时间轴但文本可能含机器谐音错字）
-    # W41：B站 AI 字幕与本机 ASR 文本核验（AI 字幕谐音错字多，阈值放宽）；不符则不采用，继续走 ASR 路径
+    # P1b：官方 LRC 未命中时，使用 B 站平台字幕（人工 CC 或 AI 原声轨；有同源人声时间轴）
+    # W41：仅 B站 AI 字幕与本机 ASR 文本核验（AI 字幕谐音错字多，阈值放宽）；人工 CC 已过主校验，不再二次核验；
+    # 不符则不采用，继续走 ASR 路径
     try:
-        _ai_ok, _ai_why = _asr_corroboration_ok(bili_ai_cand, item, 'bili_ai', own_ns=0.0, min_ratio=0.15, min_avg=0.12)
+        if bili_ai_cand is not None and not bili_ai_cand.get('is_up_sub'):
+            _ai_ok, _ai_why = _asr_corroboration_ok(bili_ai_cand, item, 'bili_ai', own_ns=0.0, min_ratio=0.15, min_avg=0.12)
+        else:
+            _ai_ok, _ai_why = True, ''
     except Exception:
         _ai_ok, _ai_why = True, ''
     if bili_ai_cand is not None and not _ai_ok:
@@ -2664,9 +2732,11 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
         bili_ai_cand = None
     if bili_ai_cand is not None and 'bilibili' not in exclude:
         bili_ai_cand['ai_platform_sub'] = True
-        bili_ai_cand['align_note'] = '官方曲库 LRC 未命中，采用 B 站平台 AI 字幕（保留人声轴，文本可能含识别误差）'
+        _bili_is_up = bool(bili_ai_cand.get('is_up_sub'))
+        bili_ai_cand['align_note'] = ('官方曲库 LRC 未命中，采用 B 站 UP/CC 字幕（保留同源人声轴）' if _bili_is_up
+                                      else '官方曲库 LRC 未命中，采用 B 站平台 AI 字幕（保留人声轴，文本可能含识别误差）')
         tried.append({'stage': 'P1b_bilibili_ai_sub', 'source': 'bilibili', 'ok': True,
-                      'reason': '官方 LRC 未命中，使用 B 站 AI 字幕 rank=%.1f' % bili_ai_sc})
+                      'reason': '官方 LRC 未命中，使用 B 站 %s rank=%.1f' % ('UP/CC 字幕' if _bili_is_up else 'AI 字幕', bili_ai_sc)})
         # W56：B 站 AI 翻译轨中文译文只作为双语对照 trans 附加（不改原词 lines/来源/优先级），标明机器翻译
         # W62：attach_bilingual_translation 内部同样直连 _fetch_bili_subtitle（app.jget timeout=20s × retries=4，无硬超时），
         # 这里加阶段超时；超时/异常一律保留未附加译文的原结果，绝不把 bili_ai_cand 置空或拖死管线。
