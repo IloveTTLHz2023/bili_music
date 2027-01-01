@@ -21,3 +21,10 @@ html.bm26-grad-anim body #stage .now-card.now-card.bm-w6-ws #bmW15Card#bmW15Card
 html#bm16root body#bm16body.bm24-ktv-on #app#app{z-index:auto!important}
 html#bm16root body#bm16body.bm24-ktv-on footer.playerbar.bm16-bar{z-index:140!important}
 html body.bm24-ktv-on #cmDrawer{z-index:150!important}
+/* W98 M7：KTV 态从「画面与字幕」抽屉点「🎨 歌词设置…」时，临时放开 stageSceneCss minimal 对 #fxsLyrTools 的隐藏；
+   仅匹配 data-w22-inktv=1 + .open，关闭后自动回到原隐藏规则；零新增 DOM/实例/定时器 */
+html[data-bm-stage-ui="minimal"] #fxsLyrTools.open[data-w22-inktv="1"]{
+  display:flex!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+}
