@@ -28,3 +28,10 @@ html[data-bm-stage-ui="minimal"] #fxsLyrTools.open[data-w22-inktv="1"]{
   visibility:visible!important;
   pointer-events:auto!important;
 }
+/* W100：KTV 无缝切歌交接窗口期复用 #fxBgVideo 作为下一首预播画面（位于 #fxStage z=70，覆盖 #mvVideo，低于歌词 #fxStageText z=4 之上的层级由 #fxStage 内部顺序保证）；零新增 DOM/实例/定时器 */
+html body.bm24-seamless-on #fxStage #fxBgVideo.fxs-bg{
+  display:block!important;opacity:1!important;visibility:visible!important;
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  z-index:0!important;filter:none!important;transform:none!important;
+  object-fit:cover!important;transition:none!important;pointer-events:none!important;
+}
