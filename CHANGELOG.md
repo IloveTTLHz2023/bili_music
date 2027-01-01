@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### 2027-01-01 W96：歌词误判混剪（《雨爱》DJ 版）/ 识曲超尾 / 版本放行
+- `mashup_lyric.parse_mashup_title`：标题「A VS B（X版）」（如「【周叔回战】克莱恩VS阿蒙（雨爱版）」）中括号 X 版是单曲版本标注、正文 VS 为对阵/主题，不再误判为两首歌混剪；通用版本词（完整版等）不触发，真正多歌混剪（含《》/x/& 分隔）不受影响。
+- `lyrics._queries_for`：查询词中「X版」自动去「版」并把 X 提为前部查询词（雨爱版 → 雨爱）；`_ne_real_lines` 过滤「已获得正版授权」声明行。
+- `lyric_orchestrator`：识曲缓存歌词超尾（末行 116.5s > 视频 95s）不再免确认直接采用；标题「（X版）」与候选歌名一致时放行同曲 DJ/Remix 候选（其它无标注仍按原规则拒绝）；LRC 并发池按配置 lrc_timeout 等待而非硬编码 8s。
+- 验证：BV1EEJ26LEFo 自动管线由「mashup 21 句 ASR」改为网易云 `雨爱 - DJ冷冰冰` 19 句原词（3.12→82.41s）；缓存重生成（备份 `*.bak_before_w96_fix_20270101`）；单测 97 OK（新增 `tests/test_w96_version_bracket.py` 10 例），回归 5/5、13/13、5/5。
+
 ### 2027-01-01 W93-B：大模型猜词补句模式 + 手动生成优先级（子代理）
 - **新模块 `llm_guess_fill.py`**：大模型猜词补句——输入 ASR 时间轴转写 + 曲目信息 + 已知/候选原词，1B 本地模型（串行、恒不写缓存）猜出读音近似、语义连贯的歌词行，每行带 `conf/guessed/asr_sim` 标注。`mode='auto_no_orig'`（默认，仅无可靠原词场景启用）+ 分场景开关（no_orig/asr_only/manual_request 默认开；cover_adapted/mashup/medley_segment/long_mix_segment 默认关）；配置 `llm_guess_fill.json`（env `BM_GUESS_FILL_CFG`）。
 - **分级实测（真实 1B）**：有原词固化曲不触发（防污染）；无原词补 25 行全锚定 ASR 时间轴；改编歌 35 行猜回普通话原版正确词；纯音乐零行且不调用模型。极端结论：纯音乐/有原词禁用；英文幻听多的 ASR 是 1B 弱项（建议升档 provider）。
