@@ -57,7 +57,7 @@ __all__ = [
     'clean_asr_lines', 'compute_delta', 'merge_append_only', 'norm_text', 'build_prod_deps',
 ]
 
-MODULE_VERSION = 'longmix-1.4-wholebg'
+MODULE_VERSION = 'longmix-1.5-p1quality2'
 TIERS = ('full', 'fast', 'survival')
 TIER_ORDER = ('survival', 'fast', 'full')  # 索引越小越轻量
 TIER_LABELS = {
@@ -146,6 +146,12 @@ DEFAULT_CONFIG = {
     # W93-C：ordered（评论区/简介歌单，无时间轴）→ LLM+ASR 定序升级为估计时间轴。
     # 仅在拿到 ≥3 个候选歌名 + ≥8 行 ASR 证据且融合置信度达标时才升级（否则保持旧 ordered 行为零回归）。
     'ordered_llm_refine': True,
+    # W110：P1-1 低质 ASR 质量闸 + P1-2 初始化提速
+    'clip_min_orig_ratio': 0.35,     # clip 工作流原词命中占比低于该值（大量裸 ASR 兜底）→ 不直接收工，回退完整长混流程
+    'clip_min_lines': 8,             # clip 产出达到该行数才启用原词占比闸（极短输出交给收尾质量闸判断）
+    'platform_sub_fallback': True,   # 收尾时若裸 ASR 行占比过高，且 B 站原声字幕通过时间轴/语种核验 → 改采平台字幕
+    'platform_sub_asr_ratio': 0.4,   # 裸 ASR 行占比阈值（>=50% 才触发平台字幕兜底）
+    'ordered_llm_timeout_sec': 12.0, # ordered 歌单 LLM 定序单次超时上限（原 150s，防慢本地模型串行卡死初始化）
 }
 
 _MIX_TITLE_RE = re.compile(
@@ -1202,7 +1208,7 @@ def _normalize_deps(deps):
     d = dict(deps or {})
     out = {}
     for k in ('asr_read_cached', 'asr_transcribe', 'energy_boundaries', 'identify', 'lyric_for', 'excerpt_pool', 'whole_candidate', 'align',
-              'discover', 'archive_get', 'archive_put', 'store_load', 'store_save', 'emit', 'llm_assist', 'meta_songid'):
+              'discover', 'archive_get', 'archive_put', 'store_load', 'store_save', 'emit', 'llm_assist', 'meta_songid', 'platform_subtitle'):
         v = d.get(k)
         out[k] = v if callable(v) else None
     out['clock'] = d.get('clock') if callable(d.get('clock')) else None
@@ -1490,7 +1496,17 @@ class LongMixScheduler:
             if self.cfg.get('ordered_llm_refine') is not False:
                 try:
                     import playlist_llm_router as _plr
-                    ref = _plr.refine(item)
+                    import inspect as _ins
+                    # W110（P1-2）：限制定序 LLM 单次等待预算，避免慢本地模型长时间串行阻塞歌单初始化
+                    # 兼容旧 mock / 第三方 refine(it) 单参签名：不支持 cfg 时保持原调用方式
+                    try:
+                        _has_cfg = 'cfg' in _ins.signature(_plr.refine).parameters
+                    except Exception:
+                        _has_cfg = True
+                    if _has_cfg:
+                        ref = _plr.refine(item, cfg={'llm_timeout_sec': float(self.cfg.get('ordered_llm_timeout_sec') or 12.0)})
+                    else:
+                        ref = _plr.refine(item)
                 except Exception:
                     ref = None  # W93C refine 失败只回退旧行为，不影响收尾
             if ref and ref.get('ok') and len(ref.get('timed') or []) >= 2:
@@ -3747,6 +3763,21 @@ class LongMixScheduler:
                         'reason': str((res or {}).get('error') or '')[:120]})
             self.medley_workflow = 'full'
             return
+        # W110（P1-1）：clip 工作流产出若主要是未匹配原词的裸 ASR 兜底句（原词命中占比 <35%），
+        # 不得直接当 tier='full' 完成上屏；回退完整长混分段流程（_init_playlist 的 segments/timed 歌单仍在），
+        # 收尾时再过 _try_platform_sub_fallback 质量闸，避免谐音错词盖过正确字幕。
+        _cst = res.get('mashup_stats') or {}
+        _cn_tot = len(res.get('lines') or [])
+        _cn_orig = int(_cst.get('orig_lines') or 0)
+        _cn_fb = int(_cst.get('asr_fallback_lines') or 0)
+        if ('orig_lines' in _cst or 'asr_fallback_lines' in _cst) and _cn_tot >= int(self.cfg.get('clip_min_lines', 8)) and (
+                _cn_orig / float(max(1, _cn_tot))) < float(self.cfg.get('clip_min_orig_ratio', 0.35)):
+            self.stats['clip_low_match'] = {'orig_lines': _cn_orig, 'asr_fallback_lines': _cn_fb,
+                                           'total': _cn_tot, 'avg_sim': _cst.get('avg_sim')}
+            self._emit({'type': 'clip_medley_reject_low_orig', 'key': self.key,
+                        'orig_lines': _cn_orig, 'total': _cn_tot})
+            self.medley_workflow = 'full'
+            return
         self._clip_result = res
         self.lines = [[round(float(t), 2), str(tx)] for t, tx in res['lines']]
         self._times = [x[0] for x in self.lines]
@@ -3895,6 +3926,123 @@ class LongMixScheduler:
                     'from': round(float(seg['lines'][0][0]), 2), 'to': round(first_start, 2)})
         return len(added)
 
+    def _raw_asr_line_ratio(self):
+        """统计当前上屏行中落在「未匹配原词、裸 ASR 兜底段」里的行占比（用于 P1-1 质量闸）。"""
+        if not self.lines or not self.segments:
+            return 0.0
+        spans = []
+        for s in self.segments:
+            src = str(s.get('source') or '')
+            if (s.get('asr_only') or src in ('asr_fallback', 'sung_excerpt_low_to_asr')
+                    or str(s.get('name_hint') or '') == '未归属'):
+                st = float(s.get('start') or 0.0)
+                en = _fnum(s.get('end'), self.dur)
+                spans.append((st - 0.2, en + 0.2))
+        if not spans:
+            return 0.0
+        n = sum(1 for x in self.lines if any(a <= float(x[0]) <= b for a, b in spans))
+        return n / float(len(self.lines))
+
+    def _try_platform_sub_fallback(self):
+        """W110（P1-1）：收尾质量闸——长混结果大部分是无原词校对的本地 ASR 谐音句时，
+        尝试拉取 B 站平台原声 CC/AI 字幕，并通过行数、语种与 ±6s 人声时间轴重合度（>=60%）三重核验后替换。
+        只改文本来源取舍，不改长混已正确匹配原词的结果；任何失败静默保留原结果。"""
+        if self.error or not self.lines or len(self.lines) < 6:
+            return False
+        if not self.cfg.get('platform_sub_fallback', True):
+            return False
+        # V4 修正（V3 在线实测捕获的误伤）：已通过入口原词占比闸的 clip 工作流结果（self._clip_result 非空）
+        # 本身已按曲目匹配原词并覆盖多数曲目（实测 11 首串烧曲目覆盖 9/11），不能再被单条平台上传者字幕整体替换；
+        # 平台字幕兜底只服务于未走通 clip 原词路径（如 clip 低原词占比被拒后回退 full 流程）的高裸 ASR 结果。
+        if self._clip_result is not None:
+            return False
+        fn = self.deps.get('platform_subtitle')
+        if not callable(fn):
+            return False
+        ratio = self._raw_asr_line_ratio()
+        if ratio < float(self.cfg.get('platform_sub_asr_ratio', 0.4)):
+            return False
+        try:
+            sub = fn(self.item)
+        except Exception:
+            sub = None
+        if not isinstance(sub, dict) or sub.get('is_translate'):
+            return False
+        sub_lines = []
+        for x in (sub.get('lines') or []):
+            t = _line_t(x)
+            tx = str(_line_text(x) or '').strip()
+            nt = norm_text(tx)
+            if t >= 0 and len(nt) >= 2 and not _is_credit_line_enh(tx):
+                sub_lines.append([round(float(t), 2), tx])
+        sub_lines.sort(key=lambda r: r[0])
+        ded = []
+        for x in sub_lines:
+            if ded and abs(x[0] - ded[-1][0]) < 0.2 and x[1] == ded[-1][1]:
+                continue
+            ded.append(x)
+        sub_lines = ded[:600]
+        if len(sub_lines) < 15:
+            return False
+
+        def _cjk_ratio(txt_list):
+            all_t = ''.join(txt_list or [])
+            if not all_t:
+                return 0.0
+            cjk = sum(1 for ch in all_t if '\u4e00' <= ch <= '\u9fff')
+            return cjk / float(len(all_t))
+
+        asr_cjk = _cjk_ratio([_line_text(x) for x in (self.asr_lines or [])[:80]])
+        sub_cjk = _cjk_ratio([x[1] for x in sub_lines[:80]])
+        if asr_cjk >= 0.45 and sub_cjk < 0.25:
+            self.stats['platform_sub_fallback_skip'] = 'lang_mismatch'
+            return False
+        voice_ts = [float(_line_t(x)) for x in (self.asr_lines or []) if _line_t(x) >= 0]
+        if len(voice_ts) < 15:
+            voice_ts = [float(x[0]) for x in self.lines]
+        import bisect as _bs
+        vts = sorted(set(round(v, 2) for v in voice_ts))
+        hit = 0
+        for t, _tx in sub_lines:
+            i = _bs.bisect_left(vts, t - 6.0)
+            if i < len(vts) and vts[i] <= t + 6.0:
+                hit += 1
+        fit = hit / float(len(sub_lines))
+        if fit < 0.60:
+            self.stats['platform_sub_fallback_skip'] = 'time_fit_low:%.3f' % fit
+            return False
+        prev_n = len(self.lines)
+        out = sub_lines
+        seg = self._new_segment(0.0, float(self.dur or (out[-1][0] + 5.0)), True, name_hint='平台原声字幕', timed=True, kind='song')
+        seg['finalized'] = True
+        seg['sealed'] = True
+        seg['status'] = 'done'
+        seg['lyric_name'] = ''
+        seg['source'] = 'platform_sub_lm_gate'
+        seg['lines_count'] = len(out)
+        seg['score'] = 1.0
+        seg['lines'] = [list(x) for x in out]
+        self.segments = [seg]
+        self._reindex_segments()
+        self.lines = out
+        self._times = [x[0] for x in out]
+        self.tier = 'full'
+        self._published_stable = 0.0
+        self.stable_until = float(self.dur)
+        self.playlist_source = ((self.playlist_source or '') + ' + 低质ASR改采B站原声字幕').strip(' +')
+        if 'platform_sub_fallback' not in self.degraded_reasons:
+            self.degraded_reasons.append('platform_sub_fallback')
+        self.stats['platform_sub_fallback'] = {
+            'prev_lines': prev_n, 'asr_only_ratio': round(ratio, 3), 'sub_lines': len(out),
+            'time_fit': round(fit, 3), 'sub_match': str(sub.get('match') or ''),
+        }
+        self.stats['asr_only_segments'] = 0
+        self.stats['low_confidence_segments'] = 0
+        self._emit({'type': 'long_mix_platform_sub_fallback', 'key': self.key,
+                    'lines': len(out), 'prev_lines': prev_n,
+                    'asr_only_ratio': round(ratio, 3), 'time_fit': round(fit, 3)})
+        return True
+
     def _finish(self):
         if self.done:
             return
@@ -3904,6 +4052,10 @@ class LongMixScheduler:
             self._guard_head_gap()
         except Exception:
             pass
+        try:
+            self._try_platform_sub_fallback()
+        except Exception as _e_psf:
+            self.stats['platform_sub_fallback_error'] = str(_e_psf)[:120]
         self._publish()
         wall = max(1e-6, self.done_at - self.started_at)
         self.stats['done_wall'] = round(wall, 3)
@@ -4003,6 +4155,9 @@ class LongMixScheduler:
         _clip_res = self._clip_result if isinstance(self._clip_result, dict) else None
         if _clip_res:
             note = str(_clip_res.get('align_note') or note)
+        if (self.stats or {}).get('platform_sub_fallback'):
+            note = '长混本地识别谐音错词较多，已改用与音频时间轴核验一致的 B 站原声字幕（%s）' % (
+                (self.stats['platform_sub_fallback'] or {}).get('sub_match') or 'B站字幕')
         _ex_n = sum(1 for s in seg_done if s.get('sung_excerpt'))
         if _ex_n and _ex_n >= max(1, len(seg_done) // 2):
             note += '；按全片人声证据裁剪原词（只保留实唱句，已剔除未唱段落与名单）'
@@ -4026,6 +4181,7 @@ class LongMixScheduler:
             'has_time': True,
             'time_ok': True,
             'timeline_suspect': bool(self.timeline_suspect),
+            'platform_sub_fallback': bool(self.stats.get('platform_sub_fallback')),
             'linewise_aligned': True,
             'manual_aligned': False,
             'long_mix': True,
@@ -4849,13 +5005,22 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                 if x.lower() not in [y.lower() for y in qs]:
                     qs.insert(0, x)
         queries = [x for x in qs if len(norm_text(x)) >= 1][:4]
+        import concurrent.futures as _cf
         jobs = []
-        for pid, lim in (('netease', 12), ('kugou', 10), ('kuwo', 6)):
+        _plats = (('netease', 12), ('kugou', 10), ('kuwo', 6))
+
+        def _search_plat(pl):
+            pid, lim = pl
             try:
                 pool = _lyr_p._cand_search_pool(pid, queries[:3]) or []
             except Exception:
                 pool = []
+            return pid, lim, pool
 
+        # W110（P1-2）：三平台候选搜索并发执行（map 保持原平台顺序，后续排序/去重结果与串行完全一致）
+        with _cf.ThreadPoolExecutor(max_workers=3) as _ex_s:
+            _plat_results = list(_ex_s.map(_search_plat, _plats))
+        for pid, lim, pool in _plat_results:
             def _sc(sn, _pid=pid):
                 nm = str(sn.get('name') or sn.get('match_name') or '') if _pid == 'netease' else str(sn.get('match_name') or sn.get('filename') or '')
                 ns = _lyr_p._name_score(nm, queries, cand=queries[0])
@@ -4972,15 +5137,21 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                 return None
             tnorm = norm_text(title)
             pool = []
-            for q in qs:
+            import concurrent.futures as _cfw
+
+            def _fetch_whole_q(q):
                 try:
-                    got = _ex_fetch_pool_by_name(q, ns_min=10.0) or []  # W107 _whole_nsmin_w107：整条候选预筛 20→10；下游 hit_q+时长比例+评分三重把关
+                    return _ex_fetch_pool_by_name(q, ns_min=10.0) or []
                 except Exception:
-                    got = []
-                for c in got:
-                    c2 = dict(c)
-                    c2['_q'] = q
-                    pool.append(c2)
+                    return []
+
+            # W110（P1-2）：多个标题查询词并发检索整条候选（map 保持原 qs 顺序，best 评分/平局优先次序完全不变）
+            with _cfw.ThreadPoolExecutor(max_workers=3) as _exw:
+                for q, got in zip(qs, _exw.map(_fetch_whole_q, qs)):
+                    for c in got:
+                        c2 = dict(c)
+                        c2['_q'] = q
+                        pool.append(c2)
             if not pool:
                 return None
             best = None
@@ -5436,12 +5607,43 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
         except Exception:
             return None
 
+    _PS_CACHE = {}
+
+    def _platform_subtitle(it):
+        """W110：只读拉取 B 站原声 CC/AI 字幕（复用 lyrics._prov_bilibili，经 tm.run_daemon 限时且禁本地 ASR，不写歌词缓存）。"""
+        k = _item_key(it or {}) or key
+        if k in _PS_CACHE:
+            return _PS_CACHE[k]
+
+        def _go():
+            import lyrics as _lyr_b
+            try:
+                qs = _lyr_b._queries_for(it, '') or []
+            except Exception:
+                qs = [str((it or {}).get('title') or '')]
+            return _lyr_b._prov_bilibili(it or {}, qs)
+
+        res = None
+        try:
+            import lyric_task_manager as _tm_ps
+            r, err = _tm_ps.run_daemon(_go, timeout=12.0, forbid_local_asr=True)
+            res = r if (err is None and isinstance(r, dict)) else None
+        except Exception:
+            try:
+                res = _go()
+            except Exception:
+                res = None
+        if len(_PS_CACHE) < 64:
+            _PS_CACHE[k] = res
+        return res
+
     deps.update({
         'clock': _clock, 'capability': _capability, 'discover': _discover if use_discover else None,
         'asr_read_cached': _asr_read_cached, 'asr_transcribe': _asr_transcribe,
         'energy_boundaries': _energy if use_energy else None,
         'identify': _identify, 'lyric_for': _lyric_for, 'excerpt_pool': _excerpt_pool,
         'whole_candidate': _whole_candidate,
+        'platform_subtitle': _platform_subtitle,
         'archive_get': _archive_get, 'archive_put': _archive_put,
         'store_load': _store_load, 'store_save': _store_save,
         'emit': emit,
