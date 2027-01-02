@@ -406,14 +406,17 @@
     var cr = coverVisible(cov, st) ? cov.getBoundingClientRect() : null;
     var base = (cr && cr.width > 2) ? (cr.width / 2 + 14) : (Math.min(w, h) * 0.16);
     var hues = [188, 280, 332];
+    /* W103：去纯时间半径/色相正弦（环半径 ±4 与色相 ±18 的慢呼吸）；几何静态，只吃 ringBeat 短促敲击 */
+    var _rb = (window.__bmCoverFxW21 && typeof window.__bmCoverFxW21.ringBeat === 'function') ? window.__bmCoverFxW21.ringBeat() : null;
+    var _knock = (_rb && _rb.on) ? Math.min(1, Math.max(0, _rb.env || 0)) : 0;
     ctx.save();
     ctx.lineCap = 'round';
     // 三层同心涟漪环：缺口分段 + 反向缓慢旋转（轻量 arc，仅十几次描边）
     for (var i = 0; i < 3; i++){
-      var rr = base + 16 + i * 26 + Math.sin(t * 1.6 + i * 1.1) * 4;
+      var rr = base + 16 + i * 26 + _knock * 4;
       var rot = t * (i % 2 ? -0.5 : 0.7) + i * 0.9;
       var segs = 3 + i;
-      var hue = (hues[i] + Math.sin(t * 0.5 + i) * 18 + 360) % 360;
+      var hue = hues[i];
       for (var s = 0; s < segs; s++){
         var a0 = rot + s * (Math.PI * 2 / segs);
         var a1 = a0 + (Math.PI * 2 / segs) * 0.62;
@@ -425,7 +428,7 @@
     // 12 颗环绕光点
     for (var d = 0; d < 12; d++){
       var a = t * (0.8 + d * 0.03) + d * (Math.PI * 2 / 12);
-      var rr2 = base + 12 + (d % 3) * 24 + Math.sin(t * 2 + d) * 3;
+      var rr2 = base + 12 + (d % 3) * 24 + _knock * 3; /* W103：去纯时间半径呼吸 */
       ctx.fillStyle = 'hsla(' + ((200 + d * 11) % 360) + ',95%,72%,0.9)';
       ctx.beginPath();
       ctx.arc(cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2, 2.2 + (d % 2) * 0.9, 0, Math.PI * 2);
