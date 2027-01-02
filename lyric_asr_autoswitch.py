@@ -206,7 +206,8 @@ def run_auto_switch(item: Dict[str, Any], key: str, dur: float, deadline: float,
                     allow_local_asr: bool = False, asr_block: bool = False, local_tried: bool = False,
                     inst_like: bool = False, exclude: Optional[set] = None,
                     asr_timeout: float = 60.0, asr_max_dur: float = 600.0, asr_max_sec: int = 0,
-                    asr_rebuild: bool = False, tried: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+                    asr_rebuild: bool = False, tried: Optional[List[Dict[str, Any]]] = None,
+                    cloud_wait_cap: Optional[float] = None) -> Dict[str, Any]:
     """平台路径失败后的「B站云字幕 ↔ 本地全 ASR」自动切换。
 
     返回 {'res': dict|None, 'path_id': str, 'cloud_pending': bool}；tried 由调用方传入并原地追加。
@@ -255,6 +256,8 @@ def run_auto_switch(item: Dict[str, Any], key: str, dur: float, deadline: float,
         if _cancelled(ctx):
             return out
         wait_cap = _fenv('BM_ASR_SWITCH_CLOUD_WAIT', _CLOUD_WAIT_DEF)
+        if cloud_wait_cap is not None:
+            wait_cap = min(wait_cap, max(0.0, float(cloud_wait_cap)))
         wait_sec = min(wait_cap, remain)
         if wait_sec >= 3.0:
             res_c, fstate, still_active = _wait_cloud(item, key, wait_sec, ctx)
@@ -286,7 +289,8 @@ def run_auto_switch(item: Dict[str, Any], key: str, dur: float, deadline: float,
         local_min = _fenv('BM_ASR_SWITCH_LOCAL_MIN', _LOCAL_MIN_DEF)
         now = time.time()
         remain = max(0.0, float(deadline or now) + 5.0 - now)
-        can_local = (not asr_block) and (not inst_like) and (not dur or float(dur) <= float(asr_max_dur))
+        # W111：尊重调用方 allow_local_asr（默认前端裸 GET 传 False，原代码漏检导致关闭本地 ASR 时仍偷跑 30~60s GPU 识别）
+        can_local = bool(allow_local_asr) and (not asr_block) and (not inst_like) and (not dur or float(dur) <= float(asr_max_dur))
         if ('asr' in exclude and 'asr_local' in exclude):
             can_local = False
         if can_local and remain >= local_min:

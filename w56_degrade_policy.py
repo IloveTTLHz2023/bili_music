@@ -120,17 +120,17 @@ LEVEL_CFG: Dict[str, Dict[str, Any]] = {
     },
     "L3": {
         "name": "最低",
-        "label": "L3 最低（不加载模型；只 B 站现成字幕 + 缓存 + 提示）",
+        "label": "L3 最低（不加载模型/不跑本地 ASR；保留 B 站字幕 + 缓存 + 多源网络 LRC）",
         "hardware_hint": "内存 <4GB / <2 核 / 可用内存 <0.9GB / 8GB 级离线且无本地模型",
-        "stages": {"run_bilibili": True, "run_lrc": False, "run_retime": False, "run_asr": False,
+        "stages": {"run_bilibili": True, "run_lrc": True, "run_retime": False, "run_asr": False,
                    "run_bitran_clue": False, "run_bitran_fallback": True},
-        "timeouts": {"bilibili_s": 8.0, "lrc_s": 0.0, "kuwo_s": 0.0, "retime_s": 0.0,
+        "timeouts": {"bilibili_s": 8.0, "lrc_s": 8.0, "kuwo_s": 6.0, "retime_s": 0.0,
                      "asr_s": 0.0, "bitran_s": 8.0},
-        "budget_sec": 20.0, "budget_sec_no_asr": 20.0,
+        "budget_sec": 35.0, "budget_sec_no_asr": 35.0,
         "ai": {"auto": False, "auto_nodes": [], "manual_nodes": [], "max_calls": 0, "manual_max_calls": 0,
                "timeout_s": 0.0, "budget": "eco", "speed_pref": "fast", "allow_gateway": False, "allow_load": False,
                "note": "不启用任何 AI 模型（零额外开销）"},
-        "notice": "当前为最低档 L3：仅使用 B 站现成字幕（CC/平台原声/AI 翻译）与已有缓存，不加载模型、不跑外部曲库；未找到时请在歌词源手动选择",
+        "notice": "当前为最低档 L3：不加载模型、不跑本地 ASR/AI，保留 B 站字幕、缓存与多源官方曲库网络检索；未找到时请在歌词源手动选择",
     },
 }
 
@@ -490,7 +490,17 @@ def _probe_hot_models(use_cache: bool = True, override: Any = None) -> List[str]
     with _LOCK:
         if use_cache and _HOT_CACHE.get("hot") is not None and (now - float(_HOT_CACHE.get("ts") or 0.0)) < HOT_PORTS_TTL_S:
             return list(_HOT_CACHE["hot"])
-    hot = [pid for pid, port in MODEL_PORTS.items() if _tcp_open("127.0.0.1", int(port))]
+    _items_p = list(MODEL_PORTS.items())
+    try:
+        if len(_items_p) > 1:
+            from concurrent.futures import ThreadPoolExecutor as _TPE_hp
+            with _TPE_hp(max_workers=min(8, len(_items_p))) as _ex_hp:
+                _flags_hp = list(_ex_hp.map(lambda _kv: _tcp_open("127.0.0.1", int(_kv[1])), _items_p))
+            hot = [pid for (pid, _pt), _okp in zip(_items_p, _flags_hp) if _okp]
+        else:
+            hot = [pid for pid, port in _items_p if _tcp_open("127.0.0.1", int(port))]
+    except Exception:
+        hot = [pid for pid, port in _items_p if _tcp_open("127.0.0.1", int(port))]
     with _LOCK:
         _HOT_CACHE.update({"ts": now, "hot": list(hot)})
     return hot
@@ -868,8 +878,15 @@ def _route_ttl() -> float:
 def _route_key(req: Dict[str, Any], probe: Dict[str, Any], level: str) -> str:
     hw = probe.get("hardware") or {}
     onl = probe.get("online") or {}
-    sig = [hw.get(k) for k in ("ram_total_mb", "ram_avail_mb", "has_nvidia", "vram_total_mb", "vram_free_mb",
-                               "cpu_logical", "gpu_backend")] + [onl.get("online"), onl.get("has_free_key"),
+    def _b512(v):
+        try:
+            return int(float(v) // 512)
+        except Exception:
+            return v
+    # 可用内存/显存按 512MB 分桶，避免几十 MB 的正常抖动令同任务路由缓存永久 miss
+    sig = [hw.get("ram_total_mb"), _b512(hw.get("ram_avail_mb")), hw.get("has_nvidia"),
+           hw.get("vram_total_mb"), _b512(hw.get("vram_free_mb")),
+           hw.get("cpu_logical"), hw.get("gpu_backend")] + [onl.get("online"), onl.get("has_free_key"),
                                                                   onl.get("has_paid_key"), onl.get("prefer_local"), level]
     return json.dumps([req, sig], sort_keys=True, ensure_ascii=False)
 
@@ -1056,7 +1073,7 @@ def policy_for_item(item: Optional[Dict[str, Any]] = None, probe: Optional[Dict[
                     force_refresh: bool = False, level_override: Optional[str] = None,
                     tier_override: Optional[str] = None, env: Optional[Dict[str, str]] = None,
                     adapter: Optional[Callable[..., Any]] = None, use_cache: bool = True,
-                    **probe_kw: Any) -> Dict[str, Any]:
+                    compute_ai_decisions: bool = True, **probe_kw: Any) -> Dict[str, Any]:
     """主策略：档位 + 阶段开关/超时/预算 + 每关键节点 AI 决策（经 Capability Router）。"""
     item_d = dict(item or {}) if isinstance(item, dict) else {}
     e = os.environ if env is None else env
@@ -1159,6 +1176,17 @@ def policy_for_item(item: Optional[Dict[str, Any]] = None, probe: Optional[Dict[
                                "use_ai": False, "task": task_n, "route": None, "model": "", "provider_kind": "",
                                "load": "none", "unload_after": False, "ctx": "none", "timeout_s": timeout_s,
                                "reasons": [r_why], "reason": r_why, "cache_ver": CACHE_VER}
+            continue
+        if not compute_ai_decisions:
+            # W111b：仅取歌词资源预算（level/stages/timeouts/budget_sec/notice）的调用方不需要预跑 AI 节点路由。
+            # stages/timeouts/budget_sec 在上面已由 cfg/probe_d 定稿，跳过逐节点 models_status 冷扫描不影响任何歌词阶段开关与预算。
+            decisions[node] = {
+                "node": node, "label": NODE_LABELS.get(node, node), "level": eff, "allow_ai": False, "use_ai": False,
+                "task": task_n, "route": None, "model": "", "provider_kind": "", "load": "none",
+                "unload_after": False, "ctx": "none", "timeout_s": timeout_s,
+                "reasons": ["纯预算模式：跳过 AI 节点路由预探测"], "reason": "纯预算模式：跳过 AI 节点路由预探测",
+                "cache_ver": CACHE_VER,
+            }
             continue
         req = ra.build_request(
             task=task_n, need_json=True, need_vision=False, lang=lang,

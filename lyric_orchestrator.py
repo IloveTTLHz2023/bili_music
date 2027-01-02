@@ -38,15 +38,31 @@ def _w56_enabled():
         return False
 
 
+_W56_POL_MEMO = {'ts': 0.0, 'sig': None, 'pol': None}
+
+
 def _w56_policy(item, allow_local_asr=None, manual=False, force_refresh=False, meta=None):
     """W56：按任务开始时的资源探测/负载/路由算降级档与关键节点 AI 决策；关闭/异常返回 None（回退原管线）。"""
     if not _w56_enabled():
         return None
     try:
-        return _w56_dp.policy_for_item(
-            item or {}, allow_local_asr=allow_local_asr, manual=bool(manual),
-            force_refresh=bool(force_refresh),
-            level_override=((meta or {}).get('w56_level') or (meta or {}).get('w56_tier') or None))
+        _ov = (meta or {}).get('w56_level') or (meta or {}).get('w56_tier') or None
+        _sig = (_key_of(item or {}), str(item.get('title') or '') if isinstance(item, dict) else '',
+                bool(allow_local_asr), bool(manual), bool(force_refresh), _ov)
+        _now_p = time.time()
+        if _W56_POL_MEMO.get('pol') is not None and _W56_POL_MEMO.get('sig') == _sig and (_now_p - float(_W56_POL_MEMO.get('ts') or 0)) < 12.0:
+            return dict(_W56_POL_MEMO['pol'])
+        try:
+            _pol = _w56_dp.policy_for_item(
+                item or {}, allow_local_asr=allow_local_asr, manual=bool(manual),
+                force_refresh=bool(force_refresh), level_override=_ov, compute_ai_decisions=False)
+        except TypeError:
+            _pol = _w56_dp.policy_for_item(
+                item or {}, allow_local_asr=allow_local_asr, manual=bool(manual),
+                force_refresh=bool(force_refresh), level_override=_ov)
+        if isinstance(_pol, dict):
+            _W56_POL_MEMO.update({'ts': _now_p, 'sig': _sig, 'pol': dict(_pol)})
+        return _pol
     except Exception:
         return None
 
@@ -998,13 +1014,31 @@ def _run_lrc_pool(pids, item, queries, timeout, ctx, tried, exclude, dur, medley
                           'reason': '任务已取消，中断该源等待', 'ms': round((time.time() - t_st) * 1000)})
             continue
         # W96：按配置的 lrc_timeout 等待（原硬编码 8s 会误杀网易云多候选取词约 10~12s 的正常返回）
-        th.join(timeout=max(0.0, deadline - time.time()))
+        # W111：lrclib 跨境慢源在其余核心源已返回 >=2 份非空歌词时缩短尾等（避免核心 LRC 已齐仍空等 lrclib 8~12s）
+        join_dl = deadline
+        _soft_lrclib = False
+        if pid == 'lrclib':
+            try:
+                _soft_lim = float(os.environ.get('BM_LRCLIB_SOFT_JOIN_S') or 4.5)
+            except Exception:
+                _soft_lim = 4.5
+            with res_lock:
+                _ok_others = sum(1 for p_o, _, _ in threads
+                                 if p_o != 'lrclib' and isinstance(results.get(p_o), dict) and bool((results.get(p_o) or {}).get('lines')))
+            if _ok_others >= 2 and _soft_lim > 0:
+                _sd = min(deadline, max(time.time() + 0.8, t0 + max(1.5, min(float(timeout), _soft_lim))))
+                if _sd < join_dl:
+                    join_dl = _sd
+                    _soft_lrclib = True
+        th.join(timeout=max(0.0, join_dl - time.time()))
         with res_lock:
             r = results.get(pid)
             got = pid in results
         if not got and not any(t.get('source') == pid and t.get('reason') == '任务已取消，中断该源等待' for t in tried):
             tried.append({'stage': 'P2_lrc', 'source': pid, 'ok': False,
-                          'reason': '源查询超时（>%gs/预算耗尽）' % float(timeout), 'ms': round((time.time() - t_st) * 1000)})
+                          'reason': ('源查询软超时（核心曲库已命中，慢源 lrclib 提前放行）' if (_soft_lrclib and th.is_alive())
+                                     else '源查询超时（>%gs/预算耗尽）' % float(timeout)),
+                          'ms': round((time.time() - t_st) * 1000)})
     if ctx.is_cancelled():
         pool_abort.set()
         return None
@@ -3067,8 +3101,8 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
                 return _finish(aligned_best, 'P4_asr_align_lrc')
             tried.append({'stage': 'P4_asr_align_lrc', 'ok': False, 'reason': '未找到可按 ASR 人声对齐的原词，进入纯 ASR 兜底'})
 
-    # P5 纯 ASR 原声字幕兜底
-    if asr_res is not None and time.time() < deadline + 5.0:
+    # P5 纯 ASR 原声字幕兜底（W111：ASR 已同步跑完且过了有效行校验，不再因超过 deadline+5s 把成品丢弃成 P0_none）
+    if asr_res is not None:
         if ctx.is_cancelled():
             return _cancel_ret()
         p5 = lyr._asr_lyric_result(item, asr_res)
@@ -3091,6 +3125,7 @@ def run_auto_pipeline(item, force_refresh=False, task_ctx=None, on_progress=None
         if _las_w52.enabled() and not ctx.is_cancelled() and not zero_cache:
             _sw52 = _las_w52.run_auto_switch(
                 item, key=key, dur=dur, deadline=deadline, ctx=ctx,
+                cloud_wait_cap=max(0.0, min(20.0, float(deadline) - time.time())),
                 allow_local_asr=bool(allow_local_asr), asr_block=bool(_w56_asr_block or _w62_over_budget),
                 local_tried=bool(can_asr), inst_like=bool(inst_like), exclude=exclude,
                 asr_timeout=float(asr_timeout), asr_max_dur=float(asr_max_dur),
@@ -3331,12 +3366,35 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
         item = dict(item or {})
         _q_gate = {'skip': False}
     if _q_gate.get('skip'):
-        return {'ok': False, 'skipped': True, 'reason': str(_q_gate.get('reason') or 'subtitle_off'),
-                'reason_detail': str(_q_gate.get('reason_detail') or ''),
-                'compute': False, 'key': _key_of(item), 'lines': [], 'smart_pending': False,
-                'cancelled': False,
-                'message': str(_q_gate.get('message') or '质量策略跳过：不启动歌词生成'),
-                'quality_decision': _q_gate.get('decision')}
+        _qr_w111 = str(_q_gate.get('reason') or '')
+        if _qr_w111 == 'instrumental_music':
+            # W111：纯音乐原被质量闸拦成 ok=False（前端显示「没有找到歌词」）；改出纯音乐提示卡（零 ASR/零曲库检索，lines=[]）
+            import lyrics as _lyr_pm
+            _it_pm = dict(item or {})
+            _k_pm = _key_of(_it_pm)
+            pm0 = _lyr_pm._pure_music_subtitle(_it_pm, _dur_of(_it_pm), evidence=str(_q_gate.get('reason_detail') or 'title'))
+            pm0.update({'key': _k_pm, 'lyric_ver': _lyr_pm.LYRIC_CACHE_VER, 'path_id': 'P0_pure_music_guard',
+                        'smart_pending': False, 'cached': False, 'tried': [], 'elapsed_sec': 0.0, 'took': 0.0})
+            if write_cache and _k_pm:
+                try:
+                    _lyr_pm._write_cache(_k_pm, dict(pm0, cached=False))
+                except Exception:
+                    pass
+            return pm0
+        _pass_nm_w111 = False
+        if _qr_w111 == 'non_music_video':
+            _t_qw = str((item or {}).get('title') or '')
+            _tn_qw = str((item or {}).get('tname') or (item or {}).get('tname_v2') or '').strip()
+            _msig_qw = bool(re.search(r'《[^》]{1,30}》|music\s*video|official\s*(mv|audio)|lyrics?\s*video|翻唱|纯音乐|演奏', _t_qw, re.I)) \
+                or _tn_qw in ('MV', '翻唱', '音乐综合', '原创音乐', '音乐现场', '演奏', 'VOCALOID·UTAU', 'AI音乐')
+            _pass_nm_w111 = _msig_qw
+        if not _pass_nm_w111:
+            return {'ok': False, 'skipped': True, 'reason': str(_q_gate.get('reason') or 'subtitle_off'),
+                    'reason_detail': str(_q_gate.get('reason_detail') or ''),
+                    'compute': False, 'key': _key_of(item), 'lines': [], 'smart_pending': False,
+                    'cancelled': False,
+                    'message': str(_q_gate.get('message') or '质量策略跳过：不启动歌词生成'),
+                    'quality_decision': _q_gate.get('decision')}
     import lyrics as lyr
     item = dict(item or {})
     key = _key_of(item)
@@ -3409,6 +3467,7 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
             _p0_inst = False
 
         _mix_fallback_why = ''
+        _mm_fb_w111 = False
         # 1) 混剪（短/中多首混剪）优先于长混剪与单曲；混剪失败绝不回落单曲 LRC 硬铺整片
         if not _p0_inst and _is_mashup_branch(item):
             if callable(on_progress):
@@ -3456,8 +3515,10 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                     _mix_fallback_why = str(r_mm.get('error') or '多歌混剪未找到可用来源原词')
                 else:
                     _mix_fallback_why = '多歌混剪未返回有效结果'
+                _mm_fb_w111 = True
             except Exception as e:
                 _mix_fallback_why = '多歌混剪处理异常：%s' % str(e)[:80]
+                _mm_fb_w111 = True
             # 混剪结果黑洞修复：时长<=900s 且混剪没给出可用句时，不再直接甩 ok=False 空结果，
             # 落回普通 run_auto_pipeline（并在返回前挂后台人声核验，防止错歌原词硬铺）
             if not (_mix_fallback_why and _dur_of(item) <= 900 and not ctx.is_cancelled()):
@@ -3576,9 +3637,22 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
             item, force_refresh=bool(force_refresh), task_ctx=ctx,
             allow_local_asr=al_asr, cloud_asr_fallback=False,
             budget_sec=float(budget_sec or (75.0 if al_asr else 40.0)),
-            write_cache=bool(write_cache), exclude_sources=exclude_sources,
+            write_cache=(False if _mm_fb_w111 else bool(write_cache)), exclude_sources=exclude_sources,
             respect_instrumental=True, respect_unreliable=True, on_progress=on_progress,
             manual_override=bool(manual_override), **_kw_rt)
+        if _mm_fb_w111 and isinstance(res, dict):
+            # W111：混剪失败落回单曲管线时，禁止把某一首不相关单曲 LRC 硬铺整片并写入正式缓存（实测 夜曲+WAP 配成《姐妹花》53 行）
+            if res.get('ok') and res.get('path_id') in ('P2_official_lrc', 'P1_5_songid_lyric') \
+                    and str(res.get('source') or '') in ('netease', 'kugou', 'migu', 'lrclib', 'kuwo'):
+                res = {'ok': False, 'key': key, 'lines': [], 'phonetics': [],
+                       'error': '多歌混剪未拼出可用歌词（%s）；已拦截单曲原词硬铺整片' % str(_mix_fallback_why or '')[:80],
+                       'path_id': 'M_mashup_unified', 'mashup': True, 'mashup_lrc_fallback_blocked': True,
+                       'smart_pending': False, 'cached': False, 'tried': res.get('tried') or []}
+            elif res.get('ok') and res.get('lines') and write_cache and not ctx.is_cancelled():
+                try:
+                    lyr._write_cache(key, dict(res, cached=False))
+                except Exception:
+                    pass
         if (async_asr and allow_local_asr and _asr_depth == 0 and isinstance(res, dict)
                 and not res.get('ok') and not res.get('cancelled') and not ctx.is_cancelled()):
             st_j = start_unified_smart_job(item, force=bool(force_refresh), allow_local_asr=True,
@@ -3596,7 +3670,15 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
             res['from_mix_fallback'] = True
             res['mix_fallback_note'] = ('混剪/长混剪首趟未产出可用歌词（%s），已自动转入普通歌词管线' % _mix_fallback_why)[:150]
         # 后台人声核验自纠错（仅写缓存的正式请求、非 P0、无 ASR 缓存且命中风险信号时触发）
-        if write_cache and _asr_depth == 0 and isinstance(res, dict) and res.get('ok'):
+        # W111-V6：尊重本次请求 allow_local_asr=False 与用户关闭的后台自动字幕/纠错开关，禁止后台偷跑 GPU ASR 覆盖缓存
+        _bgv_allow = bool(al_asr)
+        if _bgv_allow:
+            try:
+                import play_modes as _pm_bgv
+                _bgv_allow = bool(_pm_bgv.bg_subtitle_auto_enabled())
+            except Exception:
+                _bgv_allow = False
+        if write_cache and _asr_depth == 0 and _bgv_allow and isinstance(res, dict) and res.get('ok'):
             try:
                 import lyric_llm_subset as _lls_bv
                 _lls_bv.schedule_background_verify(item, res)

@@ -153,7 +153,7 @@ def _call_fn(fn: Callable[..., Any], req: Dict[str, Any]) -> Any:
 def _discover_inprocess() -> List[Tuple[str, Callable[[Dict[str, Any]], Any]]]:
     """发现进程内 W56-A Capability Router（存在才用，不存在返回空）。"""
     out: List[Tuple[str, Callable[[Dict[str, Any]], Any]]] = []
-    for modname in ("capability_router", "ai_capability_router", "w56_router", "router_api",
+    for modname in ("capability_router_api", "capability_router", "ai_capability_router", "w56_router", "router_api",
                     "ai_capability_gateway"):
         try:
             m = importlib.import_module(modname)

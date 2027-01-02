@@ -2119,15 +2119,17 @@ class LongMixScheduler:
             self.asr_consecutive_fail += 1
             self.asr_fail_total += 1
             self.stats['asr_fail'] += 1
-            self._add_dead_range(start, end)
             self._emit({'type': 'long_mix_asr_error', 'range': [start, end], 'error': err,
-                        'fail_total': self.asr_fail_total})
-            if self.tier != 'survival':
-                self._set_tier('survival', 'asr_fail')
-            else:
-                self.emergency = True
-                if 'survival_emergency' not in self.degraded_reasons:
-                    self.degraded_reasons.append('survival_emergency')
+                        'fail_total': self.asr_fail_total, 'consecutive': self.asr_consecutive_fail})
+            # W111-V6：单次瞬时 ASR 失败不再直接跌 survival 永久跳过全片；连续 3 次失败才降级并记死区
+            if self.asr_consecutive_fail >= 3:
+                self._add_dead_range(start, end)
+                if self.tier != 'survival':
+                    self._set_tier('survival', 'asr_fail')
+                else:
+                    self.emergency = True
+                    if 'survival_emergency' not in self.degraded_reasons:
+                        self.degraded_reasons.append('survival_emergency')
             return
         self.asr_consecutive_fail = 0
         self._ingest_asr_lines(res.get('lines') or [], start, end, res.get('chars'))
@@ -4941,12 +4943,16 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
         try:
             import hw_detect as _hd
             c = None
-            fn = getattr(_hd, 'detect', None) or getattr(_hd, 'get_hw', None)
+            # W111：原只查 detect/get_hw，而本机 hw_detect 实际接口是 get_info() → 原永远落默认 device='cpu' 误进 survival 零 ASR 死局
+            fn = getattr(_hd, 'detect', None) or getattr(_hd, 'get_hw', None) or getattr(_hd, 'get_info', None)
             if callable(fn):
                 c = fn() or {}
             if isinstance(c, dict):
-                has_cuda = bool(c.get('cuda') or c.get('nvidia') or c.get('gpu_vendor') == 'nvidia')
-                cap['device'] = 'cuda' if has_cuda else ('igpu' if c.get('igpu') or c.get('integrated') else 'cpu')
+                _gpus = [str((g or {}).get('kind') or '') for g in (c.get('gpus') or []) if isinstance(g, dict)]
+                has_cuda = bool(c.get('cuda') or c.get('nvidia') or c.get('has_nvidia') or c.get('gpu_vendor') == 'nvidia'
+                                or any('nvidia' in k for k in _gpus))
+                _has_igpu = bool(c.get('igpu') or c.get('integrated') or c.get('has_igpu') or any('igpu' in k for k in _gpus))
+                cap['device'] = 'cuda' if has_cuda else ('igpu' if _has_igpu else 'cpu')
         except Exception:
             pass
         if not allow_cpu_survival and cap.get('device') == 'cpu':
@@ -5305,44 +5311,31 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                 cov = _fnum(cur.get('covered_to'), 0.0)
                 if seg_lines and cov >= end - 1.5:
                     return {'ok': True, 'lines': seg_lines, 'chars': [], 'lang': cur.get('lang') or '', 'from_cache': True}
-            # 2) 调 run_asr_full 续跑（内部走 smart 分段缓存 + gpu_slot 串行槽位；绑定本任务取消回调）
-            budget = 'fast' if tier == 'survival' else 'balanced'
-            _ab_fn = None
-            try:
-                import lyric_task_manager as _tm_ab_lm
-                _ab_fn = lambda: _tm_ab_lm.is_current_thread_cancelled(k)
-            except Exception:
-                pass
-            try:
-                res = _sm.run_asr_full(it, lang=None, max_sec=end, budget=budget, manual_fast=False,
-                                       force=False, should_abort=_ab_fn)
-                # W79-Iter2：B站 playurl 偶发 412/瞬断时退避重试一次，避免整段 survival 探测全败
-                if (not isinstance(res, dict) or not res.get('lines')) and not (
-                        callable(_ab_fn) and _ab_fn()):
-                    err0 = str((res or {}).get('error') or '')
-                    if any(k in err0 for k in ('音频', '412', 'playurl', '切片', '无结果', '识别')):
-                        import time as _t_retry
-                        _t_retry.sleep(1.5)
-                        res = _sm.run_asr_full(it, lang=None, max_sec=end, budget=budget, manual_fast=False,
-                                               force=False, should_abort=_ab_fn)
-            except getattr(_sm, '_Preempted', Exception):
-                return {'ok': False, 'cancelled': True, 'error': '长混剪分段识别已取消/让位', 'lines': []}
-            if isinstance(res, dict) and res.get('cancelled'):
-                return {'ok': False, 'cancelled': True, 'lines': []}
-            if isinstance(res, dict) and res.get('lines'):
-                lines = [list(x) for x in res['lines'] if start - 0.5 <= _fnum(x[0], -1) <= end + 0.5]
-                if lines:
-                    return {'ok': True, 'lines': lines, 'chars': res.get('chars') or [],
-                            'lang': res.get('lang') or '', 'from_cache': bool(res.get('from_cache'))}
-            # 3) 尝试 smart 分段识别单段
-            try:
-                seg = _sm._segment_asr_once(it, start, max(20.0, end - start))
+            # 2) W111-V6：长混只要 [start, end) 局部窗口的歌词，直接切局部段识别（避免 run_asr_full 强跑 240s 网格放大 4 倍成本）；
+            #    且长混属于「当前正在查看视频的歌词生产」，只受切歌/任务取消/手动优先让位约束，不受「后台自动预生成开关」误杀。
+            seg = None
+            last_err = '分段识别无结果'
+            for _attempt_lm in range(2):
+                try:
+                    seg = _sm._segment_asr_once(it, start, max(20.0, end - start), lang=None,
+                                                ignore_bg_pregen=True)
+                except getattr(_sm, '_Preempted', Exception):
+                    return {'ok': False, 'cancelled': True, 'error': '长混剪分段识别已取消/让位', 'lines': []}
+                except Exception as _e_lm_seg:
+                    seg = {'ok': False, 'error': str(_e_lm_seg)[:100]}
+                if isinstance(seg, dict) and seg.get('cancelled'):
+                    return {'ok': False, 'cancelled': True,
+                            'error': str(seg.get('error') or '分段识别已取消'), 'lines': []}
                 if isinstance(seg, dict) and seg.get('ok'):
-                    return {'ok': True, 'lines': seg.get('lines') or [], 'chars': seg.get('chars') or [],
+                    lines = [list(x) for x in (seg.get('lines') or [])
+                             if start - 0.5 <= _fnum(x[0], -1) <= end + 0.5]
+                    return {'ok': True, 'lines': lines, 'chars': seg.get('chars') or [],
                             'lang': seg.get('lang') or ''}
-            except Exception:
-                pass
-            return {'ok': False, 'error': '分段识别无结果', 'lines': []}
+                last_err = str((seg or {}).get('error') or '分段识别无结果')[:100]
+                if _attempt_lm == 0:
+                    import time as _t_retry_lm
+                    _t_retry_lm.sleep(1.5)
+            return {'ok': False, 'error': last_err, 'lines': []}
         except Exception as e:
             return {'ok': False, 'error': str(e)[:100], 'lines': []}
 

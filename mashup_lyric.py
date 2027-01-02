@@ -297,7 +297,7 @@ def _text_lang(text):
 # ============================================================================
 # 二、标题解析：多歌手 / 多歌名（纯函数）
 # ============================================================================
-_SEP_RE = re.compile(r'\s*(?:[xX×✕✖]|&|＆|vs\.?|VS\.?|Vs\.?|\+|＋|/|／|\||｜)\s*')
+_SEP_RE = re.compile(r'\s*(?:×|✕|✖|(?<![A-Za-z])[xX](?![A-Za-z])|&|＆|vs\.?|VS\.?|Vs\.?|\+|＋|/|／|\||｜)\s*')
 _BRACKET_RE = re.compile(r'【([^【】]{1,80})】|\[([^\[\]]{1,80})\]|（([^（）]{1,60})）|\(([^()]{1,60})\)|「([^「」]{1,60})」|『([^『』]{1,60})』')
 _ANGLE_RE = re.compile(r'《([^《》]{1,40})》')
 _NOISE_PHRASE_RE = re.compile(
@@ -373,14 +373,19 @@ def _split_group(text):
         return []
     # W24：「歌名+DJ」「歌名+Remix」紧贴无空格的 + 是版本/混音标记（区别于带空格的「A + B」混剪分隔符），不按加号拆成两首
     s = re.sub(r'(?<=\S)\+\s*(?=(?:DJ|dj|Remix|remix)\b)', ' ', s)
+    # W111-V6：先剥离独立的 Remix/Mashup/Mix 单词，避免被 x 分隔符拆出 Remi/mi 碎片
+    s = re.sub(r'(?<![A-Za-z])(?:remix|mashup|mix)(?![A-Za-z])', ' ', s, flags=re.I)
     parts = _SEP_RE.split(s)
+    multi_sep = len(parts) >= 2
     out = []
     for p in parts:
         p = _clean_token(p)
         if not p:
             continue
         if _is_generic_token(p):
-            continue
+            # W111-V6：多段分隔标题中的单字歌名（如「踊×唱×第六感」的踊/唱）保留，但通用单字「歌/曲」仍过滤
+            if not (multi_sep and len(norm_text(p)) == 1 and p.strip().lower() not in _GENERIC_TOKENS):
+                continue
         out.append(p)
     # 去重（按归一化）
     seen, uniq = set(), []
@@ -656,7 +661,8 @@ def _parse_one_title(raw):
     songs2, seen_s = [], set()
     for s in songs:
         cs = _clean_token(s)
-        if not cs or _is_generic_token(cs):
+        if not cs or (_is_generic_token(cs) and not (
+                len(norm_text(cs)) == 1 and cs.strip().lower() not in _GENERIC_TOKENS)):
             continue
         k = norm_text(cs)
         if k in seen_s:
@@ -2036,6 +2042,9 @@ def build_prod_deps(item=None, key=None, *, fetch_budget=None):
         out.sort(key=lambda r: -ref_meta_score(r.get('title') or '', r.get('duration') or 0, vd, det, it))
         return out
 
+    def _want_ref0_fallback(it, det, dl_all):
+        return time.time() < dl_all + 4.0
+
     def _fetch_sources(it, det):
         t0 = time.time()
         budget = float(fetch_budget or cfg['fetch_budget_sec'])
@@ -2043,20 +2052,40 @@ def build_prod_deps(item=None, key=None, *, fetch_budget=None):
         # 并行抓每首歌（控制在 2~4 首）
         srcs = list(det.get('sources') or [])[:int(cfg['max_songs'])]
         results = [None] * len(srcs)
+        refs = []
+        # W111：合体版参考词检索 _search_ref 只依赖 (it, det)，与来源歌 _search_song 完全独立——同池并发重叠，消除原串行 10~26s 尾等
+        ref_fut = None
+        _want_ref0 = _want_ref0_fallback(it, det, deadline_all)
         try:
             from concurrent.futures import ThreadPoolExecutor
-            with ThreadPoolExecutor(max_workers=max(1, min(3, len(srcs)))) as ex:
+            _nw_src = len(srcs)
+            _want_ref0 = time.time() < deadline_all + 4.0
+            with ThreadPoolExecutor(max_workers=max(2, min(5, max(1, _nw_src) + (1 if _want_ref0 else 0)))) as ex:
                 futs = {}
                 for i, s_obj in enumerate(srcs):
                     per_dl = min(deadline_all, time.time() + float(cfg['song_fetch_budget_sec']))
                     futs[ex.submit(_search_song, s_obj, per_dl)] = i
+                if _want_ref0:
+                    ref_fut = ex.submit(_search_ref, it, det)
                 for fut, i in futs.items():
                     try:
                         results[i] = fut.result(timeout=max(3.0, deadline_all - time.time() + 6.0))
                     except Exception:
                         results[i] = []
+                if ref_fut is not None:
+                    try:
+                        refs = ref_fut.result(timeout=max(3.0, deadline_all - time.time() + 8.0))
+                    except Exception:
+                        refs = []
         except Exception:
+            if ref_fut is None and _want_ref0:
+                try:
+                    refs = _search_ref(it, det)
+                except Exception:
+                    refs = []
             for i, s_obj in enumerate(srcs):
+                if isinstance(results[i], list) and results[i]:
+                    continue
                 per_dl = min(deadline_all, time.time() + float(cfg['song_fetch_budget_sec']))
                 try:
                     results[i] = _search_song(s_obj, per_dl)
@@ -2065,12 +2094,6 @@ def build_prod_deps(item=None, key=None, *, fetch_budget=None):
         for i in range(len(results)):
             if not isinstance(results[i], list):
                 results[i] = []
-        refs = []
-        if time.time() < deadline_all + 4.0:
-            try:
-                refs = _search_ref(it, det)
-            except Exception:
-                refs = []
         tried['ms'] = int((time.time() - t0) * 1000)
         return results, (refs or []), tried
 

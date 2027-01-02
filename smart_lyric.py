@@ -104,7 +104,8 @@ _W46_NONMUSIC_RE = re.compile(
     r'为什么|为何|如何|怎样|怎么|是不是|能否|居然|竟然|到底|揭秘|真相|原理|冷知识|知识|硬核|深度|解析|分析|可行性|'
     r'整活|恶搞|剧情向|求生|生存|挑战|日常|vlog|旅行|美食|做饭|菜谱|探店|健身|运动|篮球|足球|世界杯|nba|空难|事故|刑侦|案件', re.I)
 _W46_MUSIC_SIG_RE = re.compile(
-    r'《|》|歌|曲|唱|音乐|MV|PV|翻唱|remix|DJ|Live|现场|演奏|纯音乐|伴奏|OST|原声|BGM|VOCALOID|初音|小曲|神曲|な|の', re.I)
+    r'《|》|歌|曲|唱|音乐|MV|PV|翻唱|remix|DJ|Live|现场|演奏|纯音乐|伴奏|OST|原声|BGM|VOCALOID|初音|小曲|神曲|な|の|'
+    r'music\s*video|official\s*(?:mv|audio)|lyrics?\s*video', re.I)
 
 
 def _w46_fine_category(item):
@@ -114,7 +115,7 @@ def _w46_fine_category(item):
     避免把知识/军事/历史/影视/游戏/教程等收藏误当常规单曲。
     """
     title = str(item.get('title') or '').strip()
-    tn = str(item.get('tname') or '').strip()
+    tn = str(item.get('tname') or item.get('tname_v2') or '').strip()
     cat = str(item.get('cat') or '').strip()
     try:
         dur = float(item.get('duration') or item.get('dur') or 0)
@@ -131,7 +132,9 @@ def _w46_fine_category(item):
         if nm and (not music_cat or not re.search(
                 r'《|翻唱|DJ|Remix|Live|纯音乐|演奏|伴奏|VOCALOID|初音|MV|PV|OST|原声', title, re.I)):
             return ('non_music', '标题命中非音乐词「%s」且非音乐分区，按非音乐视频处理' % nm.group(0))
-        if not music_cat and not msig and dur >= 180:
+        # W111：adhoc 视频（item_from_bvid 硬编码 cat='other' 占位）的 'other' 并非真实「非音乐收藏分类」，
+        # 标题无中文《》/歌/曲字样的外语歌、符号化标题极常见；无明确非音乐词 nm 时不按占位分类误杀。
+        if not music_cat and not msig and dur >= 180 and not item.get('adhoc'):
             return ('non_music', '收藏分类非音乐且标题无歌曲特征（时长 %d 秒），按非音乐视频处理' % int(dur))
         if not music_cat and dur >= 1200:
             return ('non_music', '无音乐分区且时长 %d 分钟，按非音乐长视频处理' % int(dur // 60))
@@ -2046,7 +2049,7 @@ def _ffmpeg_exe():
         return shutil.which('ffmpeg') or 'ffmpeg'
 
 
-def _segment_asr_once(item, ss, seg_sec, lang=None):
+def _segment_asr_once(item, ss, seg_sec, lang=None, ignore_bg_pregen=False):
     """对 [ss, ss+seg_sec) 切片单独调 asr_anchor full 模式（整段持有 gpu_slot，严格单个子进程）。"""
     import app as _app
     key = _item_key(item)
@@ -2097,7 +2100,7 @@ def _segment_asr_once(item, ss, seg_sec, lang=None):
                 proc_s = subprocess.Popen(cmd_asr, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                           env=env, cwd=cwd, creationflags=(0x08000000 if os.name == 'nt' else 0))
                 while proc_s.poll() is None:
-                    if _should_abort(key, t_asr_seg, manual_task=False):
+                    if _should_abort(key, t_asr_seg, manual_task=False, ignore_bg_pregen=ignore_bg_pregen):
                         try:
                             proc_s.kill()
                             proc_s.wait(timeout=5)
@@ -2115,7 +2118,7 @@ def _segment_asr_once(item, ss, seg_sec, lang=None):
                 out_s, _err_s = proc_s.communicate(timeout=3)
                 pr = type('P', (), {'returncode': proc_s.returncode, 'stdout': out_s, 'stderr': _err_s})()
         except Exception as _e_seg:
-            if _should_abort(key, t_asr_seg):
+            if _should_abort(key, t_asr_seg, ignore_bg_pregen=ignore_bg_pregen):
                 return {'ok': False, 'cancelled': True, 'error': '分段识别已取消（切歌/刷新）'}
             return {'ok': False, 'error': '分段识别异常：%s' % str(_e_seg)[:80]}
         except Exception as e:
@@ -2172,7 +2175,8 @@ def _window_from_cached_file(d, ss, ee):
     return lines, chars
 
 
-def run_asr_full(item, lang=None, max_sec=0, budget='balanced', manual_fast=False, force=False, should_abort=None):
+def run_asr_full(item, lang=None, max_sec=0, budget='balanced', manual_fast=False, force=False, should_abort=None,
+                 ignore_bg_pregen=False):
     """获取本曲本地 ASR（优先复用缓存，不够时才识别；超长合集分段串行识别并支持续跑）。
 
     force 仅表示调用方希望刷新歌词，默认不重转音频转写缓存；音频转写只在没有足够缓存时运行。
@@ -2255,6 +2259,7 @@ def run_asr_full(item, lang=None, max_sec=0, budget='balanced', manual_fast=Fals
 
     block = lyrmod._local_asr_block_reason()
     new_done = 0
+    cancelled_flag = False
     ss = 0.0
     while ss < limit_end - 1.0:
         ee = min(limit_end, ss + seg_len)
@@ -2283,15 +2288,18 @@ def run_asr_full(item, lang=None, max_sec=0, budget='balanced', manual_fast=Fals
         if callable(should_abort) and should_abort():
             raise _Preempted('长视频分段识别在段间让位给当前优先任务')
         _set_stage(key, '长视频分段识别中（第 %d~%d 秒）' % (int(ss), int(ee)), min(45.0, 10.0 + ss / max(1.0, limit_end) * 35.0))
-        sg = _segment_asr_once(item, ss, ee - ss, lang=lang)
+        sg = _segment_asr_once(item, ss, ee - ss, lang=lang, ignore_bg_pregen=ignore_bg_pregen)
         if sg.get('ok'):
             seg_map[k_ss] = sg
             new_done += 1
             _save_smart_segments(key, seg_map)
         else:
-            # 记录失败占位 60 秒内避免同段死循环？不写入持久缓存，仅继续下一段，最后汇总
             sg_fail_note = str(sg.get('error') or '')[:100]
             _ml_log_safe('分段识别未完成（%.0fs）：%s' % (ss, sg_fail_note), key)
+            if sg.get('cancelled'):
+                # W111-V6：子段被取消（切歌/让位）时立即停止网格循环，不再空扫剩余网格并透传 cancelled
+                cancelled_flag = True
+                break
         ss = ee
 
     _save_smart_segments(key, seg_map)
@@ -2342,12 +2350,13 @@ def run_asr_full(item, lang=None, max_sec=0, budget='balanced', manual_fast=Fals
         'dur': round(covered_max_end(seg_map, limit_end), 2),
         'covered_to': round(covered_max_end(seg_map, limit_end), 2),
         'max_sec': max_sec_f, 'partial': partial, 'from_cache': (new_done == 0),
-        'cache_kind': 'smart_segments',
+        'cache_kind': 'smart_segments', 'cancelled': cancelled_flag,
     }
     if not out['ok']:
         if cached_direct and cached_direct.get('lines'):
             return cached_direct
-        return {'ok': False, 'error': block or '长视频分段识别未得到有效唱词'}
+        return {'ok': False, 'cancelled': cancelled_flag,
+                'error': ('分段识别已取消' if cancelled_flag else (block or '长视频分段识别未得到有效唱词'))}
     _try_sync_chars(key, out)
     return out
 
@@ -4366,7 +4375,7 @@ def _is_explicit_manual(key):
         return True
 
 
-def _should_abort(key, start_ts, follow_current=False, manual_task=False):
+def _should_abort(key, start_ts, follow_current=False, manual_task=False, ignore_bg_pregen=False):
     # 显式取消/切歌作废优先于一切手动标记：cancel_tasks 之后启动的旧任务立即中止（含原 manual 任务）
     if key and float(_CANCEL_TS.get(key, 0.0) or 0.0) > float(start_ts or 0.0) + 1e-3:
         return True
@@ -4381,7 +4390,7 @@ def _should_abort(key, start_ts, follow_current=False, manual_task=False):
     # 非 ktv 模式下：后台自动字幕任务在任何检查点立即协作中止，释放 GPU
     try:
         import play_modes as _pm_ab
-        if not _pm_ab.bg_subtitle_auto_enabled():
+        if not ignore_bg_pregen and not _pm_ab.bg_subtitle_auto_enabled():
             return True
     except Exception:
         pass

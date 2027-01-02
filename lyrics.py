@@ -874,7 +874,16 @@ def _title_lang_hint(item):
         return 'ja'
     if re.search(r'[\u3040-\u30ff]', title):
         return 'ja'
-    han = len(re.findall(r'[\u4e00-\u9fff]', title))
+    # W111-V6：先剥离【B站最高音质/纯享/字幕版】等宣传方括号，避免宣传汉字把拉丁歌名误判成中文标题
+    clean_t = re.sub(r'【[^【】]*(?:音质|纯享|字幕|无损|高清|现场|完整版|官方|歌词版|MV|音乐视频)[^【】]*】',
+                     ' ', title, flags=re.I)
+    han = len(re.findall(r'[\u4e00-\u9fff]', clean_t))
+    lat_n = len(re.findall(r'[A-Za-z]', clean_t))
+    # 拉丁艺人前缀 + 少量汉字歌名（如「YOASOBI 怪物 (Monster)」）多为日文汉字歌名；明确中文翻唱/版本除外
+    if 1 <= han <= 4 and lat_n >= 5 and not re.search(r'中文版|中文翻唱|中文填词|中文|国语|粤语|普通话', clean_t) \
+            and (re.match(r'^\s*[A-Za-z][A-Za-z0-9.\-]*(?:\s+[A-Za-z0-9.\-]+){0,3}\s+[\u4e00-\u9fff]', clean_t)
+                 or re.search(r'Official', clean_t, re.I)):
+        return 'ja'
     if han >= 2:
         return 'zh'
     if len(re.findall(r'[A-Za-z]', title)) >= 3:
@@ -927,7 +936,8 @@ def _item_langs(item):
         order.append('zh')
     if 'en' not in order and re.search(r'英语|英文|english|英文歌', blob, re.I):
         order.append('en')
-    if not order:
+    if not order and hint != 'latin':
+        # W111-V6：纯拉丁标题 hint='latin' 时拉丁字母拼写不等于英文歌（也可能是日语罗马音），不武断偏袒英文翻唱
         t_lang = _lang_of_text(title) or _lang_of_text(main_t)
         if t_lang:
             order.append(t_lang)
@@ -956,6 +966,32 @@ def _is_zh_dominant_lines(lines):
     return han >= 12 and kana <= 2 and han >= max(8, lat * 0.6)
 
 
+def _looks_romaji_lines(lines):
+    """保守识别纯拉丁字母的日语罗马音歌词（避免罗马音被 _lang_of_text 误判为英文原词）。
+
+    条件：无假名/汉字、拉丁词数足够；英文功能词占比 <10%（排除真实英文）；
+    且罗马音高特征词尾（-ku/-ru/-tsu/-shite/-nai 等）或常见罗马音词占比 >=18%。
+    """
+    try:
+        txt = ' '.join(str(x[1] or '') for x in (lines or [])[:40] if isinstance(x, (list, tuple)) and len(x) >= 2)
+        if not txt or re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', txt):
+            return False
+        words = [w.lower() for w in re.findall(r"[a-zA-Z']+", txt) if len(w) >= 2]
+        if len(words) < 18:
+            return False
+        en_fn = {'the', 'and', 'you', 'that', 'with', 'this', 'from', 'have', 'are', 'for', 'your',
+                 'is', 'of', 'to', 'in', 'it', 'my', 'we', 'what', 'not', 'i', 'me', 'be', 'on'}
+        en_n = sum(1 for w in words if w in en_fn)
+        if en_n / float(len(words)) >= 0.10:
+            return False
+        suf_re = re.compile(r'(?:[a-z]{3,}(?:ku|ru|tsu)|shite|masu|desu|nai)$')
+        part_re = re.compile(r'^(?:wa|ga|no|ni|mo|kara|made|yori|hodo|dake|kana|ka)$')
+        hits = sum(1 for w in words if suf_re.search(w) or part_re.search(w))
+        return hits >= max(10, int(len(words) * 0.20))
+    except Exception:
+        return False
+
+
 def _lang_bonus(item, lines, song_lang='', named_title=False):
     """返回该歌词语种与曲目偏好语种的加分/扣分（英文版强偏好英文原词，中文歌名保护中文原词）。
 
@@ -963,26 +999,42 @@ def _lang_bonus(item, lines, song_lang='', named_title=False):
     """
     want = _item_langs(item)
     w = want[0] if want else ''
-    if not w:
-        return 0.0
     got = _lang_of_text(song_lang) if song_lang else ''
     if not got:
         got = _lang_of_lines(lines)
+    is_rom = False
+    try:
+        is_rom = _looks_romaji_lines(lines)
+    except Exception:
+        is_rom = False
+    if is_rom and not song_lang:
+        got = 'ja'
     hint = _title_lang_hint(item)
+    if not w:
+        # W111-V6：无明确语种偏好（如纯拉丁标题）时不偏袒英文翻唱、不罚日/英原词，但罗马音不优于正式原词
+        return -4.0 if is_rom else 0.0
     if hint == 'en':
         if _is_zh_dominant_lines(lines):
             return -45.0
+        if is_rom:
+            return -6.0
         if got == 'en' or not _is_kana_dominant_lines(lines):
             return 16.0
     if hint == 'zh':
         if named_title:
+            if is_rom:
+                return 3.0
             return 8.0 if got == 'ja' else (12.0 if got == 'zh' else 0.0)
+        if is_rom:
+            return -36.0
         if _is_kana_dominant_lines(lines):
             return -30.0
         if got == 'zh':
             return 12.0
     if not got:
         return 0.0
+    if is_rom:
+        return 3.0 if got == 'ja' else -3.0
     if got == w:
         return 8.0
     if got == 'en' and w == 'ja':
@@ -2166,16 +2218,31 @@ def _pick_best_timed_candidate(cands, item, queries, source, source_name, fetch_
     evaluated = 0
     fetched = 0
     fetch_budget = max(18, max_n * 4)
-    for sc, song, q in cands:
-        if sc < min_score and not has_asr:
-            continue
+
+    def _gen_cand_lines():
+        # W111：按窗口并发预取候选歌词，按原候选顺序逐条产出；外层评估顺序/名额/终止条件与串行完全一致
+        _lst = [(sc, song, q) for (sc, song, q) in cands if not (sc < min_score and not has_asr)]
+        _win = max(4, min(12, int(max_n or 5) + 2))
+        from concurrent.futures import ThreadPoolExecutor as _TPE_cl
+        def _one(s_):
+            try:
+                return (fetch_lines(s_), None)
+            except Exception as e_:
+                return (None, e_)
+        with _TPE_cl(max_workers=6, thread_name_prefix='lrc-fetch') as _ex_cl:
+            for _cs in range(0, len(_lst), _win):
+                _chunk = _lst[_cs:_cs + _win]
+                _futs = [_ex_cl.submit(_one, _c[1]) for _c in _chunk]
+                for (_sc, _sg, _q), _fu in zip(_chunk, _futs):
+                    _ls, _er = _fu.result()
+                    yield (_sc, _sg, _q, _ls, _er)
+
+    for sc, song, q, lines, ferr in _gen_cand_lines():
         if evaluated >= max_n or fetched >= fetch_budget:
             break
         fetched += 1
-        try:
-            lines = fetch_lines(song)
-        except Exception as e:
-            app.log('lyric candidate fetch failed:', source, repr(e)[:80])
+        if ferr is not None:
+            app.log('lyric candidate fetch failed:', source, repr(ferr)[:80])
             lines = None
         if not lines or len(lines) < 4:
             continue
@@ -2425,12 +2492,35 @@ def _pick_best_timed_candidate(cands, item, queries, source, source_name, fetch_
 def _match_netease(item, queries, align=True, want_alts=False):
     pool = {}
     best_rk = {}
-    for q in queries[:8]:
+    qs_ne = list(queries[:8])
+    pre_search = {}
+    if qs_ne:
         try:
-            songs = ne_search(q, limit=20)
-        except Exception as e:
-            app.log('ne search failed:', q, repr(e)[:100])
-            continue
+            from concurrent.futures import ThreadPoolExecutor as _TPE_ne
+            def _do_ne(q_):
+                try:
+                    return (ne_search(q_, limit=20), None)
+                except Exception as e_:
+                    return (None, e_)
+            with _TPE_ne(max_workers=min(6, len(qs_ne)), thread_name_prefix='ne-srch') as _ex_ne:
+                _res_ne = list(_ex_ne.map(_do_ne, qs_ne))
+            # 按原始 query 位置直接对齐结果（不弹栈，重复 query 位置各自对应），合入顺序与串行完全一致
+            pre_search = {'__pairs__': list(_res_ne)}
+        except Exception:
+            pre_search = {}
+    _pre_pairs = pre_search.get('__pairs__')
+    for _pi_ne, q in enumerate(qs_ne):
+        if _pre_pairs is not None and _pi_ne < len(_pre_pairs):
+            songs, se_err = _pre_pairs[_pi_ne]
+            if se_err is not None:
+                app.log('ne search failed:', q, repr(se_err)[:100])
+                continue
+        else:
+            try:
+                songs = ne_search(q, limit=20)
+            except Exception as e:
+                app.log('ne search failed:', q, repr(e)[:100])
+                continue
         for rk, song in enumerate(songs):
             sid = song.get('id')
             if not sid:
@@ -3371,6 +3461,27 @@ def _asr_sig_compatible(d_sig, ref_sig=None, allow_missing=False, d=None):
         return ('', '', -1)
     a = _parse(old)
     b = _parse(cur)
+    # W111：显存/算力预算波动会让已有高质量 ASR 缓存因「模型档位或设备变了」被拒用并重跑（甚至超时拒答）。
+    # 按质量单调原则放行：仅当缓存模型档位 >= 当前计划档位（如已缓存 turbo 现计划 small，或同档 GPU 缓存用于 CPU/beam 不同计划）时复用；
+    # 反向（small 缓存用于 turbo 计划）仍拒绝。语言请求与时长覆盖检查由调用方照常执行。
+    try:
+        def _rank_of(m_id, m_dir):
+            for s in (str(m_id or '').lower(), str(m_dir or '').lower()):
+                if not s:
+                    continue
+                if 'turbo' in s or 'large-v3' in s or 'large_v3' in s:
+                    return 3
+                if 'medium' in s:
+                    return 2
+                if 'small' in s:
+                    return 1
+            return None
+        ra = _rank_of(a[0], a[1])
+        rb = _rank_of(b[0], b[1])
+        if ra is not None and rb is not None and ra >= rb:
+            return True
+    except Exception:
+        pass
     if a[2] >= 0 and b[2] >= 0 and a[2] != b[2]:
         return False
     if a[1] and b[1]:

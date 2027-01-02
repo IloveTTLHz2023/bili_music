@@ -8380,8 +8380,12 @@ function renderLyric(ok, errMsg){
   if (!ok || !lyricData || !lyricData.lines || !lyricData.lines.length){
     try{ if (window.__bmSetLyricPreview) window.__bmSetLyricPreview({ key: (lyricKey || curKey || ''), lines: [], source: (lyricData && lyricData.source) || '', status: 'done' }); }catch(e0){}
     lyricActive = -1;
-    box.innerHTML = '<div class="lyric-empty">' + esc(errMsg || '没有找到歌词')
-      + '<br><span>在线源未匹配上，可点「重新匹配」换源或点选云字幕识别；「本机识别」为可选离线组件</span></div>';
+    if (lyricData && (lyricData.instrumental || lyricData.source === 'instrumental')){
+      box.innerHTML = '<div class="lyric-empty">' + esc(lyricData.notice || lyricData.align_note || '纯音乐（无唱词）') + '</div>';
+    } else {
+      box.innerHTML = '<div class="lyric-empty">' + esc(errMsg || '没有找到歌词')
+        + '<br><span>在线源未匹配上，可点「重新匹配」换源或点选云字幕识别；「本机识别」为可选离线组件</span></div>';
+    }
     $('#lyricSrc').textContent = '';
     const lo0 = $('#lyricObj'); if (lo0){ lo0.textContent = ''; lo0.style.display = 'none'; }
     const alt = $('#btnLyricAlt'); if (alt) alt.disabled = !curKey;
@@ -8643,8 +8647,8 @@ async function loadLyric(key, opt){
     if (j.smart_pending === true && window.__bmSmartPendingStart){ try{ window.__bmSmartPendingStart(key); }catch(e){} }
   } else {
     lyricStatus = 'none'; renderLyric(false, j.error || '没有找到歌词');
-    // 所有在线源（含云端实时识别）都没结果时，才把本机识别作为最后兜底；生成中则等云字幕
-    if (!opt.src && !opt.q){
+    // 所有在线源（含云端实时识别）都没结果时，才把本机识别作为最后兜底；生成中则等云字幕（纯音乐不触发识别）
+    if (!opt.src && !opt.q && !(j.instrumental || j.source === 'instrumental')){
       if (j.cloud_pending) cloudPollStart(key, 'auto');
       else asrAuto(key);
     }
