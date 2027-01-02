@@ -1414,7 +1414,16 @@
       var maxOut = rs * 0.5 - 2 * k;                     /* 画布内收束：方环四角也不裁出 170% 框 */
       var maxBase = rFn.maxBase || rFn(0);
       var room = Math.max(8 * k, maxOut - maxBase - 4 * k);
-      var pulse = 0.5 + 0.5 * Math.sin(t * 3.2);
+      /* W104：独立 KTV 窗环去呼吸 —— 原 pulse/L/amp/外圈半径全是 sin(t) 纯时间函数，
+         视频一播就恒速胀缩。改为静态几何 + 只吃主窗 ringBeat() 短促敲击包络，无拍点严格静置。 */
+      var _knock = 0;
+      try{
+        var _op = (win.opener && !win.opener.closed) ? win.opener : null;
+        var _bx = _op ? _op.__bmCoverFxW21 : window.__bmCoverFxW21;
+        var _rb = (_bx && typeof _bx.ringBeat === 'function') ? _bx.ringBeat() : null;
+        if (_rb && _rb.on) _knock = Math.min(1, Math.max(0, _rb.env || 0));
+      }catch(_e){}
+      var pulse = _knock;
       var L = Math.min((10 + 8 * pulse) * k, Math.max(8 * k, room * 0.55));
       var N = isC ? 96 : 132;
       var grad = ctx.createLinearGradient(cx - half, cy - half, cx + half, cy + half);
@@ -1427,7 +1436,7 @@
       for (var i = 0; i < N; i++){
         var a = (i / N) * Math.PI * 2 - Math.PI / 2;
         var u = i < N / 2 ? i / (N / 2) : (N - i) / (N / 2);
-        var amp = 0.35 + 0.45 * Math.abs(Math.sin(u * Math.PI * 3 + t * 1.6)) + 0.25 * pulse;
+        var amp = (0.55 + 0.45 * Math.abs(Math.sin(u * Math.PI * 3))) * (0.45 + 0.55 * pulse) + 0.25 * pulse; /* W104：去 sin(...+t*1.6) 时间行波 */
         var r0 = rFn(a) + 2 * k, r1 = Math.min(r0 + L * amp, maxOut);
         var ca = Math.cos(a), sa = Math.sin(a);
         ctx.moveTo(cx + ca * r0, cy + sa * r0);

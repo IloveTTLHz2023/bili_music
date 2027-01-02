@@ -303,7 +303,7 @@
   }
 
   // 主窗口封面律动环小画布（仅在统一窗口内嵌可见时绘制；弹出独立窗口时由弹窗自己的 tick 画，绝不双跑）
-  var ringSpec = new Uint8Array(128), ringPhase = 0;
+  var ringSpec = new Uint8Array(128); /* W104：去 ringPhase 纯时间推进（呼吸） */
   function drawRingCanvas(cv){
     if (!cv) return;
     var w = cv.clientWidth || 150, h = cv.clientHeight || 150;
@@ -318,16 +318,23 @@
       var b = window.__bmLyrBridge;
       if (b && b.fxAnalyserRef){ b.fxAnalyserRef.getByteFrequencyData(ringSpec); }
     }catch(e){}
-    ringPhase += 0.018;
+    /* W104：K歌小环去呼吸 —— 原来靠 ringPhase 时间推进的旋转 + 正弦环境项 + 原始频谱平滑；
+       改为静态几何/静态色相，只吃 ringBeat() 短促敲击包络，无拍点严格静置 */
+    var _knock = 0;
+    try{
+      var _bx = window.__bmCoverFxW21;
+      var _rb = (_bx && typeof _bx.ringBeat === 'function') ? _bx.ringBeat() : null;
+      if (_rb && _rb.on) _knock = Math.min(1, Math.max(0, _rb.env || 0));
+    }catch(_e){}
     for (var i = 0; i < N; i++){
-      var a = (i / N) * Math.PI * 2 - Math.PI / 2 + ringPhase * 0.3;
+      var a = (i / N) * Math.PI * 2 - Math.PI / 2;
       var bin = Math.floor(2 + (i / N) * 70);
-      var v = (ringSpec[bin] || 40) / 255;
-      var amb = 0.22 + 0.14 * Math.sin(i * 0.4 + ringPhase * 3);
-      var amp = Math.max(2, (v * 0.8 + amb * 0.4) * R0 * 0.38);
+      var v = ((ringSpec[bin] || 40) / 255) * _knock;
+      var amb = 0.22 + 0.14 * Math.sin(i * 0.4);
+      var amp = Math.max(1.5, (v * 0.8 + amb * 0.4 * _knock) * R0 * 0.38 * (0.35 + 0.65 * _knock) + 1.5 * _knock);
       var x0 = cx + Math.cos(a) * (R0 + 2), y0 = cy + Math.sin(a) * (R0 + 2);
       var x1 = cx + Math.cos(a) * (R0 + 2 + amp), y1 = cy + Math.sin(a) * (R0 + 2 + amp);
-      var hue = (i * 3 + ringPhase * 30) % 360;
+      var hue = (i * 3) % 360;
       ctx.strokeStyle = 'hsla(' + hue + ',88%,68%,.88)';
       ctx.lineWidth = Math.max(2, cv.width * 0.012);
       ctx.lineCap = 'round';

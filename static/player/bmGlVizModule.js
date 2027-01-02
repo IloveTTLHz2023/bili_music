@@ -441,9 +441,17 @@
     state.liveMix += ((hasLive ? 1 : 0) - state.liveMix) * Math.min(1, dt * 3.5);
     var m = state.liveMix;
 
-    var targetBass = (0.22 + 0.12 * Math.sin(t * 1.9) + 0.05 * Math.sin(t * 4.7)) * (1 - m) + rawBass * m;
-    var targetMid = (0.24 + 0.12 * Math.sin(t * 2.7 + 1.2)) * (1 - m) + rawMid * m;
-    var targetHigh = (0.20 + 0.10 * Math.sin(t * 4.3 + 0.5)) * (1 - m) + rawHigh * m;
+    /* W104：去纯时间正弦三频（无音频/暂停时的「呼吸」保底）；有音频时也门控到 ringBeat() 短促敲击，
+       无拍点回到静态基线（W103 同一原则），连续频谱平滑不再直接推着环缓慢胀缩 */
+    var _knockV = 0;
+    try{
+      var _bxV = window.__bmCoverFxW21;
+      var _rbV = (_bxV && typeof _bxV.ringBeat === 'function') ? _bxV.ringBeat() : null;
+      if (_rbV && _rbV.on) _knockV = Math.min(1, Math.max(0, _rbV.env || 0));
+    }catch(_e){}
+    var targetBass = 0.16 + rawBass * 0.84 * _knockV * m;
+    var targetMid = 0.16 + rawMid * 0.84 * _knockV * m;
+    var targetHigh = 0.15 + rawHigh * 0.85 * _knockV * m;
     smBass += (targetBass - smBass) * Math.min(1, dt * 12);
     smMid += (targetMid - smMid) * Math.min(1, dt * 12);
     smHigh += (targetHigh - smHigh) * Math.min(1, dt * 12);
@@ -456,9 +464,8 @@
     }
     state.prevBass = rawBass;
     beatEnv *= Math.exp(-dt * 6.5);
-    // 环境呼吸节拍（无音频输入时也随拍脉动）
-    var ambBeat = Math.pow(Math.max(0, Math.sin(t * 2.4)), 8) * 0.42;
-    state.beat = Math.min(1, Math.max(beatEnv, ambBeat * (1 - m)));
+    // W104：去纯时间「环境呼吸节拍」（sin(t*2.4)^8），无拍点严格静置
+    state.beat = Math.min(1, beatEnv * _knockV * m);
     state.bass = smBass; state.mid = smMid; state.high = smHigh;
 
     // 64 点频谱重采样（对数分布让低频节奏与高频细节更均衡）
@@ -470,8 +477,8 @@
         var hi = Math.max(lo + 1, Math.floor(1 + Math.pow((i + 1) / 63, 1.75) * (bins.length * 0.68)));
         val = avgRange(bins, lo, hi) / 255;
       }
-      var amb = (90 + 55 * Math.sin(i * 0.28 + t * 2.2) + 35 * Math.sin(i * 0.73 - t * 1.5) + 20 * Math.cos(i * 1.3 + t * 3.1)) / 255;
-      var mixV = Math.max(0.04, Math.min(1, val * m + amb * (1 - m)));
+      var amb = (90 + 55 * Math.sin(i * 0.28) + 35 * Math.sin(i * 0.73) + 20 * Math.cos(i * 1.3)) / 255; /* W104：去时变正弦 */
+      var mixV = Math.max(0.04, Math.min(1, (val * m + amb * (1 - m)) * _knockV + 0.04 * (1 - _knockV)));
       specArr[i] = Math.round(mixV * 255);
     }
   }
@@ -519,7 +526,7 @@
     gl.uniform1f(entry.locs.u_mid, state.mid);
     gl.uniform1f(entry.locs.u_high, state.high);
     gl.uniform1f(entry.locs.u_beat, state.beat);
-    gl.uniform1f(entry.locs.u_hue, (tSec * 0.022) % 1.0);
+    gl.uniform1f(entry.locs.u_hue, 0.0); /* W104：去色相慢漂移 */
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return true;
