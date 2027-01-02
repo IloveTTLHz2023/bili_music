@@ -3497,8 +3497,13 @@ def get_unified_lyrics(item, force_refresh=False, task_ctx=None, allow_local_asr
                     except Exception:
                         pass
                     r_lm.setdefault('path_id', 'C_clip_medley_unified' if str(r_lm.get('medley_workflow') or '') == 'clip_medley' else 'L_long_mix_unified')
+                    # V2：长混任务已启动且仍在正常运行（未报错）时，0~3 行部分结果同样直接返回给前端轮询，
+                    # 不再回落 run_auto_pipeline 用 B站字幕/单曲 LRC 覆盖屏幕并与长混后台双跑。
+                    _lm_busy_u = bool(r_lm.get('long_mix')) and str(r_lm.get('long_mix_state') or '') != 'error' and (
+                        r_lm.get('updating') or r_lm.get('partial') or r_lm.get('long_mix_done') is False
+                    )
                     if (len(r_lm.get('lines') or []) >= 4 or r_lm.get('instrumental') or r_lm.get('mashup_preserved')
-                            or _dur_of(item) > 1200 or ctx.is_cancelled()):
+                            or _dur_of(item) > 1200 or ctx.is_cancelled() or _lm_busy_u):
                         return _mo_tag(r_lm)
                     _mix_fallback_why = str(r_lm.get('align_note') or r_lm.get('error')
                                            or '长混剪首趟尚未拼出可用句（0行空壳不再直接发给用户）')

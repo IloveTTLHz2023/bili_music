@@ -57,7 +57,7 @@ __all__ = [
     'clean_asr_lines', 'compute_delta', 'merge_append_only', 'norm_text', 'build_prod_deps',
 ]
 
-MODULE_VERSION = 'longmix-1.3-wholelib'
+MODULE_VERSION = 'longmix-1.4-wholebg'
 TIERS = ('full', 'fast', 'survival')
 TIER_ORDER = ('survival', 'fast', 'full')  # 索引越小越轻量
 TIER_LABELS = {
@@ -269,6 +269,20 @@ def _item_key(item):
 def norm_text(s):
     """歌词比对归一化：仅保留字母/数字/汉字/假名，小写。"""
     return ''.join(ch.lower() for ch in str(s or '') if ch.isalnum())
+
+
+def _text_sim_loose(a, b):
+    a = str(a or '')
+    b = str(b or '')
+    if not a or not b:
+        return 0.0
+    if a == b or a in b or b in a:
+        return min(len(a), len(b)) / max(len(a), len(b))
+    la, lb = len(a), len(b)
+    if la / lb < 0.4 or la / lb > 2.5:
+        return 0.0
+    import difflib as _dl
+    return _dl.SequenceMatcher(None, a, b).ratio()
 
 
 def _line_t(line):
@@ -1214,7 +1228,7 @@ def _lower_tier(t):
 class LongMixScheduler:
     """长混剪动态拼接歌词调度器（纯逻辑，可在单线程或 runner 线程中 tick 驱动）。"""
 
-    def __init__(self, item, deps=None, config=None, key=None, force=False):
+    def __init__(self, item, deps=None, config=None, key=None, force=False, defer_init=False):
         self._lock = threading.RLock()
         self.item = dict(item or {})
         self.key = str(key or _item_key(self.item))
@@ -1299,44 +1313,17 @@ class LongMixScheduler:
             'archive_puts': 0, 'reused_from': '', 'ticks': 0,
         }
 
-        # 1) 解析歌单/时间戳（不触发真实 IO，除非注入了 discover）
+        # V2：歌单解析/整条曲库检索/LLM 定序/档案复用/ASR 缓存装载全部延后到后台线程首个 _step，
+        # __init__ 只初始化纯内存字段，保证 start_long_mix 立即返回、_REG_LOCK 不被联网检索占用。
         self._whole_lib_pending = False
-        self._init_playlist()
-        # 2) 复用的初始模式
+        self._inited = False
         self.tier = self._pick_initial_tier()
         if self.tier == 'survival':
             self.no_auto_segments = True
-        if getattr(self, '_whole_lib_pending', False):
-            # W106：整条曲库同名候选已命中（自带整条时间戳）→ 直接作为整条歌词完成；不走 ASR 猜字/硬切
-            # W107 (_whole_tier_w107)：曲库正式词条不是降级/ASR 产物 → tier 记 full，结果状态才是 done 而非 degraded
-            self.tier = 'full'
-            self.degraded_reasons = []
-            self._finish()
-            self._emit({'type': 'long_mix_whole_lib', 'key': self.key,
-                        'name': (self.stats.get('whole_library') or {}).get('name') or '',
-                        'lines': len(self.lines), 'playlist_source': self.playlist_source})
-            return
-
-        # 3) 缓存/档案复用（同视频已算过不重复）
-        self._try_reuse()
-
-        # 4) 断点续跑（未命中完成缓存时）
-        if not self.done and not self.force:
-            self._try_resume()
-
-        # 5) 已有 ASR 缓存复用（零 GPU）
-        if not self.done:
-            self._load_cached_asr()
-
-        # 5.5) W53：简介/评论区歌名信息 → LLM 分析 + ASR 多证据 → 歌单顺序/时间轴（可选增强，失败静默回退）
-        if not self.done:
-            self._meta_songid_stage()
-
-        self._emit({
-            'type': 'long_mix_start', 'key': self.key, 'duration': round(self.dur, 2),
-            'tier': self.tier, 'playlist_mode': self.playlist_mode, 'names': list(self.names),
-            'cached': self.cached, 'resumed': self.resumed,
-        })
+        if not defer_init:
+            # 兼容直接构造调度器的离线/测试调用方：默认同步完成初始化；
+            # 只有 LongMixRunner（HTTP start 路径）传 defer_init=True 走后台懒初始化。
+            self._ensure_inited()
 
     # ---------- 基础 ----------
     def _now(self):
@@ -1381,6 +1368,40 @@ class LongMixScheduler:
                 self._emit({'type': 'long_mix_seek', 'playhead': round(t, 2)})
 
     # ---------- 初始化：歌单 / 模式 / 复用 ----------
+    def _ensure_inited(self):
+        """后台 tick 内执行一次的重型初始化（复用现有 runner 线程，不新增线程/定时器）。"""
+        if self._inited:
+            return
+        self._inited = True
+        # V2：缓存/档案复用优先于任何联网歌单/整条曲库检索；命中即直接完成
+        self._try_reuse()
+        if self.done:
+            return
+        # 1) 解析歌单/时间戳 + W107 whole-first（现位于后台线程，不再阻塞 start/status）
+        self._init_playlist()
+        if getattr(self, '_whole_lib_pending', False):
+            self.tier = 'full'
+            self.degraded_reasons = []
+            self._finish()
+            self._emit({'type': 'long_mix_whole_lib', 'key': self.key,
+                        'name': (self.stats.get('whole_library') or {}).get('name') or '',
+                        'lines': len(self.lines), 'playlist_source': self.playlist_source})
+            return
+        # 4) 断点续跑（未命中完成缓存时）
+        if not self.done and not self.force:
+            self._try_resume()
+        # 5) 已有 ASR 缓存复用（零 GPU）
+        if not self.done:
+            self._load_cached_asr()
+        # 5.5) W53：简介/评论区歌名信息 → LLM 分析 + ASR 多证据
+        if not self.done:
+            self._meta_songid_stage()
+        self._emit({
+            'type': 'long_mix_start', 'key': self.key, 'duration': round(self.dur, 2),
+            'tier': self.tier, 'playlist_mode': self.playlist_mode, 'names': list(self.names),
+            'cached': self.cached, 'resumed': self.resumed,
+        })
+
     def _init_playlist(self):
         item = self.item
         mode = 'none'
@@ -1527,9 +1548,15 @@ class LongMixScheduler:
         if last <= 0:
             return False
         ratio = last / float(self.dur)
-        if ratio < 0.70 or ratio > 1.35:
+        # V2：只在时间戳比例与线性缩放区间一致时采用，杜绝 0.70/1.35 边界原比例硬贴导致尾段无词
+        if ratio < 0.80 or ratio > 1.25:
+            self.stats['whole_reject_reason'] = 'ratio_out_of_scale_range:%.3f' % ratio
             return False
-        scale = (self.dur / last) if 0.80 <= ratio <= 1.25 else 1.0
+        # V2：防改词/错版误套闸——本地已有缓存 ASR（>=15 行）且与候选原词匹配率 <15% 时拒绝套用
+        if self._whole_conflicts_cached_asr(lines):
+            self.stats['whole_reject_reason'] = 'conflict_cached_asr'
+            return False
+        scale = self.dur / last
         out = []
         for t, txt in lines:
             tt = float(t) * scale
@@ -1537,6 +1564,11 @@ class LongMixScheduler:
             out.append([tt, str(txt)])
         out.sort(key=lambda r: r[0])
         if len(out) < 6:
+            return False
+        # V2：候选去重多样性闸——非整曲重复刷屏式候选（uniq<45%）不整条套用，防误把某单曲/副歌循环贴满多曲串烧
+        _ns = [norm_text(x[1]) for x in out if len(norm_text(x[1])) >= 3]
+        if len(_ns) >= 20 and (len(set(_ns)) / len(_ns)) < 0.45:
+            self.stats['whole_reject_reason'] = 'low_diversity'
             return False
         name = str(cand.get('name') or cand.get('title') or '').strip()
         seg = self._new_segment(0.0, self.dur, True, name_hint=name, timed=True, kind='song')
@@ -1568,6 +1600,41 @@ class LongMixScheduler:
                                        'scale': round(scale, 4), 'cand_last': round(last, 2), 'ratio': round(ratio, 3)}
         self._whole_lib_pending = True
         return True
+
+    def _whole_conflicts_cached_asr(self, cand_lines):
+        """只读本地 ASR 缓存做低成本文本核验：有充分 ASR 证据却几乎对不上候选原词则判疑似改词/错版。"""
+        try:
+            fn = self.deps.get('asr_read_cached')
+            if not fn:
+                return False
+            d = fn(self.item)
+        except Exception:
+            return False
+        if not isinstance(d, dict):
+            return False
+        raw = d.get('lines') or []
+        asr_txt = []
+        for x in raw:
+            t = _line_text(x) if not isinstance(x, (list, tuple)) else str(x[1] if len(x) > 1 else '')
+            t = norm_text(t)
+            if len(t) >= 5:
+                asr_txt.append(t)
+        if len(asr_txt) < 15:
+            return False
+        cand_norm = [norm_text(_line_text(x) if not isinstance(x, (list, tuple)) else str(x[1] if len(x) > 1 else ''))
+                     for x in cand_lines]
+        cand_norm = [c for c in cand_norm if len(c) >= 4]
+        if not cand_norm:
+            return True
+        step = max(1, len(asr_txt) // 30)
+        sample = asr_txt[::step][:30]
+        hit = 0
+        for a in sample:
+            for c in cand_norm:
+                if a in c or c in a or _text_sim_loose(a, c) >= 0.55:
+                    hit += 1
+                    break
+        return (hit / len(sample)) < 0.15
 
     def _pick_initial_tier(self):
         forced = self.cfg.get('tier')
@@ -3720,6 +3787,11 @@ class LongMixScheduler:
     def _step(self):
         if self.done:
             return
+        # V2：与 V1 __init__ 相对顺序一致——先完成歌单/整条曲库/复用初始化，再走 clip/full 分流；
+        # 区别仅在于整体移到后台 tick 线程执行，start 请求线程零联网零等待。
+        self._ensure_inited()
+        if self.done:
+            return
         if self.medley_workflow == 'clip':
             self._run_clip_workflow()
             return
@@ -4497,7 +4569,7 @@ class LongMixRunner:
     """后台线程驱动 LongMixScheduler.tick() 的轻量包装（每个视频 key 单实例）。"""
 
     def __init__(self, item, deps=None, config=None, force=False):
-        self.scheduler = LongMixScheduler(item, deps=deps, config=config, force=force)
+        self.scheduler = LongMixScheduler(item, deps=deps, config=config, force=force, defer_init=True)
         self.key = self.scheduler.key
         self._stop = threading.Event()
         self.thread = None
