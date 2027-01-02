@@ -57,7 +57,7 @@ __all__ = [
     'clean_asr_lines', 'compute_delta', 'merge_append_only', 'norm_text', 'build_prod_deps',
 ]
 
-MODULE_VERSION = 'longmix-1.2-sungexcerpt'
+MODULE_VERSION = 'longmix-1.3-wholelib'
 TIERS = ('full', 'fast', 'survival')
 TIER_ORDER = ('survival', 'fast', 'full')  # 索引越小越轻量
 TIER_LABELS = {
@@ -196,7 +196,7 @@ _JUNK_TRACK_RE = re.compile(
 # W86：评论区机器人/口嗨/元信息行（如「@AI识片酱 视频总结」「作者：xxx」「迟到的儿童节快乐！！」）
 _JUNK_TRACK_META_RE = re.compile(
     r'@|总结一下|视频总结|全文总结|听歌识曲|提取图片|笑点解析|课代表|传送门|本家|请标注|壁纸文件|手机/PC|'
-    r'迟到的|神了|封神|佩服|铁人大军|工具人|程序员|小助理|识片酱|沈阳美食家|StarZ|星崽|木几萌|'
+    r'迟到的(?:儿童节|祝福|打卡|问候|来|一句)|神了|封神|佩服|铁人大军|工具人|程序员|小助理|识片酱|沈阳美食家|StarZ|星崽|木几萌|'
     r'^\s*歌词\s*[:：]|歌词\s*[:：]\s*$|^\s*作\s*者\s*[:：]|^\s*名称\s*[:：]|^\s*封面|^\s*素材|^\s*模板|'
     r'！{2,}|！\?|\?{2,}…{2,}|歌单模板|素材来源|背景素材|'
     # W92：弹幕吐槽型伪歌名（评论区歌单），防止拿吐槽当歌名去选源（选源必失败→段级塌方）
@@ -204,11 +204,18 @@ _JUNK_TRACK_META_RE = re.compile(
     r'听过\s*$|什么歌|啥歌|哪首|求.{0,4}歌名', re.I)
 
 
+# W106：简介/评论区/标题解析出的样板句（「🎤歌手：群星」「*【如有侵权」「告知会立即删除」…）不是歌名
+_SAMPLE_BOILERPLATE_RE = re.compile(
+    r'群星|如有侵权|侵删|立即删除|联系删除|告知.{0,4}删|删除\s*[】\]）)]|转载|搬运|原作者|原出处|'r'歌手\s*[:：]|作词\s*[:：]|作曲\s*[:：]|编曲\s*[:：]|制作人?\s*[:：]|混音\s*[:：]|母带\s*[:：]|'r'🎤|★|☆|^[\s\*＊#\-—_=~～【\[]+$|'r'(?:记得|请|欢迎|别忘了).{0,6}(?:关注|点赞|投币|收藏|三连)|一键三连|点赞|投币|收藏|关注|'r'歌曲版权|版权归|音乐版权|封面来源|素材来源|背景音乐|歌单整理|整理不易|'r'未经(?:授权|允许)|禁止转载|仅供(?:个人)?(?:学习|欣赏|试听)|此(?:视频|歌曲)仅供|'r'本(?:视频|歌曲).{0,8}(?:版权|归属|来源)|来源\s*[:：]|出品\s*[:：]|'r'^[\s\*＊].{0,12}删除\s*$|^\s*(?:PS|P\.S\.?|注|备注|声明|Tips?)\s*[:：]', re.I)
+
+
 def _is_junk_track_name(nm):
     t = str(nm or '').strip()
     if not t or len(t) > 32:
         return True
     if _JUNK_TRACK_RE.search(t) or _JUNK_TRACK_META_RE.search(t):
+        return True
+    if _SAMPLE_BOILERPLATE_RE.search(t):
         return True
     return False
 
@@ -1180,7 +1187,7 @@ def _normalize_deps(deps):
     """
     d = dict(deps or {})
     out = {}
-    for k in ('asr_read_cached', 'asr_transcribe', 'energy_boundaries', 'identify', 'lyric_for', 'excerpt_pool', 'align',
+    for k in ('asr_read_cached', 'asr_transcribe', 'energy_boundaries', 'identify', 'lyric_for', 'excerpt_pool', 'whole_candidate', 'align',
               'discover', 'archive_get', 'archive_put', 'store_load', 'store_save', 'emit', 'llm_assist', 'meta_songid'):
         v = d.get(k)
         out[k] = v if callable(v) else None
@@ -1293,11 +1300,22 @@ class LongMixScheduler:
         }
 
         # 1) 解析歌单/时间戳（不触发真实 IO，除非注入了 discover）
+        self._whole_lib_pending = False
         self._init_playlist()
         # 2) 复用的初始模式
         self.tier = self._pick_initial_tier()
         if self.tier == 'survival':
             self.no_auto_segments = True
+        if getattr(self, '_whole_lib_pending', False):
+            # W106：整条曲库同名候选已命中（自带整条时间戳）→ 直接作为整条歌词完成；不走 ASR 猜字/硬切
+            # W107 (_whole_tier_w107)：曲库正式词条不是降级/ASR 产物 → tier 记 full，结果状态才是 done 而非 degraded
+            self.tier = 'full'
+            self.degraded_reasons = []
+            self._finish()
+            self._emit({'type': 'long_mix_whole_lib', 'key': self.key,
+                        'name': (self.stats.get('whole_library') or {}).get('name') or '',
+                        'lines': len(self.lines), 'playlist_source': self.playlist_source})
+            return
 
         # 3) 缓存/档案复用（同视频已算过不重复）
         self._try_reuse()
@@ -1409,11 +1427,27 @@ class LongMixScheduler:
                 mode = 'ordered'
                 names = tnames
                 src_label = '标题歌单解析'
-        # 清理
+        # 清理（W106：样板句/无效歌名不得进入分段；过滤后歌单不足 2 首则不做 ordered 硬切）
         names = [n for n in names if n][:64]
+        names = [n for n in names if not _is_junk_track_name(n)]
         timed = [[t, n] for t, n in timed if t >= 0][:64]
+        timed = [[t, n] for t, n in timed if str(n or '').strip() and not _is_junk_track_name(n)]
         timed.sort(key=lambda r: r[0])
+        if mode == 'ordered' and len(names) < 2:
+            mode = 'none'
+            names = []
+            src_label = ((src_label or '') + '（样板/无效歌名已剔除）').strip()
+        if mode == 'timed' and len(timed) < 2:
+            mode = 'none'
+            timed = []
+            src_label = ((src_label or '') + '（样板/无效时间轴已剔除）').strip()
         self.playlist_source = src_label
+        # W107 (_whole_first_w107)：整条先走曲库同名候选（带时间戳）——自动解析出的歌单/标题切段常误切
+        # （如《古风DJ大串烧》降调 被「|」切成 2 段），曲库若存在同名且覆盖整条的词条则整条采用直接完成；
+        # 未命中返回 False，原 timed/ordered/dynamic 逻辑零变化。显式时间轴（mode=timed）仍以时间轴为准。
+        if mode in ('ordered', 'none') and self.dur >= 120.0 and self.deps.get('whole_candidate'):
+            if self._try_whole_library():
+                return
         if mode == 'timed' and len(timed) >= 2:
             self.playlist_mode = 'timed'
             self.names = []
@@ -1468,6 +1502,72 @@ class LongMixScheduler:
             self.playlist_mode = 'dynamic'
             self.names = []
             self.name_cursor = 0
+            # W106 的整条曲库同名候选已提前到统一入口（_whole_first_w107），此处不再重复检索
+
+    def _try_whole_library(self):
+        """W106：整条曲库同名候选（如串烧自身词条）自带整条时间戳时，直接整条采用。
+        条件严格：同名强相关（由 whole_candidate 保证）+ >=6 行 + 末行时间落在 [0.45,1.40]×时长；
+        0.80~1.25 内线性对齐到整条视频时长。不命中返回 False，后续流程零变化。"""
+        fn = self.deps.get('whole_candidate')
+        if not fn or not self.dur or self.dur < 120.0:
+            return False
+        try:
+            cand = fn(self.item)
+        except Exception:
+            return False
+        if not isinstance(cand, dict):
+            return False
+        lines = _clean_candidate_lines(cand.get('lines') or [])
+        if len(lines) < 6:
+            return False
+        ts = [float(t) for t, _ in lines if float(t) >= 0]
+        if len(ts) < 6:
+            return False
+        last = max(ts)
+        if last <= 0:
+            return False
+        ratio = last / float(self.dur)
+        if ratio < 0.70 or ratio > 1.35:
+            return False
+        scale = (self.dur / last) if 0.80 <= ratio <= 1.25 else 1.0
+        out = []
+        for t, txt in lines:
+            tt = float(t) * scale
+            tt = round(max(0.0, min(self.dur - 0.05, tt)), 2)
+            out.append([tt, str(txt)])
+        out.sort(key=lambda r: r[0])
+        if len(out) < 6:
+            return False
+        name = str(cand.get('name') or cand.get('title') or '').strip()
+        seg = self._new_segment(0.0, self.dur, True, name_hint=name, timed=True, kind='song')
+        seg['status'] = 'done'
+        seg['finalized'] = True
+        seg['lyric_name'] = name
+        seg['source'] = 'whole_lib:' + str(cand.get('pid') or '')
+        seg['score'] = round(_fnum(cand.get('score'), 0.9), 3)
+        seg['cand_lines'] = [[float(t), str(txt)] for t, txt in lines]
+        seg['whole_lib'] = True
+        seg['lines'] = out[:600]
+        seg['lines_count'] = len(seg['lines'])
+        seg['info'] = {'matched': len(out), 'out_count': len(out), 'source': 'whole_lib',
+                       'pid': str(cand.get('pid') or ''), 'scale': round(scale, 4),
+                       'cand_last': round(last, 2), 'dur': round(self.dur, 2)}
+        self.segments = [seg]
+        self._reindex_segments()
+        self.lines = [list(x) for x in out[:600]]
+        self._times = [x[0] for x in self.lines]
+        self._published_lines = [list(x) for x in self.lines]
+        self.version = 1
+        self.stable_until = self.dur
+        self._published_stable = self.dur
+        self.timed_fixed = True
+        self.no_auto_segments = True
+        self.playlist_mode = 'whole_lib'
+        self.playlist_source = ((self.playlist_source or '整条曲库同名候选') + ' + 整条曲库同名候选(带时间戳)').strip(' +')
+        self.stats['whole_library'] = {'name': name, 'pid': str(cand.get('pid') or ''), 'lines': len(self.lines),
+                                       'scale': round(scale, 4), 'cand_last': round(last, 2), 'ratio': round(ratio, 3)}
+        self._whole_lib_pending = True
+        return True
 
     def _pick_initial_tier(self):
         forced = self.cfg.get('tier')
@@ -1503,6 +1603,8 @@ class LongMixScheduler:
         return 'survival'
 
     def _try_reuse(self):
+        if self.done:
+            return
         if self.force or not self.deps.get('archive_get'):
             return
         try:
@@ -4663,7 +4765,7 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
             _EX_POOL_MEMO[key] = lines
         return lines
 
-    def _ex_fetch_pool_by_name(name):
+    def _ex_fetch_pool_by_name(name, ns_min=20.0):
         import lyrics as _lyr_p
         qs = _lyr_p.extract_song_candidates(name) or [name]
         fq = re.sub(r'\s+', ' ', re.sub(r'【[^】]*】|\[[^\]]*\]', '', str(name or ''))).strip(' -_|')
@@ -4690,7 +4792,7 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
 
             for sn in sorted(pool[:36], key=_sc, reverse=True)[:lim]:
                 nm = str(sn.get('name') or sn.get('match_name') or '')
-                if _lyr_p._name_score(nm, queries, cand=queries[0]) >= 20:
+                if _lyr_p._name_score(nm, queries, cand=queries[0]) >= ns_min:
                     jobs.append((pid, sn))
         seen, uj = set(), []
         for pid, sn in jobs:
@@ -4760,6 +4862,98 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
                     for c in lst:
                         out.append(c)
         return out
+
+    def _whole_candidate(it):
+        """W106：整条曲库同名候选（只读检索，不写缓存）。返回 {name,pid,lines,score} 或 None。"""
+        try:
+            title = str((it or {}).get('title') or '')
+            dur = _fnum((it or {}).get('duration') or (it or {}).get('page_duration'), 0.0)
+            if not title:
+                return None
+            import lyrics as _lyr_w
+            qs = []
+            for m in re.findall(r'《([^《》]{1,40})》', title):
+                m = m.strip()
+                if m and m not in qs:
+                    qs.append(m)
+            base = re.sub(r'[【\[（(][^】\]）)]{0,24}[】\]）)]', ' ', title)
+            base = _clean_track_name(base)
+            if base and base not in qs:
+                qs.append(base)
+            try:
+                for x in (_lyr_w.extract_song_candidates(title) or []):
+                    if x and x not in qs:
+                        qs.append(x)
+            except Exception:
+                pass
+            # W107 (_whole_query_w107)：补入生产单曲匹配同款标题查询（_queries_for 前 3 个，如「古风DJ大」），
+            # 只做《》+extract_song_candidates 时把「古风DJ大串烧」查成同名无词条，会漏掉 56 行官方串烧词
+            try:
+                for x in ((_lyr_w._queries_for(it, '') or [])[:3]):
+                    x = str(x or '').strip()
+                    if x and x not in qs:
+                        qs.append(x)
+            except Exception:
+                pass
+            qs = [x for x in qs if 1 <= len(norm_text(x)) <= 40][:6]
+            if not qs:
+                return None
+            tnorm = norm_text(title)
+            pool = []
+            for q in qs:
+                try:
+                    got = _ex_fetch_pool_by_name(q, ns_min=10.0) or []  # W107 _whole_nsmin_w107：整条候选预筛 20→10；下游 hit_q+时长比例+评分三重把关
+                except Exception:
+                    got = []
+                for c in got:
+                    c2 = dict(c)
+                    c2['_q'] = q
+                    pool.append(c2)
+            if not pool:
+                return None
+            best = None
+            for c in pool:
+                lines = c.get('lines') or []
+                if len(lines) < 6:
+                    continue
+                ts = []
+                for x in lines:
+                    if isinstance(x, (list, tuple)) and len(x) >= 2:
+                        try:
+                            ts.append(float(x[0]))
+                        except Exception:
+                            pass
+                if len(ts) < 6:
+                    continue
+                last = max(ts)
+                if dur > 0 and not (0.70 <= last / dur <= 1.35):
+                    continue
+                ct = str(c.get('title') or '')
+                ctn = norm_text(ct)
+                hit_q = 0
+                for q in qs:
+                    a = norm_text(q)
+                    # 同名强相关：查询词出现在视频标题里，且候选标题以该词为主体（包含或前缀）
+                    if a and a in tnorm and len(a) >= 2 and (a in ctn):
+                        hit_q = max(hit_q, len(a))
+                if not hit_q:
+                    continue
+                pid = str(c.get('pid') or '')
+                prio = 0.06 if pid == 'netease' else (0.04 if pid == 'kugou' else 0.0)
+                fit = 0.05 if (dur > 0 and 0.85 <= last / dur <= 1.15) else 0.0
+                qn = norm_text(c.get('_q') or '')
+                excess = max(0, len(ctn) - len(qn))
+                sc = hit_q * 0.02 + prio + fit - 0.003 * min(excess, 30)
+                # 同名但不同版本（5.0/加长版/加速/降调/remix…）降权：优先与查询同版本词条
+                if re.search(r'加长|延长|完整版|串烧\s*\d|\d+\.\d+版|\d+\.\d+[》\s]|remix|加速|降调|倍速', ct, re.I) \
+                        and not re.search(r'\d', c.get('_q') or ''):
+                    sc -= 0.03
+                if best is None or sc > best['score']:
+                    best = {'name': ct, 'pid': pid, 'lines': lines, 'score': round(sc, 3),
+                            'cand_last': round(last, 2), 'q': str(c.get('_q') or '')}
+            return best
+        except Exception:
+            return None
 
     def _excerpt_pool(it, name, seg_ev, dur_hint):
         import concurrent.futures as _cf2
@@ -5175,6 +5369,7 @@ def build_prod_deps(item=None, key=None, *, emit=None, archive_override=None, us
         'asr_read_cached': _asr_read_cached, 'asr_transcribe': _asr_transcribe,
         'energy_boundaries': _energy if use_energy else None,
         'identify': _identify, 'lyric_for': _lyric_for, 'excerpt_pool': _excerpt_pool,
+        'whole_candidate': _whole_candidate,
         'archive_get': _archive_get, 'archive_put': _archive_put,
         'store_load': _store_load, 'store_save': _store_save,
         'emit': emit,

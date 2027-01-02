@@ -122,9 +122,16 @@ def _sec_from_parts(a, b, c=None):
         return -1
 
 
+# W106：样板句/元信息（群星/如有侵权/删除/转载/歌手：…）不是歌名
+_SAMPLE_BOILERPLATE_RE = re.compile(
+    r'群星|如有侵权|侵删|立即删除|联系删除|告知.{0,4}删|删除\s*[】\]）)]|转载|搬运|原作者|原出处|'r'歌手\s*[:：]|作词\s*[:：]|作曲\s*[:：]|编曲\s*[:：]|制作人?\s*[:：]|混音\s*[:：]|母带\s*[:：]|'r'🎤|★|☆|^[\s\*＊#\-—_=~～【\[]+$|'r'(?:记得|请|欢迎|别忘了).{0,6}(?:关注|点赞|投币|收藏|三连)|一键三连|点赞|投币|收藏|关注|'r'歌曲版权|版权归|音乐版权|封面来源|素材来源|背景音乐|歌单整理|整理不易|'r'未经(?:授权|允许)|禁止转载|仅供(?:个人)?(?:学习|欣赏|试听)|此(?:视频|歌曲)仅供|'r'本(?:视频|歌曲).{0,8}(?:版权|归属|来源)|来源\s*[:：]|出品\s*[:：]|'r'^[\s\*＊].{0,12}删除\s*$|^\s*(?:PS|P\.S\.?|注|备注|声明|Tips?)\s*[:：]', re.I)
+
+
 def _name_ok(nm):
     s = str(nm or '').strip()
     if not s or _NOISE_ITEM_RE.search(s) or _PLAYLIST_JUNK_RE.search(s):
+        return False
+    if _SAMPLE_BOILERPLATE_RE.search(s):
         return False
     if _PLAYLIST_CHATTER_RE.search(s):
         return False
